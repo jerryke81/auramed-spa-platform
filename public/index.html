@@ -692,6 +692,148 @@
             color: rgba(255, 255, 255, 0.4);
         }
 
+        /* Announcement bar (shown by script; header and page shift down while visible) */
+        .promo-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 40px;
+            z-index: 1001;
+            background-color: var(--primary);
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 3rem;
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+            line-height: 1;
+        }
+        .promo-bar[hidden] { display: none; }
+        .promo-bar a {
+            color: var(--accent);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 100%;
+        }
+        .promo-bar a:hover { text-decoration: underline; }
+        .promo-close {
+            position: absolute;
+            right: 0.5rem;
+            top: 0;
+            height: 40px;
+            width: 40px;
+            background: none;
+            border: 0;
+            color: var(--accent);
+            font-size: 1.4rem;
+            line-height: 1;
+            cursor: pointer;
+        }
+        body.has-promo-bar { padding-top: 40px; }
+        body.has-promo-bar header { top: 40px; }
+
+        /* Events & Offers */
+        .offers {
+            padding: 8rem 4rem;
+            background-color: var(--bg-sand);
+            scroll-margin-top: 120px;
+        }
+        .offers-grid {
+            max-width: 1000px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 2rem;
+        }
+        .offers-grid.single { grid-template-columns: minmax(0, 480px); justify-content: center; }
+        .offer-card {
+            background-color: #ffffff;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+        .offer-card[hidden] { display: none; }
+        .offer-card h3 { font-size: 1.6rem; margin-bottom: 1.5rem; }
+        .offer-thumb {
+            display: block;
+            padding: 0;
+            border: 1px solid var(--accent);
+            background: none;
+            cursor: zoom-in;
+            width: 100%;
+            max-width: 280px;
+            margin-bottom: 1.5rem;
+        }
+        .offer-thumb img { display: block; width: 100%; height: auto; }
+        .offer-card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            font-weight: 300;
+            margin-bottom: 1.5rem;
+            flex-grow: 1;
+        }
+        .offer-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: center; }
+        .offer-btn {
+            padding: 0.9rem 1.6rem;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            border: 1px solid var(--primary);
+            background: transparent;
+            color: var(--primary);
+            cursor: pointer;
+            display: inline-block;
+        }
+        .offer-btn:hover { background-color: var(--primary); color: #ffffff; }
+        .offer-btn.primary { background-color: var(--primary); color: #ffffff; }
+        .offer-btn.primary:hover { background-color: transparent; color: var(--primary); }
+
+        /* Flyer lightbox */
+        .lightbox {
+            position: fixed;
+            inset: 0;
+            z-index: 2000;
+            background: rgba(10, 16, 13, 0.88);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 3rem 1rem 1rem;
+        }
+        .lightbox[hidden] { display: none; }
+        .lightbox img {
+            max-width: 100%;
+            max-height: 100%;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            border: 1px solid var(--accent);
+        }
+        .lightbox-close {
+            position: absolute;
+            top: 0.5rem;
+            right: 0.75rem;
+            width: 44px;
+            height: 44px;
+            background: none;
+            border: 0;
+            color: #ffffff;
+            font-size: 2rem;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        @media(max-width: 768px) {
+            .offers { padding: 6rem 2rem; }
+            .offers-grid { grid-template-columns: 1fr; }
+            .promo-bar { font-size: 0.7rem; padding: 0 2.5rem 0 1rem; }
+        }
+
         /* Responsive Breakpoints */
         @media(max-width: 1200px) {
             .testimonials-grid { grid-template-columns: repeat(2, 1fr); }
@@ -717,6 +859,12 @@
     </style>
 </head>
 <body>
+
+    <!-- Announcement bar (hidden until the script confirms it is in date and not dismissed) -->
+    <div class="promo-bar" id="promoBar" hidden>
+        <a href="#offers">Grand Opening · Friday 4 December, 3:30–8:00 PM · View details</a>
+        <button type="button" class="promo-close" id="promoClose" aria-label="Dismiss announcement">&times;</button>
+    </div>
 
     <!-- Header Navigation Matrix -->
     <header>
@@ -904,6 +1052,44 @@
         </div>
     </section>
 
+    <!-- Events & Offers Section -->
+    <section class="offers" id="offers" hidden>
+        <div class="section-header">
+            <p>Seasonal Highlights</p>
+            <h2>Events &amp; Offers</h2>
+        </div>
+        <div class="offers-grid" id="offersGrid">
+            <article class="offer-card" id="offerBlackFriday">
+                <h3>Black Friday Deals</h3>
+                <button type="button" class="offer-thumb" data-full="/images/offers/black-friday.jpg" data-alt="AuraMed Black Friday Deals flyer listing Botox, filler, IV therapy and botanical facial offers" aria-label="View the Black Friday Deals flyer">
+                    <img src="/images/offers/black-friday.jpg" width="994" height="1476" loading="lazy" alt="AuraMed Black Friday Deals flyer listing Botox, filler, IV therapy and botanical facial offers">
+                </button>
+                <p>Botox $9/unit · Filler from $199 · IV therapy from $99 · $25 botanical facial</p>
+                <div class="offer-actions">
+                    <button type="button" class="offer-btn" data-full="/images/offers/black-friday.jpg" data-alt="AuraMed Black Friday Deals flyer listing Botox, filler, IV therapy and botanical facial offers">View offer</button>
+                    <a href="/appointment.html" class="offer-btn primary">Book now</a>
+                </div>
+            </article>
+            <article class="offer-card" id="offerGrandOpening">
+                <h3>Grand Opening, Friday 4 December</h3>
+                <button type="button" class="offer-thumb" data-full="/images/offers/grand-opening.jpg" data-alt="AuraMed Grand Opening flyer for Friday 4 December, 3:30 to 8:00 PM, with ribbon cutting at 4 PM" aria-label="View the Grand Opening flyer">
+                    <img src="/images/offers/grand-opening.jpg" width="1122" height="1402" loading="lazy" alt="AuraMed Grand Opening flyer for Friday 4 December, 3:30 to 8:00 PM, with ribbon cutting at 4 PM">
+                </button>
+                <p>Tour AuraMed and meet the team · 3:30–8:00 PM · Ribbon cutting 4 PM · Win a year of glow</p>
+                <div class="offer-actions">
+                    <button type="button" class="offer-btn" data-full="/images/offers/grand-opening.jpg" data-alt="AuraMed Grand Opening flyer for Friday 4 December, 3:30 to 8:00 PM, with ribbon cutting at 4 PM">View details</button>
+                    <a href="/appointment.html" class="offer-btn primary">Book now</a>
+                </div>
+            </article>
+        </div>
+    </section>
+
+    <!-- Flyer lightbox -->
+    <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Flyer" hidden>
+        <button type="button" class="lightbox-close" id="lightboxClose" aria-label="Close">&times;</button>
+        <img id="lightboxImg" src="" alt="">
+    </div>
+
     <!-- Testimonials Section -->
     <section class="testimonials">
         <div class="section-header">
@@ -1034,6 +1220,80 @@
                 iframe.src += "&autoplay=1";
             }
         }
+    </script>
+
+    <!-- Promotions: auto-hide by date, announcement bar, flyer lightbox -->
+    <script>
+    (function () {
+        // ===== EDIT THESE DATES =====
+        // Last day each promotion is shown (inclusive, America/Chicago time), format YYYY-MM-DD.
+        var PROMO_END = {
+            blackFriday: '2026-11-30',
+            grandOpening: '2026-12-04',
+            bar: '2026-12-04'
+        };
+        // ============================
+
+        var today;
+        try {
+            today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+        } catch (e) {
+            var d = new Date();
+            today = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+        }
+        function active(key) { return today <= PROMO_END[key]; }
+
+        // Cards and section
+        var bf = document.getElementById('offerBlackFriday');
+        var go = document.getElementById('offerGrandOpening');
+        var showBf = active('blackFriday'), showGo = active('grandOpening');
+        bf.hidden = !showBf;
+        go.hidden = !showGo;
+        if (showBf || showGo) {
+            document.getElementById('offers').hidden = false;
+            if (!(showBf && showGo)) document.getElementById('offersGrid').classList.add('single');
+        }
+
+        // Announcement bar
+        var bar = document.getElementById('promoBar');
+        var KEY = 'auramedPromoBarDismissed';
+        var dismissed = false;
+        try { dismissed = localStorage.getItem(KEY) === PROMO_END.bar; } catch (e) {}
+        if (active('bar') && !dismissed) {
+            bar.hidden = false;
+            document.body.classList.add('has-promo-bar');
+        }
+        document.getElementById('promoClose').addEventListener('click', function () {
+            bar.hidden = true;
+            document.body.classList.remove('has-promo-bar');
+            try { localStorage.setItem(KEY, PROMO_END.bar); } catch (e) {}
+        });
+
+        // Lightbox
+        var box = document.getElementById('lightbox');
+        var img = document.getElementById('lightboxImg');
+        var lastFocus = null;
+        function openBox(src, alt) {
+            lastFocus = document.activeElement;
+            img.src = src;
+            img.alt = alt || '';
+            box.hidden = false;
+            document.body.style.overflow = 'hidden';
+            document.getElementById('lightboxClose').focus();
+        }
+        function closeBox() {
+            if (box.hidden) return;
+            box.hidden = true;
+            img.removeAttribute('src');
+            document.body.style.overflow = '';
+            if (lastFocus && lastFocus.focus) lastFocus.focus();
+        }
+        document.querySelectorAll('#offers [data-full]').forEach(function (el) {
+            el.addEventListener('click', function () { openBox(el.getAttribute('data-full'), el.getAttribute('data-alt')); });
+        });
+        box.addEventListener('click', function (e) { if (e.target !== img) closeBox(); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeBox(); });
+    })();
     </script>
 
     <script src="/js/counter.js"></script>
