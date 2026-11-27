@@ -160,6 +160,7 @@ model Booking {
   payment    Payment?
   review     Review?
   referral   Referral?   // present if this booking was referred by someone else's code
+  emailLogs  EmailLog[]
 }
 
 model Order {
@@ -206,6 +207,8 @@ model AdminUser {
   role         String    // SUPER_ADMIN | STAFF
   staffId      String?   // links to Staff record if role = STAFF
   createdAt    DateTime  @default(now())
+
+  emailsSent   EmailLog[]
 }
 
 // One review per booking. Client submits via an unguessable token (no login
@@ -281,4 +284,25 @@ model Enquiry {
   message   String   @db.Text
   status    String   @default("NEW") // NEW | RESPONDED
   createdAt DateTime @default(now())
+}
+
+// One row per customer-email attempt (sent, failed, or skipped because email is
+// switched off). Written by src/lib/email.js; never blocks the booking flow.
+model EmailLog {
+  id                String    @id @default(cuid())
+  bookingId         String?
+  toEmail           String
+  type              String    // CONFIRMATION | DECLINE | REMINDER | TEST
+  subject           String
+  status            String    // SENT | FAILED | SKIPPED
+  providerMessageId String?
+  error             String?   @db.Text
+  sentById          String?   // AdminUser who triggered it (null for automatic sends)
+  createdAt         DateTime  @default(now())
+
+  booking Booking?   @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  sentBy  AdminUser? @relation(fields: [sentById], references: [id], onDelete: SetNull)
+
+  @@index([bookingId])
+  @@index([createdAt])
 }

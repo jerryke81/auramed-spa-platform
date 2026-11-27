@@ -6,7 +6,34 @@ const { generateCode } = require("./referrals");
 const { POINTS_PER_VISIT } = require("./loyalty");
 const { MEMBER_QUEUE_FIELDS } = require("../lib/memberFields");
 
+const { sendEmail } = require("../lib/email");
+const {
+  bookingToEmailData, confirmationEmail, declineEmail, reminderEmail,
+} = require("../lib/emailTemplates");
+
 const router = express.Router();
+
+// Loads the booking (or uses one already loaded with its relations), builds the
+// email from a template and sends it. Never throws: any problem is logged.
+async function emailCustomer(bookingOrId, type, template, sentById) {
+  try {
+    const booking = typeof bookingOrId === "string"
+      ? await prisma.booking.findUnique({
+          where: { id: bookingOrId },
+          include: { treatment: true, specialist: true, member: { select: MEMBER_QUEUE_FIELDS } },
+        })
+      : bookingOrId;
+    if (!booking) return { status: "FAILED", error: "Booking not found" };
+    const data = bookingToEmailData(booking);
+    const { subject, html } = template(data);
+    return await sendEmail({
+      to: data.to, toName: data.name, subject, html, type, bookingId: booking.id, sentById,
+    });
+  } catch (err) {
+    console.error("[email] could not prepare", type, "email:", err.message);
+    return { status: "FAILED", error: err.message };
+  }
+}
 
 // POST /api/bookings — member or guest submits a request (no specialist chosen yet)
 router.post("/", async (req, res) => {
@@ -111,13 +138,27 @@ router.patch("/:id/confirm", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), a
   const { paymentOption } = req.body; // "PAY_NOW" | "PAY_LATER"
   // Atomic and idempotent: only the request that flips the booking to
   // CONFIRMED runs the side effects below (referral, review link, points).
-  const { count } = await prisma.booking.updateMany({
-    where: { id: req.params.id, status: { not: "CONFIRMED" } },
-    data: { status: "CONFIRMED", paymentOption, confirmedAt: new Date() },
+  // First try the real PENDING -> CONFIRMED change (the only one that emails
+  // the customer), then any other non-confirmed state, as before.
+  const data = { status: "CONFIRMED", paymentOption, confirmedAt: new Date() };
+  const fromPending = await prisma.booking.updateMany({
+    where: { id: req.params.id, status: "PENDING" },
+    data,
   });
+  let count = fromPending.count;
+  if (count === 0) {
+    ({ count } = await prisma.booking.updateMany({
+      where: { id: req.params.id, status: { not: "CONFIRMED" } },
+      data,
+    }));
+  }
   const booking = await prisma.booking.findUnique({ where: { id: req.params.id } });
   if (!booking) return res.status(404).json({ error: "Not found" });
   if (count === 0) return res.json(booking); // already confirmed, nothing to redo
+
+  // Customer email, only for a real PENDING -> CONFIRMED change. sendEmail
+  // never throws and logs its own outcome, so the booking flow is unaffected.
+  if (fromPending.count > 0) await emailCustomer(booking.id, "CONFIRMATION", confirmationEmail, req.user.sub);
 
   // If this booking used a referral code, the referrer just earned their reward
   const referral = await prisma.referral.findUnique({ where: { refereeBookingId: booking.id } });
@@ -151,18 +192,78 @@ router.patch("/:id/confirm", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), a
     });
   }
 
-  // TODO: trigger notification on booking.notificationChannel
   res.json(booking);
 });
 
 // PATCH /api/bookings/:id/decline — staff declines
 router.patch("/:id/decline", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), async (req, res) => {
-  const booking = await prisma.booking.update({
-    where: { id: req.params.id },
+  // Atomic: only the request that really flips PENDING -> DECLINED emails the customer.
+  const { count } = await prisma.booking.updateMany({
+    where: { id: req.params.id, status: "PENDING" },
     data: { status: "DECLINED" },
   });
-  // TODO: trigger notification on booking.notificationChannel
+  if (count === 0) {
+    // Not pending (or missing). Keep the old behaviour of setting DECLINED, but send no email.
+    const existing = await prisma.booking.findUnique({ where: { id: req.params.id } });
+    if (!existing) return res.status(404).json({ error: "Not found" });
+    if (existing.status !== "DECLINED") {
+      await prisma.booking.update({ where: { id: existing.id }, data: { status: "DECLINED" } });
+    }
+  } else {
+    await emailCustomer(req.params.id, "DECLINE", declineEmail, req.user.sub);
+  }
+  const booking = await prisma.booking.findUnique({ where: { id: req.params.id } });
   res.json(booking);
+});
+
+// How long a reminder blocks another one (unless staff force it).
+const REMINDER_COOLDOWN_MS = 12 * 60 * 60 * 1000;
+
+// POST /api/bookings/:id/remind — staff sends a reminder for a confirmed, upcoming booking
+router.post("/:id/remind", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), async (req, res) => {
+  const booking = await prisma.booking.findUnique({
+    where: { id: req.params.id },
+    include: { treatment: true, specialist: true, member: { select: MEMBER_QUEUE_FIELDS } },
+  });
+  if (!booking) return res.status(404).json({ error: "Booking not found" });
+  if (booking.status !== "CONFIRMED") {
+    return res.status(400).json({ error: "Reminders can only be sent for confirmed bookings." });
+  }
+  if (booking.requestedDatetime.getTime() <= Date.now()) {
+    return res.status(400).json({ error: "This appointment is in the past, so no reminder was sent." });
+  }
+
+  const force = !!(req.body && req.body.force === true);
+  if (!force) {
+    const recent = await prisma.emailLog.findFirst({
+      where: {
+        bookingId: booking.id,
+        type: "REMINDER",
+        status: "SENT",
+        createdAt: { gte: new Date(Date.now() - REMINDER_COOLDOWN_MS) },
+      },
+      orderBy: { createdAt: "desc" },
+      include: { sentBy: { select: { name: true } } },
+    });
+    if (recent) {
+      return res.status(409).json({
+        error: "A reminder was already sent recently.",
+        sentAt: recent.createdAt,
+        sentBy: recent.sentBy ? recent.sentBy.name : null,
+      });
+    }
+  }
+
+  const result = await emailCustomer(booking, "REMINDER", reminderEmail, req.user.sub);
+  if (result.status === "FAILED") {
+    return res.status(502).json({ error: "The reminder could not be sent. See the Email Log for details.", status: "FAILED" });
+  }
+  res.json({
+    status: result.status,
+    message: result.status === "SKIPPED"
+      ? "Email is switched off, so nothing was sent."
+      : "Reminder sent.",
+  });
 });
 
 module.exports = router;

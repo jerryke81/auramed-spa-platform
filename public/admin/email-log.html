@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Email Log | AuraMed Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <style>
+    .filters { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1rem; align-items: center; }
+    .filters select, .filters input { padding: 0.45rem; font-size: 0.85rem; border: 1px solid var(--border); border-radius: 6px; }
+    .pager { display: flex; gap: 0.6rem; align-items: center; margin-top: 1rem; font-size: 0.85rem; }
+    .log-error { color: var(--danger); font-size: 0.8rem; max-width: 280px; word-break: break-word; }
+    .log-note { color: var(--text-muted); font-size: 0.8rem; }
+    .banner { padding: 0.6rem 0.9rem; border-radius: 6px; margin-bottom: 1rem; font-size: 0.85rem; display: none; }
+    .banner.error { display: block; background: rgba(168,60,60,0.12); color: var(--danger); }
+  </style>
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+    <main class="admin-main">
+      <div class="admin-header">
+        <div>
+          <h1>Email Log</h1>
+          <p>Every customer email we sent, tried to send, or skipped.</p>
+        </div>
+      </div>
+
+      <div class="banner" id="banner"></div>
+
+      <div class="filters">
+        <select id="fType">
+          <option value="">All types</option>
+          <option>CONFIRMATION</option><option>DECLINE</option><option>REMINDER</option><option>TEST</option>
+        </select>
+        <select id="fStatus">
+          <option value="">All statuses</option>
+          <option>SENT</option><option>FAILED</option><option>SKIPPED</option>
+        </select>
+        <input id="fBooking" placeholder="Booking ID" size="28">
+        <button class="btn btn-small" id="applyBtn">Apply</button>
+        <button class="btn btn-outline btn-small" id="clearBtn">Clear</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Date</th><th>To</th><th>Type</th><th>Booking</th><th>Status</th><th>Error</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="empty-state" id="emptyState" style="display:none">No emails match these filters.</div>
+
+      <div class="pager">
+        <button class="btn btn-outline btn-small" id="prevBtn">Previous</button>
+        <span id="pageInfo"></span>
+        <button class="btn btn-outline btn-small" id="nextBtn">Next</button>
+      </div>
+    </main>
+  </div>
+
+  <script src="/admin/admin.js"></script>
+  <script>
+    AdminAuth.requireAuth(["SUPER_ADMIN", "STAFF"]);
+    AdminAuth.renderSidebar("email-log.html");
+
+    const PAGE_SIZE = 25;
+    let page = 1;
+    let total = 0;
+
+    function esc(s) {
+      return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function statusBadge(s) {
+      const cls = s === "SENT" ? "badge-confirmed" : s === "FAILED" ? "badge-declined" : "badge-draft";
+      return `<span class="badge ${cls}">${esc(s)}</span>`;
+    }
+
+    function errorCell(l) {
+      if (l.status === "SKIPPED") return `<span class="log-note">Email is switched off, so nothing was sent.</span>`;
+      return l.error ? `<span class="log-error">${esc(l.error)}</span>` : "—";
+    }
+
+    function bookingCell(l) {
+      if (!l.booking) return "—";
+      const t = l.booking.treatment ? l.booking.treatment.name : "Booking";
+      return `${esc(t)}<br><span class="log-note">${new Date(l.booking.requestedDatetime).toLocaleString()}</span>`;
+    }
+
+    async function load() {
+      const q = new URLSearchParams({ page, pageSize: PAGE_SIZE });
+      const type = document.getElementById("fType").value;
+      const status = document.getElementById("fStatus").value;
+      const bookingId = document.getElementById("fBooking").value.trim();
+      if (type) q.set("type", type);
+      if (status) q.set("status", status);
+      if (bookingId) q.set("bookingId", bookingId);
+
+      const banner = document.getElementById("banner");
+      banner.className = "banner";
+      try {
+        const res = await AdminAuth.authFetch("/api/email-logs?" + q.toString());
+        total = res.total;
+        document.getElementById("emptyState").style.display = res.items.length ? "none" : "block";
+        document.getElementById("rows").innerHTML = res.items.map((l) => `
+          <tr>
+            <td>${new Date(l.createdAt).toLocaleString()}${l.sentBy ? `<br><span class="log-note">by ${esc(l.sentBy.name)}</span>` : ""}</td>
+            <td>${esc(l.toEmail) || "—"}</td>
+            <td>${esc(l.type)}</td>
+            <td>${bookingCell(l)}</td>
+            <td>${statusBadge(l.status)}</td>
+            <td>${errorCell(l)}</td>
+          </tr>`).join("");
+        const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+        document.getElementById("pageInfo").textContent = `Page ${page} of ${pages} (${total} emails)`;
+        document.getElementById("prevBtn").disabled = page <= 1;
+        document.getElementById("nextBtn").disabled = page >= pages;
+      } catch (e) {
+        banner.textContent = "We could not load the email log: " + e.message;
+        banner.className = "banner error";
+      }
+    }
+
+    document.getElementById("applyBtn").onclick = () => { page = 1; load(); };
+    document.getElementById("clearBtn").onclick = () => {
+      document.getElementById("fType").value = "";
+      document.getElementById("fStatus").value = "";
+      document.getElementById("fBooking").value = "";
+      page = 1; load();
+    };
+    document.getElementById("prevBtn").onclick = () => { if (page > 1) { page--; load(); } };
+    document.getElementById("nextBtn").onclick = () => { page++; load(); };
+
+    load();
+  </script>
+</body>
+</html>

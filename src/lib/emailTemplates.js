@@ -1,0 +1,186 @@
+// Customer email templates: confirmation, decline, reminder (plus a test email).
+// Inline CSS only, single column, mobile friendly. Every dynamic value goes
+// through esc() before it reaches the HTML.
+
+// ONE place for the clinic details used in every email.
+const CLINIC = {
+  name: "Suzanne Gunn FNP",
+  brand: "AuraMed Spa & Wellness",
+  addressLines: ["9561 W. 87th St", "Overland Park, KS 66212"],
+  phone: "(816) 705-6199",
+  hours: ["Tuesday to Thursday: 1 PM to 7 PM", "Friday: 10 AM to 6 PM"],
+  timeZone: "America/Chicago",
+  timeZoneLabel: "Central Time",
+};
+
+const GREEN = "#1c2b24";
+const GOLD = "#d4af37";
+
+function esc(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+// Multi-line text (e.g. treatment requirements): escape first, then keep line breaks.
+function escMultiline(value) {
+  return esc(value).replace(/\r?\n/g, "<br>");
+}
+
+function siteBase() {
+  return (process.env.SITE_URL || process.env.CLIENT_ORIGIN || "").replace(/\/+$/, "");
+}
+
+// Bookings store requestedDatetime as a UTC instant (the appointment form sends
+// new Date(date + "T" + time).toISOString()). The clinic runs on Central Time,
+// so format in that zone, e.g. "Tuesday, December 3, 2026" and "2:00 PM CST".
+function formatWhen(date) {
+  const d = new Date(date);
+  const day = new Intl.DateTimeFormat("en-US", {
+    timeZone: CLINIC.timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric",
+  }).format(d);
+  const time = new Intl.DateTimeFormat("en-US", {
+    timeZone: CLINIC.timeZone, hour: "numeric", minute: "2-digit", timeZoneName: "short",
+  }).format(d);
+  return { day, time, full: `${day} at ${time} (${CLINIC.timeZoneLabel})` };
+}
+
+function firstName(name) {
+  const n = String(name || "").trim().split(/\s+/)[0];
+  return n || "there";
+}
+
+function row(label, valueHtml) {
+  return `<tr>
+    <td style="padding:6px 12px 6px 0;color:#6b7a72;font-size:14px;vertical-align:top;white-space:nowrap;">${label}</td>
+    <td style="padding:6px 0;color:${GREEN};font-size:15px;font-weight:600;vertical-align:top;">${valueHtml}</td>
+  </tr>`;
+}
+
+function detailsTable(b) {
+  const when = formatWhen(b.requestedDatetime);
+  const rows = [
+    row("Treatment", esc(b.treatmentName || "Your treatment")),
+    row("Date", esc(when.day)),
+    row("Time", `${esc(when.time)} <span style="font-weight:400;color:#6b7a72;">(${esc(CLINIC.timeZoneLabel)})</span>`),
+  ];
+  if (b.specialistName) rows.push(row("With", esc(b.specialistName)));
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:18px 0;border-left:3px solid ${GOLD};width:100%;"><tbody>${rows.join("")}</tbody></table>`;
+}
+
+function clinicBlock() {
+  return `<div style="background:#f6f3ea;border-radius:8px;padding:16px 18px;margin-top:22px;font-size:14px;line-height:1.6;color:${GREEN};">
+    <strong>${esc(CLINIC.name)}</strong><br>
+    ${CLINIC.addressLines.map(esc).join("<br>")}<br>
+    <a href="tel:${esc(CLINIC.phone.replace(/[^\d+]/g, ""))}" style="color:${GREEN};">${esc(CLINIC.phone)}</a><br>
+    <span style="color:#6b7a72;">${CLINIC.hours.map(esc).join("<br>")}</span>
+  </div>`;
+}
+
+function layout({ preheader, heading, bodyHtml }) {
+  return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>${esc(heading)}</title></head>
+<body style="margin:0;padding:0;background:#ecebe4;font-family:Helvetica,Arial,sans-serif;">
+<span style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(preheader)}</span>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ecebe4;"><tr><td align="center" style="padding:20px 10px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:10px;overflow:hidden;">
+    <tr><td style="background:${GREEN};padding:22px 28px;border-bottom:3px solid ${GOLD};">
+      <div style="color:${GOLD};font-size:20px;letter-spacing:3px;font-weight:700;">AURAMED</div>
+      <div style="color:#d9e0dc;font-size:12px;letter-spacing:1px;margin-top:2px;">Spa &amp; Wellness</div>
+    </td></tr>
+    <tr><td style="padding:28px;color:${GREEN};font-size:15px;line-height:1.65;">
+      <h1 style="margin:0 0 14px;font-size:22px;font-weight:600;color:${GREEN};">${esc(heading)}</h1>
+      ${bodyHtml}
+      ${clinicBlock()}
+    </td></tr>
+    <tr><td style="background:${GREEN};padding:14px 28px;color:#9fb0a8;font-size:12px;text-align:center;">${esc(CLINIC.brand)}</td></tr>
+  </table>
+</td></tr></table></body></html>`;
+}
+
+function button(href, label) {
+  return `<p style="margin:22px 0 0;"><a href="${esc(href)}" style="display:inline-block;background:${GOLD};color:${GREEN};text-decoration:none;font-weight:700;padding:12px 22px;border-radius:6px;font-size:14px;">${esc(label)}</a></p>`;
+}
+
+// b: { name, treatmentName, requestedDatetime, specialistName, requirements }
+function confirmationEmail(b) {
+  return {
+    subject: "Your appointment is confirmed",
+    html: layout({
+      preheader: "We look forward to seeing you.",
+      heading: "Your appointment is confirmed",
+      bodyHtml: `<p style="margin:0 0 8px;">Hello ${esc(firstName(b.name))},</p>
+      <p style="margin:0;">Thank you for booking with us. Your appointment is confirmed, and these are the details:</p>
+      ${detailsTable(b)}
+      <p style="margin:0;">If you need to change anything, please call us and we will gladly help. We look forward to seeing you.</p>`,
+    }),
+  };
+}
+
+function declineEmail(b) {
+  const link = `${siteBase()}/appointment.html`;
+  const when = formatWhen(b.requestedDatetime);
+  return {
+    subject: "About your appointment request",
+    html: layout({
+      preheader: "We could not offer that time, but we would love to find another.",
+      heading: "About your appointment request",
+      bodyHtml: `<p style="margin:0 0 8px;">Hello ${esc(firstName(b.name))},</p>
+      <p style="margin:0 0 10px;">Thank you for asking to book ${esc(b.treatmentName || "a treatment")} with us for ${esc(when.full)}. We are sorry, but we are not able to offer that time.</p>
+      <p style="margin:0;">We would be glad to find another time that suits you. You can send us a new request whenever you like, or call us and we will help you choose.</p>
+      ${button(link, "Request another time")}`,
+    }),
+  };
+}
+
+function reminderEmail(b) {
+  // Only show preparation notes when the treatment actually has some on file.
+  const req = (b.requirements || "").trim();
+  const prep = req
+    ? `<p style="margin:16px 0 4px;font-weight:600;">Before you come</p><p style="margin:0;">${escMultiline(req)}</p>`
+    : "";
+  return {
+    subject: "A reminder of your upcoming appointment",
+    html: layout({
+      preheader: "Your appointment is coming up.",
+      heading: "Your appointment is coming up",
+      bodyHtml: `<p style="margin:0 0 8px;">Hello ${esc(firstName(b.name))},</p>
+      <p style="margin:0;">This is a friendly reminder of your appointment with us:</p>
+      ${detailsTable(b)}
+      ${prep}
+      <p style="margin:16px 0 0;">If you can no longer make it, please call us as soon as you can. We look forward to seeing you.</p>`,
+    }),
+  };
+}
+
+function testEmail() {
+  return {
+    subject: "Test email from AuraMed",
+    html: layout({
+      preheader: "This is a test.",
+      heading: "Test email",
+      bodyHtml: `<p style="margin:0;">This is a test message. If you can read it, email sending is working.</p>`,
+    }),
+  };
+}
+
+// Build the template input from a booking loaded with treatment, specialist and member.
+function bookingToEmailData(booking) {
+  const m = booking.member;
+  return {
+    name: m ? `${m.firstName} ${m.lastName}` : booking.guestName,
+    to: m ? m.email : booking.guestEmail,
+    treatmentName: booking.treatment && booking.treatment.name,
+    requirements: booking.treatment && booking.treatment.patientRequirements,
+    specialistName: booking.specialist && booking.specialist.name,
+    requestedDatetime: booking.requestedDatetime,
+  };
+}
+
+module.exports = {
+  CLINIC, esc, formatWhen, bookingToEmailData,
+  confirmationEmail, declineEmail, reminderEmail, testEmail,
+};
