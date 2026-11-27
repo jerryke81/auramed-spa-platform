@@ -4,67 +4,307 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dashboard | AuraMed Admin</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;0,500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/admin/admin.css">
+  <link rel="stylesheet" href="/admin/admin-shell.css">
 </head>
-<body>
-  <div class="admin-shell">
-    <aside class="admin-sidebar" id="adminSidebar"></aside>
-    <main class="admin-main">
-      <div class="admin-header">
-        <div>
-          <h1>Dashboard</h1>
-          <p>Overview of bookings, payments, and members</p>
-        </div>
-      </div>
+<body class="dash">
+  <nav class="sidebar" id="adminSidebar"></nav>
 
-      <div class="card-grid" id="statsGrid">
-        <div class="card"><h3>Pending Bookings</h3><div class="stat">–</div></div>
-        <div class="card"><h3>Confirmed Bookings</h3><div class="stat">–</div></div>
-        <div class="card"><h3>Members</h3><div class="stat">–</div></div>
-        <div class="card"><h3>Payments Pending</h3><div class="stat">–</div></div>
+  <div class="main">
+    <div class="top-bar">
+      <div>
+        <h2>Dashboard</h2>
+        <p id="greeting" style="font-size:13px;color:var(--text-mid);margin-top:2px">Here's what's happening today</p>
       </div>
-    </main>
+      <div class="top-bar-right">
+        <span class="date-label" id="dateLabel"></span>
+        <a class="btn btn-primary" href="/appointment.html" target="_blank" rel="noopener">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+          New Booking
+        </a>
+      </div>
+    </div>
+
+    <!-- Stat cards -->
+    <div class="stats-row" id="statsRow"></div>
+
+    <!-- Quick actions -->
+    <div class="card" style="margin-bottom:20px">
+      <div class="quick-actions">
+        <a class="qa-btn" href="bookings.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/></svg>
+          Booking Queue
+        </a>
+        <a class="qa-btn" href="schedule.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          Schedule
+        </a>
+        <a class="qa-btn" href="reviews.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          Reviews
+        </a>
+        <a class="qa-btn" href="email-log.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><path d="M22 6l-10 7L2 6"/></svg>
+          Email Log
+        </a>
+      </div>
+    </div>
+
+    <!-- Chart + Today's Schedule -->
+    <div class="grid-2-1">
+      <div class="card">
+        <div class="card-header">
+          <h3 id="chartTitle">Weekly Revenue</h3>
+          <a class="link" id="chartLink" href="payments.html">View Payments →</a>
+        </div>
+        <div class="card-body" id="chartBody"><div class="empty"><strong>Loading</strong></div></div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h3>Today's Schedule</h3>
+          <a class="link" href="schedule.html">Full Calendar →</a>
+        </div>
+        <div class="card-body-scroll" id="scheduleBody"><div class="empty"><strong>Loading</strong></div></div>
+      </div>
+    </div>
+
+    <!-- Recent bookings -->
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-header">
+        <h3>Recent Bookings</h3>
+        <a class="link" href="bookings.html">View All →</a>
+      </div>
+      <div id="recentBody"><div class="empty"><strong>Loading</strong></div></div>
+    </div>
+
+    <!-- Popular treatments + Staff + Reviews -->
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-header">
+          <h3>Popular Treatments</h3>
+          <span class="link">This Month</span>
+        </div>
+        <div class="card-body" id="popularBody"><div class="empty"><strong>Loading</strong></div></div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h3>Staff Today</h3>
+          <a class="link" id="staffLink" href="schedule.html">Schedule →</a>
+        </div>
+        <div class="card-body" id="staffBody"><div class="empty"><strong>Loading</strong></div></div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h3>Recent Reviews</h3>
+          <a class="link" href="reviews.html">All Reviews →</a>
+        </div>
+        <div class="card-body-scroll" id="reviewsBody"><div class="empty"><strong>Loading</strong></div></div>
+      </div>
+    </div>
   </div>
 
   <script src="/admin/admin.js"></script>
   <script>
-    AdminAuth.requireAuth(); // any admin role can view the dashboard
-    AdminAuth.renderSidebar("dashboard.html");
+    if (!AdminAuth.requireAuth(["SUPER_ADMIN", "STAFF"])) throw new Error("not authorised");
+    AdminAuth.renderSidebar("dashboard.html", { skipBadges: true });
+    const isSuper = AdminAuth.getRole() === "SUPER_ADMIN";
+    const TZ = "America/Chicago";
 
-    const role = AdminAuth.getRole();
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const svg = (d, extra) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"${extra || ""}>${d}</svg>`;
 
-    async function loadStats() {
-      const cards = document.querySelectorAll("#statsGrid .card .stat");
-      try {
-        const bookings = await AdminAuth.authFetch("/api/bookings");
-        const pending = bookings.filter((b) => b.status === "PENDING").length;
-        const confirmed = bookings.filter((b) => b.status === "CONFIRMED").length;
-        cards[0].textContent = pending;
-        cards[1].textContent = confirmed;
-      } catch (e) {
-        cards[0].textContent = "—";
-        cards[1].textContent = "—";
+    // Empty state in the same look as the cards.
+    function empty(title, hint, icon) {
+      return `<div class="empty"><div class="empty-icon">${svg(icon || '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>')}</div><strong>${esc(title)}</strong>${hint ? `<span>${esc(hint)}</span>` : ""}</div>`;
+    }
+    const ICON = {
+      clock: '<path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/>',
+      check: '<path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/>',
+      user: '<path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+      card: '<rect x="1" y="4" width="22" height="16" rx="2"/><path d="M1 10h22"/>',
+      mail: '<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><path d="M22 6l-10 7L2 6"/>',
+      cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+      star: '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>',
+      chart: '<path d="M18 20V10M12 20V4M6 20v-6"/>',
+      users: '<path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/>',
+    };
+
+    // ----- time helpers (clinic time = America/Chicago) -----
+    function clinicDateLabel() {
+      const p = {};
+      new Intl.DateTimeFormat("en-GB", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", year: "numeric" })
+        .formatToParts(new Date()).forEach((x) => { p[x.type] = x.value; });
+      return `${p.weekday}, ${p.day} ${p.month} ${p.year}`;
+    }
+    const clinicTime = (iso) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: false }).format(new Date(iso));
+    function clinicWhen(iso) {
+      const d = new Date(iso);
+      const day = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, day: "numeric", month: "short" }).format(d);
+      const t = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(d);
+      return `${day}, ${t}`;
+    }
+    function ago(iso) {
+      if (!iso) return "";
+      const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+      if (days < 1) return "Today";
+      if (days === 1) return "Yesterday";
+      if (days < 7) return days + " days ago";
+      if (days < 14) return "1 week ago";
+      if (days < 30) return Math.floor(days / 7) + " weeks ago";
+      return new Date(iso).toLocaleDateString("en-GB", { timeZone: TZ, day: "numeric", month: "short", year: "numeric" });
+    }
+    const money = (n) => "$" + (Number.isInteger(n) ? n.toLocaleString("en-US") : n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+    const moneyCents = (c) => money(c / 100);
+
+    // Greeting by the viewer's own clock; the date label is clinic time.
+    (function header() {
+      const h = new Date().getHours();
+      const g = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+      $("greeting").textContent = `${g} — here's what's happening today`;
+      $("dateLabel").textContent = "📅 " + clinicDateLabel();
+    })();
+
+    // ----- widgets -----
+    function trendChip(t, suffix) {
+      if (!t) return "";
+      const arrow = t.dir === "up" ? "▲ " : t.dir === "down" ? "▼ " : "";
+      return `<span class="stat-trend ${t.dir}">${arrow}${Math.abs(t.pct)}%${suffix || ""}</span>`;
+    }
+    function statCard(color, icon, value, label, t, valueStyle) {
+      return `<div class="stat-card">
+        <div class="stat-header"><div class="stat-icon ${color}">${svg(icon)}</div>${trendChip(t)}</div>
+        <div class="stat-value"${valueStyle ? ` style="${valueStyle}"` : ""}>${esc(value)}</div>
+        <div class="stat-label">${esc(label)}</div></div>`;
+    }
+    function renderStats(d) {
+      const s = d.stats;
+      const cards = [
+        statCard("gold", ICON.clock, s.pending.value, "Pending Bookings", s.pending.trend),
+        statCard("green", ICON.check, s.confirmed.value, "Confirmed (upcoming)", s.confirmed.trend),
+        statCard("blue", ICON.user, s.members.value, "Members", s.members.trend),
+      ];
+      if (s.paymentsPending) cards.push(statCard("purple", ICON.card, moneyCents(s.paymentsPending.cents), "Payments Pending", s.paymentsPending.trend, "color:var(--green)"));
+      else if (s.remindersSent) cards.push(statCard("purple", ICON.mail, s.remindersSent.value, "Reminders sent (7 days)", s.remindersSent.trend));
+      $("statsRow").innerHTML = cards.join("");
+    }
+
+    // Axis top = 3 equal steps of 1, 2 or 5 x 10^k, so the scale follows the data.
+    function niceStep(max, whole) {
+      const raw = Math.max(max / 3, whole ? 1 : 0.01);
+      const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+      const f = raw / pow;
+      const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * pow;
+      return whole ? Math.max(1, Math.ceil(step)) : step;
+    }
+    const axisLabel = (v, isMoney) => (v >= 1000 ? (v / 1000) + "K" : String(v));
+    function renderChart(d) {
+      const c = d.chart, isRev = c.kind === "revenue";
+      $("chartTitle").textContent = isRev ? "Weekly Revenue" : "Weekly Bookings";
+      $("chartLink").textContent = isRev ? "View Payments →" : "View Queue →";
+      $("chartLink").href = isRev ? "payments.html" : "bookings.html";
+      const vals = c.values.map((v) => (isRev ? v / 100 : v));
+      const totalTxt = isRev ? moneyCents(c.total) : String(c.total);
+      const head = `<div style="display:flex;align-items:center;gap:16px;margin-bottom:16px">
+        <div><div style="font-size:22px;font-weight:700">${esc(totalTxt)}</div><div style="font-size:12px;color:var(--text-mid)">This week</div></div>
+        ${trendChip(c.trend, " vs last week").replace('class="stat-trend', 'style="font-size:12px" class="stat-trend')}</div>`;
+      if (!c.total) {
+        $("chartBody").innerHTML = head + `<div class="chart-empty">${empty(isRev ? "No revenue recorded this week" : "No bookings scheduled this week", isRev ? "Captured payments will appear here by day." : "Appointments will appear here by day.", ICON.chart)}</div>`;
+        return;
       }
+      const max = Math.max(...vals);
+      const step = niceStep(max, !isRev);
+      const top = step * 3;
+      const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+      const todayIdx = (() => { const w = new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short" }).format(new Date()); return names.indexOf(w); })();
+      const axis = [top, step * 2, step, 0].map((v) => `<span>${isRev ? axisLabel(Math.round(v * 100) / 100, true) : v}</span>`).join("");
+      const bars = vals.map((v, i) => `<div class="chart-bar-group" title="${esc(names[i])}: ${isRev ? money(v) : v}">
+        <div class="chart-bar${i > todayIdx ? " secondary" : ""}" style="height:${(v / top) * 100}%"></div>
+        <div class="chart-bar-label">${names[i]}</div></div>`).join("");
+      $("chartBody").innerHTML = head + `<div class="chart-area"><div class="chart-y-axis">${axis}</div><div class="chart-bars">${bars}</div></div>`;
+    }
 
-      // Members and Payments are Super Admin only endpoints
-      if (role === "SUPER_ADMIN") {
-        try {
-          const members = await AdminAuth.authFetch("/api/members");
-          cards[2].textContent = members.length;
-        } catch (e) { cards[2].textContent = "—"; }
+    function renderSchedule(d) {
+      const items = d.todaySchedule;
+      $("scheduleBody").innerHTML = items.length
+        ? items.map((b) => `<div class="schedule-item">
+            <div class="schedule-time">${esc(clinicTime(b.time))}</div>
+            <div class="schedule-dot confirmed"></div>
+            <div class="schedule-info"><div class="schedule-name">${esc(b.client)}</div><div class="schedule-treatment">${esc(b.treatment)}</div></div>
+            <span class="schedule-status confirmed">Confirmed</span></div>`).join("")
+        : empty("No appointments today", "Confirmed bookings for today will appear here.", ICON.cal);
+    }
 
-        try {
-          const payments = await AdminAuth.authFetch("/api/payments");
-          cards[3].textContent = payments.filter((p) => p.status === "PENDING").length;
-        } catch (e) { cards[3].textContent = "—"; }
-      } else {
-        cards[2].parentElement.style.display = "none";
-        cards[3].parentElement.style.display = "none";
+    const STATUS = {
+      PENDING: ["pending", "Pending"], CONFIRMED: ["confirmed", "Confirmed"],
+      DECLINED: ["cancelled", "Declined"], CANCELLED: ["cancelled", "Cancelled"],
+    };
+    function renderRecent(d) {
+      const rows = d.recentBookings;
+      if (!rows.length) { $("recentBody").innerHTML = empty("No bookings yet", "New requests will appear here.", ICON.clock); return; }
+      $("recentBody").innerHTML = `<div class="table-wrap"><table>
+        <thead><tr><th>Client</th><th>Treatment</th><th>Date &amp; Time</th><th>Specialist</th><th>Amount</th><th>Status</th><th></th></tr></thead>
+        <tbody>${rows.map((b) => {
+          const [cls, label] = STATUS[b.status] || ["pending", b.status];
+          return `<tr>
+            <td style="font-weight:600">${esc(b.client)}</td>
+            <td>${esc(b.treatment)}</td>
+            <td>${esc(clinicWhen(b.when))}</td>
+            <td>${b.specialist ? esc(b.specialist) : '<span style="color:var(--text-light)">Not assigned</span>'}</td>
+            <td>${money(b.priceUsd)}</td>
+            <td><span class="badge ${cls}">${esc(label)}</span></td>
+            <td><a class="table-action" href="bookings.html">View</a></td></tr>`;
+        }).join("")}</tbody></table></div>`;
+    }
+
+    function renderPopular(d) {
+      const rows = d.popularTreatments;
+      if (!rows.length) { $("popularBody").innerHTML = empty("No bookings this month", "Your most booked treatments will appear here.", ICON.chart); return; }
+      const max = rows[0].count;
+      $("popularBody").innerHTML = rows.map((t) => `<div class="treatment-row">
+        <div class="treatment-name" title="${esc(t.name)}">${esc(t.name)}</div>
+        <div class="treatment-bar-bg"><div class="treatment-bar-fill" style="width:${Math.max(6, (t.count / max) * 100)}%"></div></div>
+        <div class="treatment-count">${t.count}</div></div>`).join("");
+    }
+
+    const COLORS = ["#2a9d5c", "#3b82f6", "#8b5cf6", "#b8976a", "#d97706", "#0891b2"];
+    const initials = (n) => String(n).replace(/^(dr|mr|mrs|ms|nurse)\.?\s+/i, "").split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase();
+    function renderStaff(d) {
+      $("staffLink").href = isSuper ? "specialists.html" : "schedule.html";
+      $("staffLink").textContent = isSuper ? "Manage →" : "Schedule →";
+      const rows = d.staffToday;
+      if (!rows.length) { $("staffBody").innerHTML = empty("No specialists yet", "Specialists will appear here once they are added.", ICON.users); return; }
+      $("staffBody").innerHTML = rows.map((s, i) => `<div class="staff-item">
+        <div class="staff-avatar" style="background:${COLORS[i % COLORS.length]}">${esc(initials(s.name))}</div>
+        <div class="staff-info"><div class="staff-name">${esc(s.name)}</div>
+          <div class="staff-role">${s.bookingsToday ? s.bookingsToday + (s.bookingsToday === 1 ? " booking" : " bookings") + " today" : "No bookings today"}</div></div>
+        <div class="staff-status ${s.inSession ? "busy" : "available"}"><div class="dot"></div>${s.inSession ? "In Session" : "Available"}</div></div>`).join("");
+    }
+
+    const stars = (n) => "★".repeat(n) + "☆".repeat(5 - n);
+    function renderReviews(d) {
+      const r = d.reviews;
+      if (!r.count) { $("reviewsBody").innerHTML = empty("No reviews yet", "Published reviews will appear here.", ICON.star); return; }
+      $("reviewsBody").innerHTML = `<div class="rating-summary"><div class="rating-big">${r.average.toFixed(1)}</div>
+        <div><div class="rating-stars">${stars(Math.round(r.average))}</div><div class="rating-count">from ${r.count} ${r.count === 1 ? "review" : "reviews"}</div></div></div>`
+        + r.items.map((v) => `<div class="review-item">
+          <div class="review-top"><div class="review-stars">${stars(v.rating)}</div><div class="review-date">${esc(ago(v.submittedAt))}</div></div>
+          ${v.comment ? `<div class="review-text">${esc(v.comment)}</div>` : ""}
+          <div class="review-author">— ${esc(v.author)}</div></div>`).join("");
+    }
+
+    async function load() {
+      try {
+        const d = await AdminAuth.authFetch("/api/dashboard");
+        AdminAuth.setBadges(d.badges);
+        renderStats(d); renderChart(d); renderSchedule(d); renderRecent(d);
+        renderPopular(d); renderStaff(d); renderReviews(d);
+      } catch (e) {
+        const msg = `<div class="err-note">We could not load this just now. ${esc(e.message)}</div>`;
+        ["chartBody", "scheduleBody", "recentBody", "popularBody", "staffBody", "reviewsBody"].forEach((id) => { $(id).innerHTML = msg; });
+        $("statsRow").innerHTML = "";
       }
     }
-    loadStats();
+    load();
   </script>
 </body>
 </html>

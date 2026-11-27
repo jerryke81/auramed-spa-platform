@@ -172,6 +172,11 @@ no framework. Served by Express alongside everything else in `public/`.
   (map MIME type → extension) if this is ever opened up to more roles.
   PayPal is still a stub — the Payments page just displays whatever's in the
   `Payment` table.
+### Admin shell and dashboard redesign
+- Every admin page shares `public/admin/admin-shell.css` (reference design: 240px sidebar, Inter) and the sidebar built by `AdminAuth.renderSidebar()` in `admin.js` (sections Overview / Bookings / Manage / Finance / Growth; the `NAV` array holds links, icons and role filtering). Schedule and Booking Queue count badges come from `GET /api/dashboard` (cached 60s in sessionStorage). Below 800px the sidebar collapses behind a menu button.
+- `dashboard.html` loads only `admin-shell.css` (body class `dash`); the generic reference rules (.card, .btn, table, .badge) are scoped under `.dash` so other pages keep their own styles.
+- `GET /api/dashboard` (`src/routes/dashboard.js`, SUPER_ADMIN + STAFF, read-only). "Today / this week / this month" use America/Chicago (`src/lib/clinicTime.js`). STAFF responses contain no payment or revenue data; members are reduced to a display name. Members card = total registered members, trend = sign-ups this week vs last. Revenue is bucketed by `Payment.createdAt` for PAID payments; switch to a real paid-at date when PayPal checkout is built.
+
 ## Frontend ↔ API wiring status
 - **Wired to the API:** `treatments.html`, `shop.html`, `team.html` — these
   three list pages now fetch from `GET /api/treatments`, `/api/products`,

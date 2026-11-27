@@ -29,6 +29,7 @@ app.use("/api/loyalty", require("./routes/loyalty"));
 app.use("/api/schedule", require("./routes/schedule"));
 app.use("/api/enquiries", require("./routes/enquiries"));
 app.use("/api/email-logs", require("./routes/emailLogs"));
+app.use("/api/dashboard", require("./routes/dashboard"));
 
 // Basic error handler
 app.use((err, req, res, next) => {
