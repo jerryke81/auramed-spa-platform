@@ -405,3 +405,11 @@ no framework. Served by Express alongside everything else in `public/`.
   emails) was intentionally left out of that delta rather than building
   ad hoc mail infrastructure unreviewed. Revisit mailer setup (library,
   SMTP provider/credentials) and both features together, deliberately.
+
+## Staff notification emails
+- `src/lib/staffNotify.js`, sent through the same `sendEmail` (types `NEW_REQUEST_STAFF`, `BOOKING_ASSIGNED_SPECIALIST`, both in the Email Log filter). Individual sends, never CC/BCC, never block or fail the booking.
+- `NEW_REQUEST_STAFF`: on `POST /api/bookings`, to every `AdminUser` with role SUPER_ADMIN or STAFF (there is no "active" flag on AdminUser), deduped by email. Fire-and-forget so intake stays fast.
+- `BOOKING_ASSIGNED_SPECIALIST`: on a real PENDING -> CONFIRMED change, to `Specialist.email`. Specialists have no account link, so `Specialist.email` (nullable, migration `20261127200000_specialist_email`) is edited in admin → Specialists. Missing email or no specialist assigned logs SKIPPED with a reason.
+- `Specialist.email` is staff-only: public `GET /api/specialists` and `/:id` strip it; the admin page reads `GET /api/specialists/admin/all` (Super Admin).
+- Emails carry no customer phone, email or notes. Times use `centralStamp()` ("dd/mm/yyyy, h:mm AM/PM CT"). Link base is `ADMIN_SITE_URL` (default https://auramedspaandwellness.com).
+- Tests: `npm test` (node:test, mocked prisma and fetch) in `test/`.

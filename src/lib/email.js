@@ -30,7 +30,7 @@ async function writeLog({ bookingId, to, type, subject, status, providerMessageI
   }
 }
 
-async function sendEmail({ to, toName, subject, html, type, bookingId, sentById }) {
+async function sendEmail({ to, toName, subject, html, type, bookingId, sentById, skipReason }) {
   const log = (status, extra = {}) =>
     writeLog({ bookingId, to, type, subject, status, sentById, ...extra });
 
@@ -43,7 +43,7 @@ async function sendEmail({ to, toName, subject, html, type, bookingId, sentById 
     const url = process.env.BREVO_API_URL || "https://api.brevo.com/v3/smtp/email";
 
     if (!to) {
-      await log("SKIPPED", { error: "No email address on this booking." });
+      await log("SKIPPED", { error: skipReason || "No email address on this booking." });
       return { status: "SKIPPED", reason: "no-recipient" };
     }
     if (!enabled) {

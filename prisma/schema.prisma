@@ -58,6 +58,7 @@ model Specialist {
   photoUrl           String   // required per client
   academicBackground String   @db.Text
   workExperience     String   @db.Text
+  email              String?  // staff-only: where booking notifications go; never exposed publicly
   createdAt          DateTime @default(now())
 
   treatments TreatmentSpecialist[]

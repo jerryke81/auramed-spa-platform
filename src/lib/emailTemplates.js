@@ -182,7 +182,54 @@ function bookingToEmailData(booking) {
   };
 }
 
+// "27/11/2026, 3:00 PM CT" in the clinic's time zone (staff emails).
+function centralStamp(date) {
+  const o = {};
+  for (const p of new Intl.DateTimeFormat("en-US", {
+    timeZone: CLINIC.timeZone, hourCycle: "h12", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "numeric", minute: "2-digit",
+  }).formatToParts(new Date(date))) o[p.type] = p.value;
+  return `${o.day}/${o.month}/${o.year}, ${o.hour}:${o.minute} ${String(o.dayPeriod).toUpperCase()} CT`;
+}
+
+function staffDetails(rows) {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:18px 0;border-left:3px solid ${GOLD};width:100%;"><tbody>${rows.map(([l, v]) => row(l, esc(v))).join("")}</tbody></table>`;
+}
+
+// Staff emails. Deliberately carry no phone, email address or medical notes.
+// d: { name, treatmentName, requestedDatetime, adminUrl }
+function newRequestStaffEmail(d) {
+  return {
+    subject: "New booking request",
+    html: layout({
+      preheader: "A new booking request is waiting in the Booking Queue.",
+      heading: "New booking request",
+      bodyHtml: `<p style="margin:0;">A new booking request has come in and is waiting in the Booking Queue:</p>
+      ${staffDetails([["Treatment", d.treatmentName || "Not specified"], ["Requested", centralStamp(d.requestedDatetime)], ["Customer", d.name || "Guest"]])}
+      <p style="margin:0;">Please open the queue to assign a specialist and confirm or decline the request.</p>
+      ${button(d.adminUrl, "Open the Booking Queue")}`,
+    }),
+  };
+}
+
+// d: { specialistName, customerLabel, treatmentName, requestedDatetime, scheduleUrl }
+function bookingAssignedSpecialistEmail(d) {
+  return {
+    subject: "A confirmed booking has been assigned to you",
+    html: layout({
+      preheader: "A confirmed booking has been assigned to you.",
+      heading: "A booking has been assigned to you",
+      bodyHtml: `<p style="margin:0 0 8px;">Hello ${esc(firstName(d.specialistName))},</p>
+      <p style="margin:0;">A confirmed booking has been assigned to you:</p>
+      ${staffDetails([["Customer", d.customerLabel], ["Treatment", d.treatmentName || "Not specified"], ["Time", centralStamp(d.requestedDatetime)]])}
+      <p style="margin:0;">You can see your full day on the schedule.</p>
+      ${button(d.scheduleUrl, "Open the schedule")}`,
+    }),
+  };
+}
+
 module.exports = {
-  CLINIC, esc, formatWhen, bookingToEmailData,
+  CLINIC, esc, formatWhen, bookingToEmailData, centralStamp,
   confirmationEmail, declineEmail, reminderEmail, testEmail,
+  newRequestStaffEmail, bookingAssignedSpecialistEmail,
 };

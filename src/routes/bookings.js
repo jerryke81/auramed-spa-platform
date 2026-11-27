@@ -8,6 +8,7 @@ const { MEMBER_QUEUE_FIELDS } = require("../lib/memberFields");
 const { clinicLocalToUtc } = require("../lib/clinicTime");
 
 const { sendEmail } = require("../lib/email");
+const { notifyNewRequest, notifySpecialistAssigned } = require("../lib/staffNotify");
 const {
   bookingToEmailData, confirmationEmail, declineEmail, reminderEmail,
 } = require("../lib/emailTemplates");
@@ -73,6 +74,10 @@ router.post("/", async (req, res) => {
       referredByCode: referredByCode || null,
     },
   });
+
+  // Tell the Booking Queue team. Not awaited: the lead is already saved, and
+  // email delays or failures must never slow or break the visitor's request.
+  notifyNewRequest(booking).catch((err) => console.error("[email] NEW_REQUEST_STAFF:", err.message));
 
   // If a referral code was entered, link this booking to it as a pending
   // reward for whoever owns that code. Invalid/missing codes are silently
@@ -180,7 +185,10 @@ router.patch("/:id/confirm", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), a
 
   // Customer email, only for a real PENDING -> CONFIRMED change. sendEmail
   // never throws and logs its own outcome, so the booking flow is unaffected.
-  if (fromPending.count > 0) await emailCustomer(booking.id, "CONFIRMATION", confirmationEmail, req.user.sub);
+  if (fromPending.count > 0) {
+    await emailCustomer(booking.id, "CONFIRMATION", confirmationEmail, req.user.sub);
+    await notifySpecialistAssigned(booking.id, req.user.sub);
+  }
 
   // If this booking used a referral code, the referrer just earned their reward
   const referral = await prisma.referral.findUnique({ where: { refereeBookingId: booking.id } });

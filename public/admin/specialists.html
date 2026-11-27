@@ -51,6 +51,10 @@
           <input type="text" id="name" required placeholder="e.g. Dr. Evelyn Thorne">
         </div>
         <div class="form-group">
+          <label>Email (for booking notifications, never shown publicly)</label>
+          <input type="email" id="email" placeholder="name@example.com">
+        </div>
+        <div class="form-group">
           <label>Academic Background</label>
           <textarea id="academicBackground" required placeholder="e.g. MD, Johns Hopkins; Board Certified Dermatology"></textarea>
         </div>
@@ -109,6 +113,7 @@
 
       if (specialist) {
         document.getElementById("name").value = specialist.name;
+        document.getElementById("email").value = specialist.email || "";
         document.getElementById("academicBackground").value = specialist.academicBackground;
         document.getElementById("workExperience").value = specialist.workExperience;
       }
@@ -134,7 +139,7 @@
     }
 
     async function loadSpecialists() {
-      const specialists = await AdminAuth.authFetch("/api/specialists");
+      const specialists = await AdminAuth.authFetch("/api/specialists/admin/all");
       emptyState.style.display = specialists.length ? "none" : "block";
       rowsEl.innerHTML = specialists.map((s) => `
         <tr>
@@ -180,6 +185,7 @@
         const payload = {
           name: document.getElementById("name").value,
           photoUrl,
+          email: document.getElementById("email").value,
           academicBackground: document.getElementById("academicBackground").value,
           workExperience: document.getElementById("workExperience").value,
           treatmentIds,
