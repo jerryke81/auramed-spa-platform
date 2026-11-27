@@ -60,7 +60,7 @@
       </div>
       <div class="card">
         <div class="card-header">
-          <h3>Today's Schedule</h3>
+          <h3>Today's Schedule <span style="font-weight:500;font-size:11px;color:var(--text-light)">CT</span></h3>
           <a class="link" href="schedule.html">Full Calendar →</a>
         </div>
         <div class="card-body-scroll" id="scheduleBody"><div class="empty"><strong>Loading</strong></div></div>
@@ -141,7 +141,7 @@
       const d = new Date(iso);
       const day = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, day: "numeric", month: "short" }).format(d);
       const t = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(d);
-      return `${day}, ${t}`;
+      return `${day}, ${t} CT`;
     }
     function ago(iso) {
       if (!iso) return "";
@@ -170,21 +170,26 @@
       const arrow = t.dir === "up" ? "▲ " : t.dir === "down" ? "▼ " : "";
       return `<span class="stat-trend ${t.dir}">${arrow}${Math.abs(t.pct)}%${suffix || ""}</span>`;
     }
-    function statCard(color, icon, value, label, t, valueStyle) {
+    function statCard(color, icon, value, label, chip, valueStyle) {
       return `<div class="stat-card">
-        <div class="stat-header"><div class="stat-icon ${color}">${svg(icon)}</div>${trendChip(t)}</div>
+        <div class="stat-header"><div class="stat-icon ${color}">${svg(icon)}</div>${chip || ""}</div>
         <div class="stat-value"${valueStyle ? ` style="${valueStyle}"` : ""}>${esc(value)}</div>
         <div class="stat-label">${esc(label)}</div></div>`;
     }
     function renderStats(d) {
       const s = d.stats;
       const cards = [
-        statCard("gold", ICON.clock, s.pending.value, "Pending Bookings", s.pending.trend),
-        statCard("green", ICON.check, s.confirmed.value, "Confirmed (upcoming)", s.confirmed.trend),
-        statCard("blue", ICON.user, s.members.value, "Members", s.members.trend),
+        // Pending: neutral "N new this week" only when N > 0. Never a percentage.
+        statCard("gold", ICON.clock, s.pending.value, "Pending Bookings",
+          s.pending.newThisWeek > 0 ? `<span class="stat-trend flat">${s.pending.newThisWeek} new this week</span>` : ""),
+        // Confirmed: a percentage only when the server found both weeks have data.
+        statCard("green", ICON.check, s.confirmed.value, "Confirmed (upcoming)", trendChip(s.confirmed.trend)),
+        // Members: sign-ups this week, only when N > 0.
+        statCard("blue", ICON.user, s.members.value, "Members",
+          s.members.newThisWeek > 0 ? `<span class="stat-trend up">▲ ${s.members.newThisWeek} this week</span>` : ""),
       ];
-      if (s.paymentsPending) cards.push(statCard("purple", ICON.card, moneyCents(s.paymentsPending.cents), "Payments Pending", s.paymentsPending.trend, "color:var(--green)"));
-      else if (s.remindersSent) cards.push(statCard("purple", ICON.mail, s.remindersSent.value, "Reminders sent (7 days)", s.remindersSent.trend));
+      if (s.paymentsPending) cards.push(statCard("purple", ICON.card, moneyCents(s.paymentsPending.cents), "Payments Pending", trendChip(s.paymentsPending.trend), "color:var(--green)"));
+      else if (s.remindersSent) cards.push(statCard("purple", ICON.mail, s.remindersSent.value, "Reminders sent (7 days)", trendChip(s.remindersSent.trend)));
       $("statsRow").innerHTML = cards.join("");
     }
 
@@ -242,7 +247,7 @@
       const rows = d.recentBookings;
       if (!rows.length) { $("recentBody").innerHTML = empty("No bookings yet", "New requests will appear here.", ICON.clock); return; }
       $("recentBody").innerHTML = `<div class="table-wrap"><table>
-        <thead><tr><th>Client</th><th>Treatment</th><th>Date &amp; Time</th><th>Specialist</th><th>Amount</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th>Client</th><th>Treatment</th><th>Date &amp; Time (CT)</th><th>Specialist</th><th>Amount</th><th>Status</th><th></th></tr></thead>
         <tbody>${rows.map((b) => {
           const [cls, label] = STATUS[b.status] || ["pending", b.status];
           return `<tr>

@@ -43,7 +43,7 @@
           <td>${m.firstName} ${m.lastName}</td>
           <td>${m.email}</td>
           <td>${m.membershipTier}</td>
-          <td>${new Date(m.createdAt).toLocaleDateString()}</td>
+          <td>${AdminAuth.formatDate(m.createdAt)}</td>
           <td><button class="btn btn-danger btn-small" onclick="deleteMember('${m.id}')">Delete</button></td>
         </tr>
       `).join("");

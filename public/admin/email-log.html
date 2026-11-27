@@ -87,7 +87,7 @@
     function bookingCell(l) {
       if (!l.booking) return "—";
       const t = l.booking.treatment ? l.booking.treatment.name : "Booking";
-      return `${esc(t)}<br><span class="log-note">${new Date(l.booking.requestedDatetime).toLocaleString()}</span>`;
+      return `${esc(t)}<br><span class="log-note">${AdminAuth.formatDateTime(l.booking.requestedDatetime)}</span>`;
     }
 
     async function load() {
@@ -107,7 +107,7 @@
         document.getElementById("emptyState").style.display = res.items.length ? "none" : "block";
         document.getElementById("rows").innerHTML = res.items.map((l) => `
           <tr>
-            <td>${new Date(l.createdAt).toLocaleString()}${l.sentBy ? `<br><span class="log-note">by ${esc(l.sentBy.name)}</span>` : ""}</td>
+            <td>${AdminAuth.formatDateTime(l.createdAt)}${l.sentBy ? `<br><span class="log-note">by ${esc(l.sentBy.name)}</span>` : ""}</td>
             <td>${esc(l.toEmail) || "—"}</td>
             <td>${esc(l.type)}</td>
             <td>${bookingCell(l)}</td>

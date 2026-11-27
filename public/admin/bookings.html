@@ -69,7 +69,7 @@
       document.getElementById("pendingRows").innerHTML = bookings.map((b) => `
         <tr id="booking-${b.id}">
           <td>${b.treatment ? b.treatment.name : "—"}</td>
-          <td>${new Date(b.requestedDatetime).toLocaleString()}</td>
+          <td>${AdminAuth.formatDateTime(b.requestedDatetime)}</td>
           <td>${contactLine(b)}</td>
           <td>${b.notificationChannel}</td>
           <td style="max-width:220px;">${b.notes
@@ -118,7 +118,7 @@
     }
 
     function reminderNote(log) {
-      return `Reminder sent ${new Date(log.createdAt).toLocaleString()}${log.sentBy ? " by " + esc(log.sentBy.name) : ""}`;
+      return `Reminder sent ${AdminAuth.formatDateTime(log.createdAt)}${log.sentBy ? " by " + esc(log.sentBy.name) : ""}`;
     }
 
     function reminderCell(b, recent) {
@@ -136,7 +136,7 @@
       document.getElementById("allRows").innerHTML = bookings.map((b) => `
         <tr>
           <td>${b.treatment ? b.treatment.name : "—"}</td>
-          <td>${new Date(b.requestedDatetime).toLocaleString()}</td>
+          <td>${AdminAuth.formatDateTime(b.requestedDatetime)}</td>
           <td>${contactLine(b)}</td>
           <td>${b.specialist ? b.specialist.name : "—"}</td>
           <td><span class="badge badge-${b.status.toLowerCase()}">${b.status}</span></td>
@@ -164,7 +164,7 @@
       const data = await res.json().catch(() => ({}));
 
       if (res.status === 409) {
-        const when = new Date(data.sentAt).toLocaleString();
+        const when = AdminAuth.formatDateTime(data.sentAt);
         const who = data.sentBy ? " by " + data.sentBy : "";
         showReminderMsg(id, `Reminder sent ${when}${who}.`, true);
         if (confirm(`A reminder was already sent ${when}${who}.\n\nSend again?`)) return window.sendReminder(id, true);

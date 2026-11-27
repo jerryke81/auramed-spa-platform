@@ -42,7 +42,7 @@
         <tr>
           <td>${e.name}<br><span style="color:var(--text-muted); font-size:0.78rem;">${e.email}${e.phone ? " · " + e.phone : ""}</span></td>
           <td style="max-width:320px;">${e.message}</td>
-          <td>${new Date(e.createdAt).toLocaleDateString()}</td>
+          <td>${AdminAuth.formatDate(e.createdAt)}</td>
           <td>${e.status === "NEW" ? '<span class="badge badge-pending">New</span>' : '<span class="badge badge-confirmed">Responded</span>'}</td>
           <td>${e.status === "NEW" ? `<button class="btn btn-small" onclick="markResponded('${e.id}')">Mark Responded</button>` : "—"}</td>
         </tr>

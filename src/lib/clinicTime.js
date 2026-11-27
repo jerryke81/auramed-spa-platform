@@ -65,4 +65,37 @@ function ranges(now = new Date()) {
   return { now, today: iso, todayStart, todayEnd, weekStart, weekEnd, lastWeekStart, monthStart, monthEnd, days };
 }
 
-module.exports = { TZ, ranges };
+// UTC bounds of one clinic calendar day, given "YYYY-MM-DD". Returns null if invalid.
+function dayBounds(dateStr) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ""));
+  if (!m) return null;
+  const [y, mo, d] = [+m[1], +m[2], +m[3]];
+  const check = new Date(Date.UTC(y, mo - 1, d));
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) return null;
+  const n = addDays(y, mo, d, 1);
+  return { start: startOfDay(y, mo, d), end: startOfDay(n.y, n.m, n.d) };
+}
+
+// Turns a clinic wall-clock date ("YYYY-MM-DD") and time ("HH:mm") into the UTC
+// instant it means in America/Chicago, so daylight saving is handled.
+// Returns { date } on success or { error: "format" | "nonexistent" }.
+// "nonexistent" is a time skipped by the spring-forward jump (e.g. 02:30 on 2027-03-14).
+// A time repeated by the fall-back jump resolves to its first occurrence.
+function clinicLocalToUtc(dateStr, timeStr) {
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ""));
+  const tm = /^(\d{2}):(\d{2})$/.exec(String(timeStr || ""));
+  if (!dm || !tm) return { error: "format" };
+  const [y, mo, d, h, mi] = [+dm[1], +dm[2], +dm[3], +tm[1], +tm[2]];
+  const check = new Date(Date.UTC(y, mo - 1, d));
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d || h > 23 || mi > 59) {
+    return { error: "format" };
+  }
+  const wanted = Date.UTC(y, mo - 1, d, h, mi);
+  const wallOf = (ms) => { const p = parts(new Date(ms)); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute); };
+  // Try both possible offsets (CST = 6h, CDT = 5h behind UTC); keep the earliest that round-trips.
+  const matches = [6 * 3600e3, 5 * 3600e3].map((off) => wanted + off).filter((ms) => wallOf(ms) === wanted);
+  if (!matches.length) return { error: "nonexistent" };
+  return { date: new Date(Math.min(...matches)) };
+}
+
+module.exports = { TZ, ranges, dayBounds, clinicLocalToUtc };

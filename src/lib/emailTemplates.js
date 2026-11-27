@@ -2,6 +2,8 @@
 // Inline CSS only, single column, mobile friendly. Every dynamic value goes
 // through esc() before it reaches the HTML.
 
+const { TZ } = require("./clinicTime");
+
 // ONE place for the clinic details used in every email.
 const CLINIC = {
   name: "Suzanne Gunn FNP",
@@ -9,7 +11,7 @@ const CLINIC = {
   addressLines: ["9561 W. 87th St", "Overland Park, KS 66212"],
   phone: "(816) 705-6199",
   hours: ["Tuesday to Thursday: 1 PM to 7 PM", "Friday: 10 AM to 6 PM"],
-  timeZone: "America/Chicago",
+  timeZone: TZ, // same America/Chicago constant the booking and dashboard code use
   timeZoneLabel: "Central Time",
 };
 
@@ -34,8 +36,8 @@ function siteBase() {
   return (process.env.SITE_URL || process.env.CLIENT_ORIGIN || "").replace(/\/+$/, "");
 }
 
-// Bookings store requestedDatetime as a UTC instant (the appointment form sends
-// new Date(date + "T" + time).toISOString()). The clinic runs on Central Time,
+// Bookings store requestedDatetime as a UTC instant (the server converts the
+// form's clinic-local date and time with clinicLocalToUtc). The clinic runs on Central Time,
 // so format in that zone, e.g. "Tuesday, December 3, 2026" and "2:00 PM CST".
 function formatWhen(date) {
   const d = new Date(date);

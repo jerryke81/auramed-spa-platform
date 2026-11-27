@@ -34,7 +34,7 @@
       <div class="admin-header">
         <div>
           <h1>Daily Schedule</h1>
-          <p>Each therapist's assigned bookings for the selected day.</p>
+          <p>Each therapist's assigned bookings for the selected day. All times are Central Time (CT).</p>
         </div>
         <input type="date" id="datePicker" style="padding:0.6rem; border:1px solid var(--border); border-radius:6px; font-family:inherit;">
       </div>
@@ -66,7 +66,7 @@
     }
 
     function formatTime(dt) {
-      return new Date(dt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      return AdminAuth.formatTime(dt);
     }
 
     async function loadSchedule() {
@@ -113,7 +113,7 @@
     }
 
     document.getElementById("datePicker").addEventListener("change", loadSchedule);
-    document.getElementById("datePicker").value = new Date().toISOString().slice(0, 10);
+    document.getElementById("datePicker").value = AdminAuth.clinicToday();
     loadSchedule();
   </script>
 </body>

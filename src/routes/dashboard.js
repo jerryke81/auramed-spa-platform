@@ -11,7 +11,7 @@ const LIVE = { notIn: ["DECLINED", "CANCELLED"] }; // bookings that still count 
 const cents = (usd) => Math.round((Number(usd) || 0) * 100);
 
 function trend(thisWeek, lastWeek) {
-  if (!lastWeek) return null; // nothing to compare against: show no chip
+  if (!lastWeek) return null; // never show a percentage when the previous period is 0
   const pct = Math.round(((thisWeek - lastWeek) / lastWeek) * 100);
   return { pct, dir: pct > 0 ? "up" : pct < 0 ? "down" : "flat" };
 }
@@ -45,8 +45,8 @@ router.get("/", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), async (req, re
   const lastWeek = inWeek(r.lastWeekStart, r.weekStart);
 
   const [
-    pendingCount, confirmedUpcoming, totalMembers, newMembersThis, newMembersLast,
-    createdThis, createdLast, confirmedThis, confirmedLast,
+    pendingCount, confirmedUpcoming, totalMembers, newMembersThis,
+    createdThis, confirmedThis, confirmedLast,
     todayBookings, recent, monthBookings, specialists, reviewAgg, reviewRows,
     remindersWeek, remindersPrev, weekBookings,
   ] = await Promise.all([
@@ -54,9 +54,7 @@ router.get("/", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), async (req, re
     prisma.booking.count({ where: { status: "CONFIRMED", requestedDatetime: { gte: r.now } } }),
     prisma.member.count(), // total registered members, same as the Members page
     prisma.member.count({ where: { createdAt: thisWeek } }),
-    prisma.member.count({ where: { createdAt: lastWeek } }),
     prisma.booking.count({ where: { createdAt: thisWeek } }),
-    prisma.booking.count({ where: { createdAt: lastWeek } }),
     prisma.booking.count({ where: { status: "CONFIRMED", confirmedAt: thisWeek } }),
     prisma.booking.count({ where: { status: "CONFIRMED", confirmedAt: lastWeek } }),
     prisma.booking.findMany({
@@ -130,9 +128,12 @@ router.get("/", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), async (req, re
   });
 
   const stats = {
-    pending: { value: pendingCount, trend: trend(createdThis, createdLast) },
-    confirmed: { value: confirmedUpcoming, trend: trend(confirmedThis, confirmedLast) },
-    members: { value: totalMembers, trend: trend(newMembersThis, newMembersLast) },
+    // Pending: a neutral "N new this week" chip, only when N > 0 (no percentage).
+    pending: { value: pendingCount, newThisWeek: createdThis },
+    // Confirmed: a percentage only when both this week and last week have data.
+    confirmed: { value: confirmedUpcoming, trend: confirmedThis > 0 ? trend(confirmedThis, confirmedLast) : null },
+    // Members: "N this week" for new sign-ups, only when N > 0.
+    members: { value: totalMembers, newThisWeek: newMembersThis },
   };
 
   const out = {

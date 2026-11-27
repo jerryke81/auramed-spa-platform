@@ -79,7 +79,7 @@
               <div class="info-row">
                 <span>
                   <strong>${b.treatment ? b.treatment.name : "—"}</strong><br>
-                  <span style="color:var(--text-muted); font-size:0.8rem;">${new Date(b.requestedDatetime).toLocaleString()}</span>
+                  <span style="color:var(--text-muted); font-size:0.8rem;">${MemberAuth.formatDateTime(b.requestedDatetime)}</span>
                 </span>
                 ${statusBadge(b.status)}
               </div>

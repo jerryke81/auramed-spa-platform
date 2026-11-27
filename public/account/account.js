@@ -50,5 +50,18 @@ const MemberAuth = (function () {
     return data;
   }
 
-  return { getToken, setSession, clearSession, isLoggedIn, logout, requireAuth, authFetch };
+  // Booking times are always shown in the clinic's Central Time, with a CT label.
+  const clinicFmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  });
+  function formatDateTime(value) {
+    const d = new Date(value);
+    if (!value || Number.isNaN(d.getTime())) return "—";
+    const o = {};
+    clinicFmt.formatToParts(d).forEach((p) => { o[p.type] = p.value; });
+    return o.day + "/" + o.month + "/" + o.year + ", " + o.hour + ":" + o.minute + " CT";
+  }
+
+  return { getToken, setSession, clearSession, isLoggedIn, logout, requireAuth, authFetch, formatDateTime };
 })();

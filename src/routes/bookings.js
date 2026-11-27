@@ -5,6 +5,7 @@ const { requireAuth, requireRole } = require("../middleware/auth");
 const { generateCode } = require("./referrals");
 const { POINTS_PER_VISIT } = require("./loyalty");
 const { MEMBER_QUEUE_FIELDS } = require("../lib/memberFields");
+const { clinicLocalToUtc } = require("../lib/clinicTime");
 
 const { sendEmail } = require("../lib/email");
 const {
@@ -39,14 +40,35 @@ async function emailCustomer(bookingOrId, type, template, sentById) {
 router.post("/", async (req, res) => {
   const {
     memberId, guestName, guestEmail, guestPhone,
-    treatmentId, requestedDatetime, notificationChannel, notes,
+    treatmentId, requestedDatetime, requestedDate, requestedTime, notificationChannel, notes,
     referredByCode, // optional code entered at booking time
   } = req.body;
+
+  // The visitor's date (YYYY-MM-DD) and time (HH:mm) mean Central Time (the clinic's
+  // clock), whatever time zone the visitor is in. The old ISO timestamp is still
+  // accepted for compatibility and is used as-is.
+  let when;
+  if (requestedDate || requestedTime) {
+    const r = clinicLocalToUtc(requestedDate, requestedTime);
+    if (r.error === "nonexistent") {
+      return res.status(400).json({ error: "That time does not exist on the date you chose, because the clocks move forward in Central Time. Please choose a different time." });
+    }
+    if (r.error) return res.status(400).json({ error: "Please choose a valid preferred date and time." });
+    when = r.date;
+  } else {
+    when = new Date(requestedDatetime);
+    if (!requestedDatetime || Number.isNaN(when.getTime())) {
+      return res.status(400).json({ error: "Please choose a valid preferred date and time." });
+    }
+  }
+  if (when.getTime() <= Date.now()) {
+    return res.status(400).json({ error: "That time has already passed. Please choose a date and time in the future." });
+  }
 
   const booking = await prisma.booking.create({
     data: {
       memberId, guestName, guestEmail, guestPhone,
-      treatmentId, requestedDatetime: new Date(requestedDatetime),
+      treatmentId, requestedDatetime: when,
       notificationChannel, notes,
       referredByCode: referredByCode || null,
     },

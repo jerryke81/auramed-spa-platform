@@ -2,6 +2,7 @@ const express = require("express");
 const prisma = require("../lib/prisma");
 const { requireAuth, requireRole } = require("../middleware/auth");
 const { MEMBER_QUEUE_FIELDS } = require("../lib/memberFields");
+const { ranges, dayBounds } = require("../lib/clinicTime");
 
 const router = express.Router();
 
@@ -12,9 +13,12 @@ const router = express.Router();
 // Also returns a separate list of same-day bookings with no specialist
 // assigned yet, so staff see what still needs assigning.
 router.get("/", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), async (req, res) => {
-  const dateParam = req.query.date || new Date().toISOString().slice(0, 10); // default: today
-  const dayStart = new Date(`${dateParam}T00:00:00`);
-  const dayEnd = new Date(`${dateParam}T23:59:59.999`);
+  // Days are clinic days (America/Chicago), not the server's or the viewer's.
+  const dateParam = req.query.date || ranges().today; // default: today in clinic time
+  const bounds = dayBounds(dateParam);
+  if (!bounds) return res.status(400).json({ error: "date must be YYYY-MM-DD" });
+  const dayStart = bounds.start;
+  const dayEnd = new Date(bounds.end.getTime() - 1);
 
   const specialists = await prisma.specialist.findMany({
     orderBy: { name: "asc" },

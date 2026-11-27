@@ -71,7 +71,7 @@
     const date = document.getElementById("booking_date").value;
     const time = document.getElementById("booking_time").value;
     document.getElementById("summaryDatetime").textContent =
-      date && time ? `${date} at ${time}` : "Not yet selected";
+      date && time ? `${date} at ${time} (Central Time)` : "Not yet selected";
   }
 
   async function loadTreatments() {
@@ -123,6 +123,12 @@
     loadTreatments();
     checkMemberStatus();
 
+    // Earliest selectable day is today in clinic time (Central), not the visitor's today.
+    try {
+      document.getElementById("booking_date").min =
+        new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
+    } catch (e) { /* the server still rejects past times */ }
+
     document.getElementById("booking_date").addEventListener("change", updateSummary);
     document.getElementById("booking_time").addEventListener("change", updateSummary);
 
@@ -158,7 +164,9 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             treatmentId: selectedTreatment.id,
-            requestedDatetime: new Date(`${date}T${time}`).toISOString(),
+            // Raw clinic-local values: the server reads them as Central Time (America/Chicago).
+            requestedDate: date,
+            requestedTime: time,
             notificationChannel: document.getElementById("notification_channel").value,
             guestName: `${document.getElementById("first_name").value} ${document.getElementById("last_name").value}`.trim(),
             guestEmail: document.getElementById("email_address").value,
@@ -169,7 +177,10 @@
           }),
         });
 
-        if (!res.ok) throw new Error("Request failed — please try again.");
+        if (!res.ok) {
+          const problem = await res.json().catch(() => null);
+          throw new Error((problem && problem.error) || "Request failed — please try again.");
+        }
         const result = await res.json(); // the booking creation response
 
         successBanner.innerHTML = `

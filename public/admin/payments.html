@@ -45,7 +45,7 @@
           <td>$${p.amountUsd}</td>
           <td><span class="badge badge-${p.status.toLowerCase()}">${p.status}</span></td>
           <td>${p.provider}</td>
-          <td>${new Date(p.createdAt).toLocaleDateString()}</td>
+          <td>${AdminAuth.formatDate(p.createdAt)}</td>
         </tr>
       `).join("");
     }

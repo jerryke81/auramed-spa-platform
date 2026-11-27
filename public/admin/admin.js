@@ -72,6 +72,39 @@ const AdminAuth = (function () {
     return result.url;
   }
 
+  // ---- Clinic time (America/Chicago) -------------------------------------
+  // The one place admin pages format dates and times. Every booking time is
+  // shown in Central Time with a "CT" label, whatever the viewer's own clock says.
+  // Format: dd/mm/yyyy and 24-hour HH:mm.
+  const CLINIC_TZ = "America/Chicago";
+  const clinicFmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: CLINIC_TZ, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  });
+  function clinicParts(value) {
+    const d = new Date(value);
+    if (!value || Number.isNaN(d.getTime())) return null;
+    const o = {};
+    clinicFmt.formatToParts(d).forEach((p) => { o[p.type] = p.value; });
+    return o;
+  }
+  function formatDate(value) {            // 27/11/2026
+    const p = clinicParts(value);
+    return p ? p.day + "/" + p.month + "/" + p.year : "—";
+  }
+  function formatTime(value) {            // 14:00 CT
+    const p = clinicParts(value);
+    return p ? p.hour + ":" + p.minute + " CT" : "—";
+  }
+  function formatDateTime(value) {        // 27/11/2026, 14:00 CT
+    const p = clinicParts(value);
+    return p ? p.day + "/" + p.month + "/" + p.year + ", " + p.hour + ":" + p.minute + " CT" : "—";
+  }
+  function clinicToday() {                // YYYY-MM-DD for today in clinic time
+    const p = clinicParts(Date.now());
+    return p.year + "-" + p.month + "-" + p.day;
+  }
+
   // Reference-design sidebar. Sections, icons and role filtering live here so
   // every admin page gets the same shell. Add a page by adding one entry.
   const ICONS = {
@@ -196,5 +229,5 @@ const AdminAuth = (function () {
     if (!(options && options.skipBadges)) loadBadges();
   }
 
-  return { getToken, getRole, setSession, clearSession, logout, requireAuth, authFetch, uploadImage, renderSidebar, setBadges };
+  return { getToken, getRole, setSession, clearSession, logout, requireAuth, authFetch, uploadImage, renderSidebar, setBadges, formatDate, formatTime, formatDateTime, clinicToday };
 })();
