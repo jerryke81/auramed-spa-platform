@@ -9,13 +9,20 @@ const router = express.Router();
 // enum block there.
 const VALID_CATEGORIES = ["FACE", "SKIN", "BODY", "WELLNESS"];
 
+// The pre-treatment questionnaire (its intro and questions) is for logged-in clients and the admin only,
+// so the public treatment endpoints leave the intro out. Questions are never included here.
+function publicTreatment(t) {
+  const { formIntro, ...rest } = t; // eslint-disable-line no-unused-vars
+  return rest;
+}
+
 // GET /api/treatments — public, only published treatments, with specialists
 router.get("/", async (req, res) => {
   const treatments = await prisma.treatment.findMany({
     where: { isPublished: true },
     include: { specialists: { include: { specialist: true } } },
   });
-  res.json(treatments);
+  res.json(treatments.map(publicTreatment));
 });
 
 // GET /api/treatments/admin/all — Super Admin/Staff, sees drafts + published
@@ -38,7 +45,7 @@ router.get("/:id", async (req, res) => {
     },
   });
   if (!treatment) return res.status(404).json({ error: "Not found" });
-  res.json(treatment);
+  res.json(publicTreatment(treatment));
 });
 
 // POST /api/treatments — Super Admin only

@@ -35,6 +35,7 @@ app.use("/api/pretreatment", require("../src/routes/pretreatment"));
 app.use("/api/specialist-portal", require("../src/routes/specialistPortal"));
 app.use("/api/sessions", require("../src/routes/sessions"));
 app.use("/api/bookings", require("../src/routes/bookings"));
+app.use("/api/treatments", require("../src/routes/treatments"));
 app.use((err, req, res, next) => {
   if (err && err.type === "entity.parse.failed") return res.status(400).json({ error: "That request could not be read." });
   console.error(describeError(err)); res.status(500).json({ error: "Internal server error" });
@@ -191,6 +192,21 @@ test("privacy note is editable in settings with a sensible default; consent word
   assert.equal((await call("GET", "/api/account/forms/t1")).status, 401);
   assert.equal((await call("GET", "/api/account/forms/t1", { token: STAFF() })).status, 403);
   assert.equal((await call("GET", "/api/account/forms/nope", { token: C1() })).status, 404);
+});
+
+test("the public treatment endpoints never show the questionnaire intro or questions", async () => {
+  reset();
+  const form = await setForm("t1");
+  db.treatment.forEach((t) => { t.isPublished = true; t.images = "[]"; });
+  const list = await call("GET", "/api/treatments");
+  const one = await call("GET", "/api/treatments/t1");
+  for (const r of [list, one]) {
+    assert.equal(r.status, 200);
+    for (const leak of ["formIntro", FORM.intro, "allergies", "formQuestions", form.questions[0].id]) assert.ok(!r.text.includes(leak), `public treatment response leaked ${leak}`);
+  }
+  assert.equal(one.json.name, "Hydrafacial"); // the normal fields are still there
+  const adminList = await call("GET", "/api/treatments/admin/all", { token: SUPER() });
+  assert.equal(adminList.status, 200); // the admin list is unchanged
 });
 
 // ---------- client side: intake validation ----------

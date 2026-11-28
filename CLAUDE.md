@@ -561,7 +561,8 @@ HEALTH DATA. Treat every change here as security-sensitive.
   The viewer only calls the API when a booking actually has answers, so empty bookings are not logged.
 - **Print**: `public/admin/print-questionnaire.html?id=<bookingId>` (clinic name, client, treatment, appointment
   in Central Time with CT, each question and answer, consent line; the toolbar is hidden when printing).
-- Open recommendation, not built: encrypting the answers at rest (application-level key in the server `.env`).
+- Public treatment endpoints strip `formIntro` (`publicTreatment` in `src/routes/treatments.js`); the intro and questions reach only logged-in clients and the admin.
+- Decision (2026-11-30): answers are NOT encrypted at rest and there is no encryption env var; do not add one without being asked.
 - Migration `20261130090000_pretreatment_forms` is additive only.
 - Tests: `test/pretreatment.test.js` (every answer contains a marker, and tests assert it never appears in lists,
   emails, EmailLog, error responses or console output). The fake database in `test/helpers/fakePrisma.js` now
