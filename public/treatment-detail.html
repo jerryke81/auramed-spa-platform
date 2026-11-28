@@ -33,6 +33,7 @@
     .cta-btn { display:inline-block; background:var(--primary); color:#fff; padding:1rem 2.5rem; border-radius:4px; text-decoration:none; font-size:0.95rem; letter-spacing:0.5px; }
     .msg { text-align:center; padding:5rem 2rem; color:var(--text-muted); }
   </style>
+    <script src="/js/site-images.js"></script>
 </head>
 <body>
   <div class="top-nav">
@@ -49,8 +50,7 @@
     const container = document.getElementById("container");
 
     function firstImage(images) {
-      try { return JSON.parse(images || "[]")[0] || "/images/gallery/img-001-14885905-w600.jpg"; }
-      catch (e) { return "/images/gallery/img-001-14885905-w600.jpg"; }
+      return window.SiteImages ? SiteImages.first(images) : "/images/placeholder.svg";
     }
 
     function render(t) {
@@ -89,7 +89,7 @@
               <div class="specialists-list">
                 ${t.specialists.map(s => `
                   <div class="specialist-chip">
-                    <img src="${s.specialist.photoUrl}" alt="" onerror="this.style.visibility='hidden'">
+                    <img src="${s.specialist.photoUrl || '/images/placeholder.svg'}" alt="">
                     ${s.specialist.name}
                   </div>
                 `).join("")}

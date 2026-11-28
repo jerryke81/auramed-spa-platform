@@ -17,6 +17,8 @@
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 
+  var cartCount = null; // unknown until the cart has been fetched
+
   function draw() {
     var old = document.getElementById("clientPill");
     if (old) old.remove();
@@ -25,6 +27,7 @@
     if (get(TOKEN)) {
       var name = get(NAME);
       pill.innerHTML = '<span class="who">Signed in' + (name ? " as " + esc(name) : "") + '</span>' +
+        '<a href="/cart.html" id="clientPillCart">Cart' + (cartCount === null ? "" : " (" + cartCount + ")") + '</a>' +
         '<a href="/account/dashboard.html">My account</a><button type="button" id="clientPillOut">Log out</button>';
     } else {
       pill.innerHTML = '<a href="/account/login.html?redirect=' + encodeURIComponent(location.pathname + location.search) + '">Log in</a>' +
@@ -44,6 +47,10 @@
         if (r.status === 401 || r.status === 403) { del(TOKEN); del(NAME); draw(); return null; }
         return r.ok ? r.json() : null;
       }).then(function (me) { if (me && me.firstName) { set(NAME, me.firstName); draw(); } }).catch(function () {});
+      fetch("/api/products/cart", { headers: { Authorization: "Bearer " + get(TOKEN) } }).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (c) { if (c && typeof c.count === "number") { cartCount = c.count; draw(); } }).catch(function () {});
+      // Pages tell us when the cart changes (added, quantity changed, removed).
+      window.addEventListener("cart-changed", function (e) { if (e.detail && typeof e.detail.count === "number") { cartCount = e.detail.count; draw(); } });
     }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();

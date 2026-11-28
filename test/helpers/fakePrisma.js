@@ -3,7 +3,7 @@
 const path = require("node:path");
 
 // Column defaults the real schema applies.
-const DEFAULTS = { booking: { status: "PENDING", rescheduleCount: 0 }, adminUser: { isActive: true, mustChangePassword: false }, passwordResetToken: { usedAt: null }, order: { status: "pending" }, membership: { status: "PENDING", paymentMethod: "MANUAL" } };
+const DEFAULTS = { blogPost: { isPublished: false, updatedAt: new Date() }, booking: { status: "PENDING", rescheduleCount: 0 }, adminUser: { isActive: true, mustChangePassword: false }, passwordResetToken: { usedAt: null }, order: { status: "pending" }, membership: { status: "PENDING", paymentMethod: "MANUAL" } };
 
 let seq = 0;
 const newId = (p) => `${p}_${++seq}`;
@@ -122,6 +122,7 @@ function createFake(db) {
     preTreatmentQuestion: model("preTreatmentQuestion"), bookingQuestionnaire: model("bookingQuestionnaire"),
     questionnaireAccessLog: model("questionnaireAccessLog"), setting: model("setting"),
     review: model("review"), loyaltyTransaction: model("loyaltyTransaction"),
+    blogPost: model("blogPost"), staff: model("staff"),
     // Interactive transactions roll back: if the callback throws, every table is restored.
     $transaction: async (arg) => {
       if (typeof arg !== "function") return Promise.all(arg);
@@ -142,7 +143,7 @@ function emptyDb() {
     referralCode: [], referral: [], emailLog: [], adminUser: [], passwordResetToken: [], bookingRescheduleLog: [],
     treatmentSpecialist: [],
     preTreatmentQuestion: [], bookingQuestionnaire: [], questionnaireAccessLog: [], setting: [],
-    review: [], loyaltyTransaction: [],
+    review: [], loyaltyTransaction: [], blogPost: [], staff: [],
   };
 }
 

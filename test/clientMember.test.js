@@ -124,7 +124,8 @@ test("cart needs login and belongs to the client; an old guest cookie cart is ad
   assert.equal(db.order.length, 1);
   assert.equal(db.order[0].memberId, "c1");
   const cart = await call("GET", "/api/products/cart", { token: CLIENT() });
-  assert.equal(cart.json.items.length, 2);
+  assert.equal(cart.json.items.length, 1); // the adopted guest line and the new one are the same product: merged
+  assert.equal(cart.json.items[0].quantity, 3);
   assert.ok(!JSON.stringify(cart.json).includes("memberId"));
 });
 

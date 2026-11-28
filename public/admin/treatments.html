@@ -258,7 +258,7 @@
 
     window.deleteTreatment = async (id) => {
       if (!confirm("Delete this treatment? This can't be undone.")) return;
-      await AdminAuth.authFetch(`/api/treatments/${id}`, { method: "DELETE" });
+      try { await AdminAuth.authFetch(`/api/treatments/${id}`, { method: "DELETE" }); } catch (e) { alert(e.message); }
       loadTreatments();
     };
 

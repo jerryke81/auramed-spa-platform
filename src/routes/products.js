@@ -5,15 +5,61 @@ const { requireAuth, requireRole } = require("../middleware/auth");
 const router = express.Router();
 
 const VALID_WEIGHT_UNITS = ["KG", "LITER", "GRAMS"];
+// Product.images is a short text column (191 characters) holding a JSON list, and Product.description is a
+// TEXT column (65,535 bytes, roughly 10,000 words). These checks give a clear 400 instead of a database error.
+const IMAGES_MAX = 191;
+const DESCRIPTION_MAX_BYTES = 65000;
+
+// Checks what the admin sent. partial = true for edits: only the fields that are sent are checked and
+// changed, and anything else in the request is ignored. Returns { data } or { error }; messages never echo input.
+function parseProduct(b, partial) {
+  b = b || {};
+  const data = {};
+  const want = (key) => !(partial && b[key] === undefined);
+
+  for (const [key, label] of [["name", "a name"], ["category", "a category"]]) {
+    if (!want(key)) continue;
+    const v = typeof b[key] === "string" ? b[key].trim() : "";
+    if (!v) return { error: `Please add ${label}.` };
+    if (v.length > 191) return { error: `The ${key} is too long (up to 191 characters).` };
+    data[key] = v;
+  }
+  for (const [key, label] of [["weightValue", "weight or volume"], ["priceUsd", "price"]]) {
+    if (!want(key)) continue;
+    const raw = b[key];
+    const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;
+    if (!Number.isFinite(n) || n < 0 || n > 1e9) return { error: `Please enter a valid ${label}.` };
+    data[key] = n;
+  }
+  if (want("weightUnit")) {
+    if (!VALID_WEIGHT_UNITS.includes(b.weightUnit)) return { error: `Please choose a unit: ${VALID_WEIGHT_UNITS.join(", ")}.` };
+    data.weightUnit = b.weightUnit;
+  }
+  if (want("description")) {
+    const v = typeof b.description === "string" ? b.description.trim() : "";
+    if (!v) return { error: "Please add a description." };
+    if (Buffer.byteLength(v, "utf8") > DESCRIPTION_MAX_BYTES) return { error: "The description is too long. The limit is about 10,000 words." };
+    data.description = v;
+  }
+  if (want("images")) {
+    const list = b.images == null ? [] : b.images;
+    if (!Array.isArray(list) || list.some((x) => typeof x !== "string")) return { error: "The photo is not valid. Please upload it again." };
+    const json = JSON.stringify(list);
+    if (json.length > IMAGES_MAX) return { error: "The photo address is too long. Please upload the photo again." };
+    data.images = json;
+  }
+  return { data };
+}
 
 router.get("/", async (req, res) => {
   const products = await prisma.product.findMany();
   res.json(products);
 });
 
-// Cart endpoints need a logged-in client. There is no guest cart or guest checkout:
-// the cart always belongs to the client's account (Order.memberId).
+// ---- Cart (logged-in clients only) ----
+// There is no guest cart or guest checkout: the cart always belongs to the client's account (Order.memberId).
 const asClient = [requireAuth, requireRole("CLIENT")];
+const MAX_QTY = 99;
 
 // The client's open cart. If they still carry an old guest cookie cart, it is
 // adopted into their account once, so nothing they added before logging in is lost.
@@ -32,13 +78,25 @@ async function findOrAdoptCart(memberId, cartToken) {
   return order;
 }
 
+// Money is added up in whole cents, never as floating point dollars.
 function cartView(order) {
-  return {
-    items: (order ? order.items : []).map((i) => ({
-      id: i.id, quantity: i.quantity,
+  const items = (order ? order.items : []).map((i) => {
+    const cents = i.product ? Math.round(Number(i.product.priceUsd) * 100) * i.quantity : 0;
+    return {
+      id: i.id, quantity: i.quantity, lineUsd: cents / 100, _cents: cents,
       product: i.product ? { id: i.product.id, name: i.product.name, priceUsd: i.product.priceUsd, images: i.product.images } : null,
-    })),
+    };
+  });
+  const subtotal = items.reduce((s, i) => s + i._cents, 0);
+  return {
+    items: items.map(({ _cents, ...rest }) => rest), // eslint-disable-line no-unused-vars
+    count: items.reduce((s, i) => s + i.quantity, 0),
+    subtotalUsd: subtotal / 100,
   };
+}
+
+async function loadCartWithItems(orderId) {
+  return prisma.order.findUnique({ where: { id: orderId }, include: { items: { include: { product: true } } } });
 }
 
 // GET /api/products/cart — the logged-in client's cart.
@@ -46,46 +104,10 @@ function cartView(order) {
 // (same reason /admin/all sits above /:id in treatments.js).
 router.get("/cart", ...asClient, async (req, res) => {
   const found = await findOrAdoptCart(req.user.sub, req.cookies && req.cookies.cartToken);
-  const order = found
-    ? await prisma.order.findUnique({ where: { id: found.id }, include: { items: { include: { product: true } } } })
-    : null;
-  res.json(cartView(order));
+  res.json(cartView(found ? await loadCartWithItems(found.id) : null));
 });
 
-router.get("/:id", async (req, res) => {
-  const product = await prisma.product.findUnique({ where: { id: req.params.id } });
-  if (!product) return res.status(404).json({ error: "Not found" });
-  res.json(product);
-});
-
-router.post("/", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
-  const { name, images, category, weightValue, weightUnit, description, priceUsd } = req.body;
-  if (!VALID_WEIGHT_UNITS.includes(weightUnit)) {
-    return res.status(400).json({ error: `weightUnit must be one of ${VALID_WEIGHT_UNITS.join(", ")}` });
-  }
-  const product = await prisma.product.create({
-    data: { name, images: JSON.stringify(images), category, weightValue, weightUnit, description, priceUsd },
-  });
-  res.status(201).json(product);
-});
-
-router.put("/:id", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
-  const { images, ...rest } = req.body;
-  const product = await prisma.product.update({
-    where: { id: req.params.id },
-    data: { ...rest, ...(images ? { images: JSON.stringify(images) } : {}) },
-  });
-  res.json(product);
-});
-
-router.delete("/:id", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
-  await prisma.product.delete({ where: { id: req.params.id } });
-  res.status(204).send();
-});
-
-// --- Cart (logged-in clients only) ---
-
-// POST /api/products/cart/add
+// POST /api/products/cart/add { productId, quantity } — adding something already in the cart adds to its quantity.
 router.post("/cart/add", ...asClient, async (req, res) => {
   const { productId } = req.body || {};
   const quantity = Number.isInteger(req.body && req.body.quantity) && req.body.quantity > 0 ? req.body.quantity : 1;
@@ -95,11 +117,63 @@ router.post("/cart/add", ...asClient, async (req, res) => {
   if (!product) return res.status(400).json({ error: "We could not find that product." });
 
   let order = await findOrAdoptCart(req.user.sub, req.cookies && req.cookies.cartToken);
-  if (!order) {
-    order = await prisma.order.create({ data: { memberId: req.user.sub, status: "pending" } });
+  if (!order) order = await prisma.order.create({ data: { memberId: req.user.sub, status: "pending" } });
+  const line = await prisma.orderItem.findFirst({ where: { orderId: order.id, productId } });
+  if (line) {
+    await prisma.orderItem.update({ where: { id: line.id }, data: { quantity: Math.min(MAX_QTY, line.quantity + quantity) } });
+  } else {
+    await prisma.orderItem.create({ data: { orderId: order.id, productId, quantity: Math.min(MAX_QTY, quantity) } });
   }
-  const item = await prisma.orderItem.create({ data: { orderId: order.id, productId, quantity } });
-  res.status(201).json({ id: item.id, productId: item.productId, quantity: item.quantity });
+  res.status(201).json(cartView(await loadCartWithItems(order.id)));
+});
+
+// PATCH /api/products/cart/items/:itemId { quantity } — change a line's quantity (1 to 99).
+router.patch("/cart/items/:itemId", ...asClient, async (req, res) => {
+  const q = req.body && req.body.quantity;
+  if (!Number.isInteger(q) || q < 1 || q > MAX_QTY) return res.status(400).json({ error: `Please choose a quantity from 1 to ${MAX_QTY}.` });
+  const order = await findOrAdoptCart(req.user.sub, req.cookies && req.cookies.cartToken);
+  const line = order ? await prisma.orderItem.findFirst({ where: { id: req.params.itemId, orderId: order.id } }) : null;
+  if (!line) return res.status(404).json({ error: "That item is not in your cart." }); // another client's line is a 404 too
+  await prisma.orderItem.update({ where: { id: line.id }, data: { quantity: q } });
+  res.json(cartView(await loadCartWithItems(order.id)));
+});
+
+// DELETE /api/products/cart/items/:itemId — remove a line from the cart.
+router.delete("/cart/items/:itemId", ...asClient, async (req, res) => {
+  const order = await findOrAdoptCart(req.user.sub, req.cookies && req.cookies.cartToken);
+  const line = order ? await prisma.orderItem.findFirst({ where: { id: req.params.itemId, orderId: order.id } }) : null;
+  if (!line) return res.status(404).json({ error: "That item is not in your cart." });
+  await prisma.orderItem.delete({ where: { id: line.id } });
+  res.json(cartView(await loadCartWithItems(order.id)));
+});
+
+router.get("/:id", async (req, res) => {
+  const product = await prisma.product.findUnique({ where: { id: req.params.id } });
+  if (!product) return res.status(404).json({ error: "Not found" });
+  res.json(product);
+});
+
+router.post("/", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
+  const r = parseProduct(req.body, false);
+  if (r.error) return res.status(400).json({ error: r.error });
+  const product = await prisma.product.create({ data: r.data });
+  res.status(201).json(product);
+});
+
+// PUT /api/products/:id — only the fields that are sent are checked and changed; anything else is ignored.
+// A missing product is a 404 (see errorHandler), a bad value is a 400 with a clear message.
+router.put("/:id", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
+  const r = parseProduct(req.body, true);
+  if (r.error) return res.status(400).json({ error: r.error });
+  if (!Object.keys(r.data).length) return res.status(400).json({ error: "There was nothing to change." });
+  const product = await prisma.product.update({ where: { id: req.params.id }, data: r.data });
+  res.json(product);
+});
+
+router.delete("/:id", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
+  await prisma.product.delete({ where: { id: req.params.id } });
+  res.status(204).send();
 });
 
 module.exports = router;
+module.exports.parseProduct = parseProduct;

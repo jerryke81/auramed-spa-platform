@@ -166,7 +166,7 @@
 
     window.deleteProduct = async (id) => {
       if (!confirm("Delete this product? This can't be undone.")) return;
-      await AdminAuth.authFetch(`/api/products/${id}`, { method: "DELETE" });
+      try { await AdminAuth.authFetch(`/api/products/${id}`, { method: "DELETE" }); } catch (e) { alert(e.message); }
       loadProducts();
     };
 

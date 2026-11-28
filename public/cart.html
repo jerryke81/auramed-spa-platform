@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Cart | AuraMed Spa & Wellness</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+  <script src="/js/site-images.js"></script>
+  <link rel="stylesheet" href="/css/site-chrome.css">
+  <style>
+    .cart-line { display: grid; grid-template-columns: 90px 1fr auto auto auto; gap: 1.5rem; align-items: center; padding: 1.2rem 0; border-bottom: 1px solid rgba(28,43,36,0.1); }
+    .cart-line img { width: 90px; height: 90px; object-fit: cover; background: #ece8e0; display: block; }
+    .cart-line .name { font-family: 'Playfair Display', serif; font-size: 1.2rem; color: var(--primary); }
+    .cart-line .unit { color: var(--text-muted); font-size: 0.85rem; }
+    .qty { display: inline-flex; align-items: center; border: 1px solid rgba(28,43,36,0.2); }
+    .qty button { width: 2.2rem; height: 2.2rem; border: 0; background: transparent; font-size: 1.1rem; cursor: pointer; color: var(--primary); }
+    .qty button:disabled { opacity: 0.35; cursor: default; }
+    .qty span { min-width: 2.4rem; text-align: center; font-size: 0.95rem; }
+    .cart-line .line-total { min-width: 5.5rem; text-align: right; font-size: 1.05rem; }
+    .remove { background: none; border: 0; color: var(--text-muted); text-decoration: underline; cursor: pointer; font-size: 0.82rem; }
+    .totals { margin-top: 2rem; display: flex; justify-content: flex-end; align-items: baseline; gap: 2rem; font-size: 1.2rem; }
+    .totals strong { font-family: 'Playfair Display', serif; font-size: 1.8rem; font-weight: 400; color: var(--primary); }
+    .notice { margin-top: 2rem; background: #faf5e6; border: 1px solid var(--accent); padding: 1rem 1.2rem; font-size: 0.92rem; }
+    .err { color: #a83c3c; margin-top: 1rem; font-size: 0.9rem; }
+    @media (max-width: 700px) { .cart-line { grid-template-columns: 70px 1fr; } .cart-line img { width: 70px; height: 70px; } .cart-line .line-total { text-align: left; } }
+  </style>
+</head>
+<body>
+  <div id="siteHeader" data-active="shop"></div>
+
+  <main class="chrome-main">
+    <h1>Your Cart</h1>
+    <p class="chrome-lead"><a href="shop.html" style="text-decoration: underline;">Continue shopping</a></p>
+    <div id="cart"><p class="chrome-note">Loading your cart...</p></div>
+    <p class="err" id="err" style="display:none;"></p>
+  </main>
+
+  <div id="siteFooter"></div>
+
+  <script src="/account/account.js"></script>
+  <script src="/js/site-chrome.js"></script>
+  <script>
+    if (MemberAuth.requireAuth()) { // logged-out visitors go to log in and come straight back here
+      const root = document.getElementById("cart");
+      const err = document.getElementById("err");
+      const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+      const usd = (n) => "$" + Number(n).toFixed(2);
+
+      function render(cart) {
+        root.textContent = "";
+        window.dispatchEvent(new CustomEvent("cart-changed", { detail: { count: cart.count } }));
+        if (!cart.items.length) {
+          root.appendChild(el("p", "chrome-note", "Your cart is empty. "));
+          const a = el("a", null, "Browse the shop"); a.href = "shop.html"; a.style.textDecoration = "underline"; root.firstChild.appendChild(a);
+          return;
+        }
+        cart.items.forEach((i) => {
+          const row = el("div", "cart-line");
+          const img = document.createElement("img"); img.src = SiteImages.first(i.product.images); img.alt = "";
+          const info = el("div"); info.appendChild(el("div", "name", i.product.name)); info.appendChild(el("div", "unit", usd(i.product.priceUsd) + " each"));
+          const qty = el("div", "qty");
+          const minus = el("button", null, "−"); minus.type = "button"; minus.setAttribute("aria-label", "One fewer"); minus.disabled = i.quantity <= 1;
+          const plus = el("button", null, "+"); plus.type = "button"; plus.setAttribute("aria-label", "One more"); plus.disabled = i.quantity >= 99;
+          minus.addEventListener("click", () => change(i.id, i.quantity - 1)); plus.addEventListener("click", () => change(i.id, i.quantity + 1));
+          qty.appendChild(minus); qty.appendChild(el("span", null, String(i.quantity))); qty.appendChild(plus);
+          const total = el("div", "line-total", usd(i.lineUsd));
+          const rm = el("button", "remove", "Remove"); rm.type = "button"; rm.addEventListener("click", () => remove(i.id, i.product.name));
+          [img, info, qty, total, rm].forEach((n) => row.appendChild(n));
+          root.appendChild(row);
+        });
+        const totals = el("div", "totals"); totals.appendChild(el("span", null, "Subtotal")); totals.appendChild(el("strong", null, usd(cart.subtotalUsd)));
+        root.appendChild(totals);
+        root.appendChild(el("div", "notice", "Online checkout is coming soon. Your items are saved here, and our team will be in touch about how to complete your order."));
+      }
+
+      async function call(method, path, body) {
+        err.style.display = "none";
+        try { render(await MemberAuth.authFetch(path, { method, body: body ? JSON.stringify(body) : undefined })); }
+        catch (e) { if (e.sessionEnded) return MemberAuth.goToLogin(); err.textContent = e.message; err.style.display = "block"; }
+      }
+      const change = (id, quantity) => call("PATCH", "/api/products/cart/items/" + encodeURIComponent(id), { quantity });
+      const remove = (id, name) => { if (confirm("Remove " + name + " from your cart?")) call("DELETE", "/api/products/cart/items/" + encodeURIComponent(id)); };
+      call("GET", "/api/products/cart");
+    }
+  </script>
+  <script src="/js/client-session.js"></script>
+</body>
+</html>

@@ -32,6 +32,7 @@
     .cta-btn { display:inline-block; background:var(--primary); color:#fff; padding:1rem 2.5rem; border-radius:4px; text-decoration:none; font-size:0.95rem; letter-spacing:0.5px; }
     .msg { text-align:center; padding:5rem 2rem; color:var(--text-muted); }
   </style>
+    <script src="/js/site-images.js"></script>
 </head>
 <body>
   <div class="top-nav">
@@ -52,7 +53,7 @@
       container.innerHTML = `
         <div class="content">
           <div class="profile-header">
-            <img src="${s.photoUrl}" alt="${s.name}" onerror="this.style.visibility='hidden'">
+            <img src="${s.photoUrl || '/images/placeholder.svg'}" alt="${s.name}">
             <div>
               <h1>${s.name}</h1>
               ${s.treatments && s.treatments.length ? `

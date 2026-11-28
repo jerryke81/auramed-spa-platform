@@ -246,9 +246,8 @@ no framework. Served by Express alongside everything else in `public/`.
 - Admin forms for Treatments and Products (and Specialists' `photoUrl`) now
   upload a real image file via `POST /api/uploads` instead of taking a
   plain-text path/URL — see "Image upload is now built" above.
-- Shop's "Add to Cart" calls `POST /api/products/cart/add`, which now needs a client login (logged-out visitors are sent to log in and back)
-  and confirms via `alert()` — no cart
-  page/counter UI yet, that's a separate piece of work.
+- Shop's "Add to Cart" calls `POST /api/products/cart/add` (login required; logged-out visitors are sent to log in
+  and back). There is now a cart page and indicator: see "Content fixes" below.
 - **Homepage (`index.html`) "Our Products" carousel** was also still fully
   hardcoded (missed in the first wiring pass, caught by Gerald) — now wired
   via `public/js/render-homepage-products.js`. This one's trickier than the
@@ -592,3 +591,46 @@ Source: the client's spec. Logic in `src/lib/autoAssign.js` (`pickSpecialist`), 
   and the insert are not one atomic step. Staff would see it as a clash when confirming.
 - Reschedule keeps its own, separate conflict check (PENDING or CONFIRMED only) and does not look at working hours.
 - Migration `20261201090000_specialist_working_hours` adds one nullable column. Tests: `test/autoAssign.test.js`.
+
+## Content fixes (added 2026-12-02)
+- **Blog.** `BlogPost` (title, author, `imageUrl` from an admin upload, optional `excerpt`, `body`, `isPublished`,
+  `publishedAt` = first publication). Public: `/blog.html` (photo, title, author, excerpt) and `/blog-post.html?id=`;
+  `GET /api/blog` lists published articles WITHOUT bodies, `GET /api/blog/:id` returns one published article (a draft
+  is a 404). Admin > Blog (Super Admin and Staff): add, edit, delete, publish/unpublish (`src/routes/blog.js`,
+  `public/admin/blog.html`). A blank excerpt is made from the body at read time (`autoExcerpt`), so editing the body
+  keeps it current. Formatting is plain-text marks (`## heading`, `- list`, `**bold**`, `*italic*`, `[text](url)`),
+  escaped first and then converted by `public/js/blog-format.js`, which the server also loads
+  (`src/lib/blogFormat.js`) so preview, public page and excerpts agree. Links allow only http(s) and /site paths.
+  The menu and footer "Blog" links on every page point to `blog.html` (they were `#`).
+- **Shared site chrome.** New pages (blog, cart, product detail) use `public/css/site-chrome.css` (copied from the shop
+  page) and `public/js/site-chrome.js` (header and footer injected). The older pages still carry their own copy.
+- **Products.** `PUT /api/products/:id` used to save the raw request body: a blank or non-numeric weight/price (null),
+  an unchecked unit, an over-long image address (the `images` column is 191 characters), or a missing product all
+  surfaced as a bare 500. It now validates like create (`parseProduct`), changes only the fields sent, ignores unknown
+  ones, and answers 400 with a clear message. Descriptions: the column is `TEXT` (65,535 bytes, about 10,000 words) on
+  the live database; a larger one is refused with a message. The product page has the site menu, an Add to Cart button,
+  and sends logged-out visitors to log in and back to the same product.
+- **Cart.** `/cart.html` and an indicator ("Cart (n)") in the signed-in pill on every page (`client-session.js`; pages
+  announce changes with a `cart-changed` event). `GET /api/products/cart` returns `items`, `count`, `subtotalUsd`
+  (added up in whole cents); `POST /cart/add` merges an item already in the cart; `PATCH /cart/items/:itemId`
+  `{quantity 1..99}`; `DELETE /cart/items/:itemId`; another client's line is a 404. No payment yet: the page says so.
+- **Treatments to booking.** Every treatment's "Book Appointment" links to `appointment.html?treatmentId=<id>`, and the
+  booking page selects that treatment, including after a login detour (`?redirect=` keeps the query). Verified in a
+  real browser against the real routes (could not reproduce a wrong selection with the current code).
+- **Pictures.** One neutral placeholder, `public/images/placeholder.svg`. `public/js/site-images.js` (loaded in the
+  `<head>` of every page) swaps any image that fails to load for it and offers `SiteImages.first(images)`; the shop,
+  home carousel, treatments, treatment detail, team and specialist pages use it instead of the old stock-photo
+  fallback. Photos for specialists, products, treatments and blog articles are uploaded in the admin (specialists,
+  products, treatments already had it; blog is new). Staff can upload (blog photos), and the stored file extension now
+  comes from the checked image type, not the uploaded filename. Static marketing images are not editable from the
+  admin: home, who-we-are, results and the team hero are fixed in the HTML. The files that 404 on the live site are
+  the `results.html` before/after gallery (8), the `team.html` hero (1), and the unused templates `suzanne.html`
+  (`/images/team/evelyn-thorne.png`) and `procedure-1.html`; the client supplies replacements.
+- **Errors.** `src/lib/errorHandler.js` (used by `src/index.js`): Prisma P2025 (missing item) is a 404, P2003 (still
+  linked, for example a treatment with bookings) is a 409, P2000 (too long) is a 400, anything else a 500 logged
+  through safeLog. Every admin delete already asked for confirmation; a failed delete now shows its reason instead of
+  doing nothing.
+- **Auto-assign fix.** The "previous procedure" rule counts only the client's CONFIRMED or COMPLETED bookings of the
+  same treatment that START BEFORE the requested time, so an upcoming booking never counts as previous.
+- Migration `20261202090000_blog_posts` creates the `BlogPost` table (nothing else). Tests: `test/contentFixes.test.js`,
+  plus new cases in `test/autoAssign.test.js` and `test/clientMember.test.js` (the cart now merges duplicates).

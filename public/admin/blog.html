@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Blog | AuraMed Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <link rel="stylesheet" href="/admin/admin-shell.css">
+  <style>
+    .toolbar { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
+    textarea#body { min-height: 240px; font-family: inherit; line-height: 1.5; }
+    .preview { border: 1px solid var(--border); border-radius: 6px; padding: 1rem; background: #fff; min-height: 240px; max-height: 420px; overflow: auto; line-height: 1.7; }
+    .preview p { margin-bottom: 0.9rem; } .preview h2 { font-size: 1.3rem; margin: 1rem 0 0.5rem; } .preview h3 { font-size: 1.1rem; margin: 0.9rem 0 0.4rem; } .preview ul { margin: 0 0 0.9rem 1.2rem; } .preview a { color: var(--accent); text-decoration: underline; }
+    .hint { font-size: 0.75rem; color: var(--text-muted); margin-top: 0.35rem; }
+  </style>
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+    <main class="admin-main">
+      <div class="admin-header">
+        <div><h1>Blog</h1><p>Articles shown on the public Blog page once they are published</p></div>
+        <button class="btn" id="addBtn">+ Add Article</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th></th><th>Title</th><th>Author</th><th>Status</th><th>Published</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="empty-state" id="emptyState" style="display:none">No articles yet. Add the first one.</div>
+    </main>
+  </div>
+
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal" style="max-width:760px;">
+      <h2 id="modalTitle">Add Article</h2>
+      <div class="error-banner" id="formError"></div>
+      <form id="form">
+        <input type="hidden" id="postId">
+        <input type="hidden" id="imageUrl">
+        <div class="form-group">
+          <label>Photo</label>
+          <div style="display:flex; align-items:center; gap:1rem;">
+            <img id="imagePreview" src="" alt="" style="width:96px; height:64px; border-radius:6px; object-fit:cover; background:var(--bg-sand); display:none;">
+            <input type="file" id="imageFile" accept="image/jpeg,image/png,image/webp">
+            <button type="button" class="btn btn-outline btn-small" id="removeImage" style="display:none;">Remove photo</button>
+          </div>
+          <p class="hint">JPEG, PNG or WebP, up to 5MB. Without a photo the site shows a neutral placeholder.</p>
+        </div>
+        <div class="form-group"><label>Title</label><input type="text" id="title" required maxlength="200"></div>
+        <div class="form-group"><label>Author</label><input type="text" id="author" required maxlength="120" placeholder="e.g. Dr. Suzanne Gunn"></div>
+        <div class="form-group">
+          <label>Short excerpt (optional)</label>
+          <textarea id="excerpt" rows="2" maxlength="500" placeholder="Leave empty and we will make one from the start of the article"></textarea>
+        </div>
+        <div class="form-group">
+          <label>Article</label>
+          <div class="toolbar">
+            <button type="button" class="btn btn-outline btn-small" data-fmt="bold"><strong>B</strong> Bold</button>
+            <button type="button" class="btn btn-outline btn-small" data-fmt="italic"><em>I</em> Italic</button>
+            <button type="button" class="btn btn-outline btn-small" data-fmt="h2">Heading</button>
+            <button type="button" class="btn btn-outline btn-small" data-fmt="h3">Subheading</button>
+            <button type="button" class="btn btn-outline btn-small" data-fmt="list">&bull; List</button>
+            <button type="button" class="btn btn-outline btn-small" data-fmt="link">Link</button>
+            <button type="button" class="btn btn-outline btn-small" id="previewBtn" style="margin-left:auto;">Preview</button>
+          </div>
+          <textarea id="body" required maxlength="100000"></textarea>
+          <div class="preview" id="preview" style="display:none;"></div>
+          <p class="hint">A blank line starts a new paragraph. Use the buttons above, or type: ## Heading, - list item, **bold**, *italic*, [text](https://link).</p>
+        </div>
+        <div class="form-group"><label><input type="checkbox" id="isPublished" style="width:auto; display:inline-block; margin-right:0.4rem;"> Published (visible on the public Blog page)</label></div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-outline" id="cancelBtn">Cancel</button>
+          <button type="submit" class="btn" id="saveBtn">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/admin/admin.js"></script>
+  <script src="/js/blog-format.js"></script>
+  <script>
+    // Super Admin and Staff both manage the blog.
+    AdminAuth.requireAuth(["SUPER_ADMIN", "STAFF"]);
+    AdminAuth.renderSidebar("blog.html");
+
+    const $ = (id) => document.getElementById(id);
+    const esc = BlogFormat.esc;
+
+    function setImage(url) {
+      $("imageUrl").value = url || "";
+      $("imagePreview").style.display = url ? "block" : "none";
+      $("removeImage").style.display = url ? "inline-block" : "none";
+      if (url) $("imagePreview").src = url;
+    }
+    $("imageFile").addEventListener("change", () => {
+      const f = $("imageFile").files[0]; if (!f) return;
+      $("imagePreview").src = URL.createObjectURL(f); $("imagePreview").style.display = "block"; $("removeImage").style.display = "inline-block";
+    });
+    $("removeImage").addEventListener("click", () => { $("imageFile").value = ""; setImage(""); });
+
+    async function openModal(id) {
+      $("form").reset(); $("formError").classList.remove("show"); $("imageFile").value = "";
+      $("preview").style.display = "none"; $("body").style.display = "block"; $("previewBtn").textContent = "Preview";
+      $("postId").value = id || ""; $("modalTitle").textContent = id ? "Edit Article" : "Add Article"; setImage("");
+      if (id) {
+        const p = await AdminAuth.authFetch("/api/blog/admin/" + encodeURIComponent(id));
+        $("title").value = p.title; $("author").value = p.author; $("excerpt").value = p.excerpt || "";
+        $("body").value = p.body; $("isPublished").checked = p.isPublished; setImage(p.imageUrl);
+      }
+      $("modalOverlay").classList.add("open");
+    }
+    const closeModal = () => $("modalOverlay").classList.remove("open");
+    $("addBtn").addEventListener("click", () => openModal(null));
+    $("cancelBtn").addEventListener("click", closeModal);
+
+    // Formatting buttons put the marks around the selected text.
+    $("form").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-fmt]"); if (!b) return;
+      const ta = $("body"); const s = ta.selectionStart, en = ta.selectionEnd; const sel = ta.value.slice(s, en);
+      const wrap = (l, r, ph) => { const t = sel || ph; ta.setRangeText(l + t + r, s, en, "select"); };
+      const linePrefix = (pre, ph) => {
+        const start = ta.value.lastIndexOf("\n", s - 1) + 1; const t = sel || ph;
+        ta.setRangeText(t.split("\n").map((x) => pre + x).join("\n"), sel ? s : start, en, "end");
+      };
+      switch (b.dataset.fmt) {
+        case "bold": wrap("**", "**", "bold text"); break;
+        case "italic": wrap("*", "*", "italic text"); break;
+        case "h2": linePrefix("## ", "Heading"); break;
+        case "h3": linePrefix("### ", "Subheading"); break;
+        case "list": linePrefix("- ", "List item"); break;
+        case "link": { const url = prompt("Link address (starting with https://)", "https://"); if (url) wrap("[", "](" + url.trim() + ")", "link text"); break; }
+      }
+      ta.focus();
+    });
+    $("previewBtn").addEventListener("click", () => {
+      const showing = $("preview").style.display !== "none";
+      if (showing) { $("preview").style.display = "none"; $("body").style.display = "block"; $("previewBtn").textContent = "Preview"; return; }
+      $("preview").innerHTML = BlogFormat.toHtml($("body").value) || '<p style="color:#999">Nothing to preview yet.</p>';
+      $("preview").style.display = "block"; $("body").style.display = "none"; $("previewBtn").textContent = "Edit";
+    });
+
+    async function load() {
+      const posts = await AdminAuth.authFetch("/api/blog/admin/all");
+      $("emptyState").style.display = posts.length ? "none" : "block";
+      $("rows").innerHTML = posts.map((p) => `<tr>
+        <td>${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="" style="width:56px; height:40px; border-radius:4px; object-fit:cover;">` : "&mdash;"}</td>
+        <td>${esc(p.title)}</td><td>${esc(p.author)}</td>
+        <td><span class="badge ${p.isPublished ? "badge-confirmed" : "badge-draft"}">${p.isPublished ? "Published" : "Draft"}</span></td>
+        <td>${p.publishedAt ? AdminAuth.formatDate(p.publishedAt) : "&mdash;"}</td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-outline btn-small" onclick="editPost('${esc(p.id)}')">Edit</button>
+          <button class="btn btn-outline btn-small" onclick="togglePublish('${esc(p.id)}', ${!p.isPublished})">${p.isPublished ? "Unpublish" : "Publish"}</button>
+          <button class="btn btn-danger btn-small" onclick="deletePost('${esc(p.id)}')">Delete</button>
+        </td></tr>`).join("");
+    }
+    window.editPost = (id) => openModal(id).catch((e) => alert(e.message));
+    window.togglePublish = async (id, on) => {
+      try { await AdminAuth.authFetch(`/api/blog/${encodeURIComponent(id)}/publish`, { method: "PATCH", body: JSON.stringify({ isPublished: on }) }); } catch (e) { alert(e.message); }
+      load();
+    };
+    window.deletePost = async (id) => {
+      if (!confirm("Delete this article? This can't be undone.")) return;
+      try { await AdminAuth.authFetch(`/api/blog/${encodeURIComponent(id)}`, { method: "DELETE" }); } catch (e) { alert(e.message); }
+      load();
+    };
+
+    $("form").addEventListener("submit", async (e) => {
+      e.preventDefault(); $("formError").classList.remove("show");
+      const id = $("postId").value; const btn = $("saveBtn"); btn.disabled = true;
+      try {
+        let imageUrl = $("imageUrl").value;
+        const file = $("imageFile").files[0];
+        if (file) { btn.textContent = "Uploading photo..."; imageUrl = await AdminAuth.uploadImage(file); }
+        btn.textContent = "Saving...";
+        const payload = { title: $("title").value, author: $("author").value, excerpt: $("excerpt").value, body: $("body").value, imageUrl: imageUrl || "" };
+        let saved;
+        if (id) saved = await AdminAuth.authFetch(`/api/blog/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(payload) });
+        else saved = await AdminAuth.authFetch("/api/blog", { method: "POST", body: JSON.stringify({ ...payload, isPublished: $("isPublished").checked }) });
+        if (id && saved.isPublished !== $("isPublished").checked) {
+          await AdminAuth.authFetch(`/api/blog/${encodeURIComponent(id)}/publish`, { method: "PATCH", body: JSON.stringify({ isPublished: $("isPublished").checked }) });
+        }
+        closeModal(); load();
+      } catch (err) { $("formError").textContent = err.message; $("formError").classList.add("show"); }
+      finally { btn.disabled = false; btn.textContent = "Save"; }
+    });
+
+    load();
+  </script>
+</body>
+</html>

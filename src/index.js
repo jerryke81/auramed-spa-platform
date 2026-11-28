@@ -34,18 +34,14 @@ app.use("/api/enquiries", require("./routes/enquiries"));
 app.use("/api/email-logs", require("./routes/emailLogs"));
 app.use("/api/dashboard", require("./routes/dashboard"));
 app.use("/api/sessions", require("./routes/sessions"));
+app.use("/api/blog", require("./routes/blog"));
 app.use("/api/pretreatment", require("./routes/pretreatment"));
 app.use("/api/specialist-portal", require("./routes/specialistPortal"));
 
 // Basic error handler
-// Errors are described through safeLog: Prisma and JSON-parse errors can contain the request data,
-// and questionnaire answers are health data that must never reach the logs.
-const { describeError } = require("./lib/safeLog");
-app.use((err, req, res, next) => {
-  if (err && err.type === "entity.parse.failed") return res.status(400).json({ error: "That request could not be read." });
-  console.error(describeError(err));
-  res.status(500).json({ error: "Internal server error" });
-});
+// Unexpected errors: Prisma "not found", "still linked" and "too long" become 404, 409 and 400; anything else
+// is a 500. Errors are described through safeLog (Prisma and JSON-parse errors can contain request data).
+app.use(require("./lib/errorHandler").errorHandler);
 
 const port = process.env.PORT || 4000;
 app.listen(port, () => console.log(`Spa platform API running on http://localhost:${port}`));

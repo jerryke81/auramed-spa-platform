@@ -27,7 +27,7 @@
     return `
       <div class="member-card">
         <div class="member-img-box">
-          <img src="${s.photoUrl}" alt="${s.name}" onerror="this.style.opacity=0.15">
+          <img src="${s.photoUrl || '/images/placeholder.svg'}" alt="${s.name}">
         </div>
         <div class="member-meta">
           <h2><a href="specialist-detail.html?id=${s.id}">${s.name}</a></h2>

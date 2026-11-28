@@ -13,13 +13,9 @@
 (function () {
   const CATEGORY_LABELS = { FACE: "Face", SKIN: "Skin", BODY: "Body", WELLNESS: "Wellness" };
 
+  // The first uploaded photo, or the neutral placeholder when none has been uploaded yet.
   function firstImage(images) {
-    try {
-      const arr = JSON.parse(images || "[]");
-      return arr[0] || "/images/gallery/img-001-14885905-w600.jpg"; // generic fallback
-    } catch (e) {
-      return "/images/gallery/img-001-14885905-w600.jpg";
-    }
+    return window.SiteImages ? SiteImages.first(images) : "/images/placeholder.svg";
   }
 
   function cardHtml(t) {

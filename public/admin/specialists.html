@@ -284,7 +284,7 @@
 
     window.deleteSpecialist = async (id) => {
       if (!confirm("Delete this specialist? This can't be undone.")) return;
-      await AdminAuth.authFetch(`/api/specialists/${id}`, { method: "DELETE" });
+      try { await AdminAuth.authFetch(`/api/specialists/${id}`, { method: "DELETE" }); } catch (e) { alert(e.message); }
       loadSpecialists();
     };
 

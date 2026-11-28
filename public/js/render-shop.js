@@ -4,28 +4,26 @@
  * that isn't part of the Product model — dropped here rather than invented.
  */
 (function () {
+  // The first uploaded photo, or the neutral placeholder when none has been uploaded yet.
   function firstImage(images) {
-    try {
-      const arr = JSON.parse(images || "[]");
-      return arr[0] || "/images/gallery/img-001-14885905-w600.jpg";
-    } catch (e) {
-      return "/images/gallery/img-001-14885905-w600.jpg";
-    }
+    return window.SiteImages ? SiteImages.first(images) : "/images/placeholder.svg";
   }
+
+  const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   function cardHtml(p) {
     return `
       <article class="product-card">
         <div class="product-image-box">
-          <img src="${firstImage(p.images)}" alt="${p.name}">
+          <img src="${firstImage(p.images)}" alt="${esc(p.name)}">
         </div>
         <div class="product-details-box">
-          <span class="product-tag">Category: ${p.category}</span>
-          <h2>${p.name}</h2>
+          <span class="product-tag">Category: ${esc(p.category)}</span>
+          <h2>${esc(p.name)}</h2>
           <div class="product-meta-strip">
-            <div class="meta-item"><span class="meta-label">Volume</span><span class="meta-value">${p.weightValue}${p.weightUnit.toLowerCase()}</span></div>
+            <div class="meta-item"><span class="meta-label">Volume</span><span class="meta-value">${esc(p.weightValue)}${esc(String(p.weightUnit).toLowerCase())}</span></div>
           </div>
-          <p class="product-description">${p.description}</p>
+          <p class="product-description">${esc(p.description)}</p>
           <div class="product-price">$${p.priceUsd}</div>
           <div class="product-actions">
             <a href="#" class="cta-btn" onclick="addToCart('${p.id}'); return false;">Add to Cart</a>
@@ -35,20 +33,34 @@
       </article>`;
   }
 
+  // A short message with a link to the cart, instead of a pop-up.
+  function toast(text, withLink) {
+    let t = document.getElementById("cartToast");
+    if (!t) {
+      t = document.createElement("div"); t.id = "cartToast";
+      t.style.cssText = "position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1c2b24;color:#fff;padding:0.9rem 1.4rem;font-size:0.92rem;z-index:10000;box-shadow:0 8px 30px rgba(0,0,0,.25);max-width:90vw;";
+      document.body.appendChild(t);
+    }
+    t.textContent = text + " ";
+    if (withLink) { const a = document.createElement("a"); a.href = "cart.html"; a.textContent = "View your cart"; a.style.cssText = "color:#d4af37;text-decoration:underline;"; t.appendChild(a); }
+    t.style.display = "block";
+    clearTimeout(t._timer); t._timer = setTimeout(() => { t.style.display = "none"; }, 6000);
+  }
+
   // The cart belongs to a logged-in client (no guest cart). Logged-out visitors
   // are sent to log in or register and come straight back to this page.
-  // No cart UI/counter yet: this just confirms the item was added.
   window.addToCart = async function (productId) {
     if (!MemberAuth.requireAuth()) return;
     try {
-      await MemberAuth.authFetch("/api/products/cart/add", {
+      const cart = await MemberAuth.authFetch("/api/products/cart/add", {
         method: "POST",
         body: JSON.stringify({ productId, quantity: 1 }),
       });
-      alert("Added to your cart.");
+      window.dispatchEvent(new CustomEvent("cart-changed", { detail: { count: cart.count } }));
+      toast("Added to your cart.", true);
     } catch (err) {
       if (err.sessionEnded) return MemberAuth.goToLogin();
-      alert("We could not add that to your cart. Please try again.");
+      toast("We could not add that to your cart. Please try again.", false);
     }
   };
 

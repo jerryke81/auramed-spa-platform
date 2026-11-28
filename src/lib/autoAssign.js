@@ -4,7 +4,8 @@
 //      working hours for that Central Time weekday.
 //   3. Free: no overlapping booking for them (declined and cancelled bookings are ignored).
 //   4. Several free: prefer someone other than who did this client's previous procedure of the same
-//      treatment, then fewer bookings that day, then the lowest id.
+//      treatment (a confirmed or completed booking that started BEFORE the requested time), then fewer
+//      bookings that day, then the lowest id.
 //   5. Nobody: return null, and the booking stays unassigned and PENDING for staff.
 // The booking itself stays PENDING: confirming is still manual.
 const prisma = require("./prisma");
@@ -97,9 +98,11 @@ async function pickSpecialist({ treatmentId, memberId, start }) {
   if (!candidates.length) return { specialistId: null };
   if (candidates.length === 1) return { specialistId: candidates[0].id };
 
-  // 4a. prefer someone other than who did this client's last procedure of this treatment
+  // 4a. prefer someone other than who did this client's previous procedure of this treatment.
+  // "Previous" means a confirmed or completed booking that STARTS BEFORE the requested time, so an
+  // upcoming booking never counts as the previous procedure.
   const history = await prisma.booking.findMany({
-    where: { memberId, treatmentId, status: { in: ["CONFIRMED", "COMPLETED"] } },
+    where: { memberId, treatmentId, status: { in: ["CONFIRMED", "COMPLETED"] }, requestedDatetime: { lt: start } },
     orderBy: { requestedDatetime: "desc" },
   });
   const previous = history.length ? history[0].specialistId : null;

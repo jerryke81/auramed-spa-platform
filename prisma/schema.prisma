@@ -492,3 +492,20 @@ model Setting {
   value     String   @db.Text
   updatedAt DateTime @default(now()) @updatedAt
 }
+
+// Blog articles. The body uses a few plain-text marks (see public/js/blog-format.js). A blank excerpt means
+// "make it from the body". Only published articles are shown on the public site.
+model BlogPost {
+  id          String    @id @default(cuid())
+  title       String    @db.VarChar(200)
+  author      String    @db.VarChar(120)
+  imageUrl    String?   @db.VarChar(255) // an /uploads/... file uploaded in the admin
+  excerpt     String?   @db.VarChar(500)
+  body        String    @db.MediumText
+  isPublished Boolean   @default(false)
+  publishedAt DateTime? // set the first time it is published
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([isPublished, publishedAt])
+}

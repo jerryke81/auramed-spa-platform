@@ -179,7 +179,7 @@
 
     window.deleteStaff = async (id) => {
       if (!confirm("Delete this staff member? This can't be undone.")) return;
-      await AdminAuth.authFetch(`/api/staff/${id}`, { method: "DELETE" });
+      try { await AdminAuth.authFetch(`/api/staff/${id}`, { method: "DELETE" }); } catch (e) { alert(e.message); }
       loadStaff();
     };
 

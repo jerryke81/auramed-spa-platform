@@ -5,98 +5,91 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Product | AuraMed Spa & Wellness</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+  <script src="/js/site-images.js"></script>
+  <link rel="stylesheet" href="/css/site-chrome.css">
   <style>
-    :root {
-      --primary: #1c2b24; --accent: #d4af37; --bg-sand: #faf8f5;
-      --text-dark: #222222; --text-muted: #666666; --border: rgba(28,43,36,0.1);
-    }
-    * { margin:0; padding:0; box-sizing:border-box; }
-    body { font-family:'Inter',sans-serif; background:var(--bg-sand); color:var(--text-dark); }
-    .top-nav { padding:1.5rem 4rem; display:flex; justify-content:space-between; align-items:center; }
-    .top-nav a.back { color:var(--primary); text-decoration:none; font-size:0.9rem; }
-    .top-nav .brand { font-family:'Playfair Display',serif; font-size:1.3rem; letter-spacing:1px; color:var(--primary); }
-    .layout { max-width:960px; margin:0 auto; padding:1rem 2rem 5rem; display:grid; grid-template-columns:1fr 1fr; gap:3rem; }
-    .layout img { width:100%; border-radius:10px; object-fit:cover; aspect-ratio:1/1; }
-    .tag { color:var(--accent); text-transform:uppercase; letter-spacing:2px; font-size:0.75rem; font-weight:500; }
-    h1 { font-family:'Playfair Display',serif; font-weight:400; font-size:2rem; color:var(--primary); margin:0.5rem 0 1rem; }
-    .price { font-size:1.5rem; color:var(--primary); font-family:'Playfair Display',serif; margin-bottom:1rem; }
-    .volume { color:var(--text-muted); font-size:0.9rem; margin-bottom:1.5rem; }
-    .description { line-height:1.75; margin-bottom:2rem; white-space:pre-wrap; }
-    .cta-btn { display:inline-block; background:var(--primary); color:#fff; padding:1rem 2.5rem; border-radius:4px; border:none; font-size:0.95rem; letter-spacing:0.5px; cursor:pointer; }
-    .msg { text-align:center; padding:5rem 2rem; color:var(--text-muted); }
-    @media (max-width: 700px) { .layout { grid-template-columns:1fr; } }
+    .layout { display: grid; grid-template-columns: 1fr 1fr; gap: 3.5rem; align-items: start; }
+    .layout img.photo { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: #ece8e0; display: block; }
+    .tag { color: var(--accent); text-transform: uppercase; letter-spacing: 2px; font-size: 0.75rem; font-weight: 500; }
+    .layout h1 { font-size: 2.4rem; margin: 0.5rem 0 1rem; }
+    .price { font-size: 1.6rem; color: var(--primary); font-family: 'Playfair Display', serif; margin-bottom: 0.5rem; }
+    .volume { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem; }
+    .description { line-height: 1.8; margin-bottom: 2rem; white-space: pre-wrap; font-weight: 300; }
+    .actions { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+    .actions .cta-btn { width: auto; padding: 1rem 2.5rem; }
+    .added { margin-top: 1.2rem; font-size: 0.95rem; color: var(--primary); }
+    .added a { text-decoration: underline; color: var(--accent); }
+    .err { margin-top: 1.2rem; font-size: 0.9rem; color: #a83c3c; }
+    @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
-  <div class="top-nav">
-    <a href="shop.html" class="back">← Shop</a>
-    <span class="brand">AURAMED</span>
-  </div>
+  <div id="siteHeader" data-active="shop"></div>
 
-  <div id="container">
-    <div class="msg">Loading...</div>
-  </div>
+  <main class="chrome-main">
+    <p style="margin-bottom: 1.5rem;"><a href="shop.html" style="font-size:0.8rem; text-transform:uppercase; letter-spacing:2px; color: var(--text-muted);">&larr; Back to the shop</a></p>
+    <div id="container"><p class="chrome-note">Loading...</p></div>
+  </main>
+
+  <div id="siteFooter"></div>
 
   <script src="/account/account.js"></script>
+  <script src="/js/site-chrome.js"></script>
   <script>
     const productId = new URLSearchParams(window.location.search).get("id");
     const container = document.getElementById("container");
-
-    function firstImage(images) {
-      try { return JSON.parse(images || "[]")[0] || "/images/gallery/img-001-14885905-w600.jpg"; }
-      catch (e) { return "/images/gallery/img-001-14885905-w600.jpg"; }
-    }
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
     function render(p) {
-      document.title = `${p.name} | AuraMed Spa & Wellness`;
-      container.innerHTML = `
-        <div class="layout">
-          <img src="${firstImage(p.images)}" alt="${p.name}">
-          <div>
-            <span class="tag">${p.category}</span>
-            <h1>${p.name}</h1>
-            <div class="price">$${p.priceUsd}</div>
-            <div class="volume">${p.weightValue}${p.weightUnit.toLowerCase()}</div>
-            <p class="description">${p.description}</p>
-            <button class="cta-btn" id="addToCartBtn">Add to Cart</button>
-          </div>
-        </div>
-      `;
-      document.getElementById("addToCartBtn").addEventListener("click", async () => {
-        const btn = document.getElementById("addToCartBtn");
-        btn.disabled = true;
-        btn.textContent = "Adding...";
+      document.title = p.name + " | AuraMed Spa & Wellness";
+      container.textContent = "";
+      const layout = el("div", "layout");
+      const img = el("img", "photo"); img.src = SiteImages.first(p.images); img.alt = p.name;
+      const info = el("div");
+      info.appendChild(el("span", "tag", p.category));
+      info.appendChild(el("h1", null, p.name));
+      info.appendChild(el("div", "price", "$" + Number(p.priceUsd).toFixed(2)));
+      info.appendChild(el("div", "volume", p.weightValue + " " + String(p.weightUnit).toLowerCase()));
+      info.appendChild(el("p", "description", p.description));
+      const actions = el("div", "actions");
+      const add = el("button", "cta-btn", "Add to Cart"); add.type = "button"; add.id = "addToCartBtn";
+      actions.appendChild(add);
+      info.appendChild(actions);
+      const msg = el("div", "added"); msg.style.display = "none"; info.appendChild(msg);
+      const err = el("div", "err"); err.style.display = "none"; info.appendChild(err);
+      layout.appendChild(img); layout.appendChild(info); container.appendChild(layout);
+
+      add.addEventListener("click", async () => {
+        err.style.display = "none"; msg.style.display = "none";
+        // Logged-out visitors go to log in and come straight back to this product.
+        if (!MemberAuth.requireAuth()) return;
+        add.disabled = true; add.textContent = "Adding...";
         try {
-          if (!MemberAuth.requireAuth()) return; // sends them to log in, then back to this product
-          await MemberAuth.authFetch("/api/products/cart/add", {
-            method: "POST",
-            body: JSON.stringify({ productId: p.id, quantity: 1 }),
-          });
-          btn.textContent = "Added to your cart";
-        } catch (err) {
-          if (err.sessionEnded) return MemberAuth.goToLogin();
-          btn.textContent = "We could not add it. Try again";
-          btn.disabled = false;
+          const cart = await MemberAuth.authFetch("/api/products/cart/add", { method: "POST", body: JSON.stringify({ productId: p.id, quantity: 1 }) });
+          window.dispatchEvent(new CustomEvent("cart-changed", { detail: { count: cart.count } }));
+          msg.textContent = "Added to your cart. You have " + cart.count + (cart.count === 1 ? " item. " : " items. ");
+          const a = el("a", null, "View your cart"); a.href = "cart.html"; msg.appendChild(a);
+          msg.style.display = "block";
+        } catch (e) {
+          if (e.sessionEnded) return MemberAuth.goToLogin();
+          err.textContent = "We could not add that to your cart. Please try again."; err.style.display = "block";
         }
+        add.disabled = false; add.textContent = "Add to Cart";
       });
     }
 
     (async () => {
-      if (!productId) {
-        container.innerHTML = `<div class="msg">No product specified. <a href="shop.html">Browse the shop</a>.</div>`;
-        return;
-      }
+      if (!productId) { container.textContent = ""; container.appendChild(el("p", "chrome-note", "No product was chosen. Please go back to the shop.")); return; }
       try {
-        const res = await fetch(`/api/products/${productId}`);
-        if (!res.ok) throw new Error("Product not found");
-        const product = await res.json();
-        render(product);
-      } catch (err) {
-        container.innerHTML = `<div class="msg">Couldn't load this product. <a href="shop.html">Browse the shop</a>.</div>`;
+        const res = await fetch("/api/products/" + encodeURIComponent(productId));
+        if (!res.ok) throw new Error("missing");
+        render(await res.json());
+      } catch (e) {
+        container.textContent = ""; container.appendChild(el("p", "chrome-note", "We could not load this product. Please go back to the shop."));
       }
     })();
   </script>
-<script src="/js/client-session.js"></script>
+  <script src="/js/client-session.js"></script>
 </body>
 </html>

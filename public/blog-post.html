@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Blog | AuraMed Spa & Wellness</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+  <script src="/js/site-images.js"></script>
+  <script src="/js/blog-format.js"></script>
+  <link rel="stylesheet" href="/css/site-chrome.css">
+  <style>
+    .article { max-width: 760px; margin: 0 auto; }
+    .article .back { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 2px; color: var(--text-muted); display: inline-block; margin-bottom: 1.5rem; }
+    .article h1 { font-size: 2.8rem; line-height: 1.2; margin-bottom: 0.75rem; }
+    .article .byline { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 2px; color: var(--text-muted); margin-bottom: 2rem; }
+    .article .hero { width: 100%; max-height: 460px; object-fit: cover; margin-bottom: 2.5rem; background: #ece8e0; }
+    .article .body { font-size: 1.05rem; line-height: 1.85; font-weight: 300; }
+    .article .body p { margin-bottom: 1.4rem; }
+    .article .body h2 { font-size: 1.7rem; margin: 2.4rem 0 1rem; }
+    .article .body h3 { font-size: 1.3rem; margin: 2rem 0 0.8rem; }
+    .article .body ul { margin: 0 0 1.4rem 1.4rem; }
+    .article .body li { margin-bottom: 0.4rem; }
+    .article .body a { color: var(--accent); text-decoration: underline; }
+    @media (max-width: 640px) { .article h1 { font-size: 2.1rem; } }
+  </style>
+</head>
+<body>
+  <div id="siteHeader" data-active="blog"></div>
+
+  <main class="chrome-main">
+    <article class="article" id="article" style="display:none;">
+      <a href="blog.html" class="back">&larr; All articles</a>
+      <h1 id="title"></h1>
+      <div class="byline" id="byline"></div>
+      <img class="hero" id="hero" alt="" style="display:none;">
+      <div class="body" id="body"></div>
+    </article>
+    <p class="chrome-note" id="missing" style="display:none;">We could not find that article. <a href="blog.html" style="color: var(--accent);">See all articles</a>.</p>
+  </main>
+
+  <div id="siteFooter"></div>
+
+  <script src="/js/site-chrome.js"></script>
+  <script>
+    (async () => {
+      const id = new URLSearchParams(location.search).get("id");
+      const missing = () => { document.getElementById("missing").style.display = "block"; };
+      if (!id) return missing();
+      try {
+        const res = await fetch("/api/blog/" + encodeURIComponent(id));
+        if (!res.ok) return missing();
+        const p = await res.json();
+        document.title = p.title + " | AuraMed Spa & Wellness";
+        document.getElementById("title").textContent = p.title;
+        const when = p.publishedAt ? new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", year: "numeric", month: "long", day: "numeric" }).format(new Date(p.publishedAt)) : "";
+        document.getElementById("byline").textContent = "By " + p.author + (when ? "  ·  " + when : "");
+        if (p.imageUrl) { const h = document.getElementById("hero"); h.src = p.imageUrl; h.style.display = "block"; }
+        // The formatter escapes all text first, so only its own tags can appear here.
+        document.getElementById("body").innerHTML = BlogFormat.toHtml(p.body);
+        document.getElementById("article").style.display = "block";
+      } catch (e) { missing(); }
+    })();
+  </script>
+  <script src="/js/client-session.js"></script>
+</body>
+</html>

@@ -225,6 +225,35 @@ test("several free: prefer someone other than who did this client's previous pro
   assert.equal((await request(date, "14:00")).specialistId, "s2"); // confirmed counts
 });
 
+test("an upcoming booking never counts as the previous procedure; only earlier ones do", async () => {
+  const date = nextDay("tue");
+  const later = () => at(nextDay("tue", 10), "14:00"); // a later Tuesday: always after the requested one
+
+  // Only an upcoming CONFIRMED booking with s1: there is no previous procedure, so it is a plain tie (lowest id, s1).
+  reset();
+  existing({ memberId: "c1", specialistId: "s1", status: "CONFIRMED", requestedDatetime: later() });
+  assert.equal((await request(date, "14:00")).specialistId, "s1");
+
+  // An earlier COMPLETED booking with s1 is the previous procedure: s2 is picked, upcoming s1 or not.
+  reset();
+  existing({ memberId: "c1", specialistId: "s1", status: "CONFIRMED", requestedDatetime: later() });
+  existing({ memberId: "c1", specialistId: "s1", status: "COMPLETED", requestedDatetime: new Date(Date.now() - 20 * DAY) });
+  assert.equal((await request(date, "14:00")).specialistId, "s2");
+
+  // The previous one is the most recent EARLIER booking (s2, 5 days ago), not the older s1 and not the upcoming s1.
+  reset();
+  existing({ memberId: "c1", specialistId: "s1", status: "COMPLETED", requestedDatetime: new Date(Date.now() - 20 * DAY) });
+  existing({ memberId: "c1", specialistId: "s2", status: "COMPLETED", requestedDatetime: new Date(Date.now() - 5 * DAY) });
+  existing({ memberId: "c1", specialistId: "s1", status: "CONFIRMED", requestedDatetime: later() });
+  assert.equal((await request(date, "14:00")).specialistId, "s1");
+
+  // An upcoming booking with s2 that is the newest of all must not push the choice towards s1 either.
+  reset();
+  existing({ memberId: "c1", specialistId: "s1", status: "COMPLETED", requestedDatetime: new Date(Date.now() - 20 * DAY) });
+  existing({ memberId: "c1", specialistId: "s2", status: "CONFIRMED", requestedDatetime: later() });
+  assert.equal((await request(date, "14:00")).specialistId, "s2"); // previous = s1 (earlier), so s2
+});
+
 test("the previous specialist is still used when they are the only one free", async () => {
   reset();
   const date = nextDay("tue");
