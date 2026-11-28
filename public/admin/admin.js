@@ -169,6 +169,7 @@ const AdminAuth = (function () {
       { href: "specialists.html", label: "Specialists", icon: "heart", roles: SUPER },
       { href: "treatments.html", label: "Treatments", icon: "layers", roles: SUPER },
       { href: "products.html", label: "Products", icon: "bag", roles: SUPER },
+      { href: "form-access-log.html", label: "Form Access Log", icon: "mail", roles: SUPER },
     ] },
     { section: "Finance", items: [
       { href: "payments.html", label: "Payments", icon: "card", roles: SUPER },

@@ -45,12 +45,14 @@ function createFake(db) {
       const r = db[name].find((x) => matches(x, where));
       return r ? decorate(name, { ...r }, include) : null;
     },
-    findMany: async ({ where, select, include, orderBy } = {}) => {
+    findMany: async ({ where, select, include, orderBy, skip, take } = {}) => {
       let rows = db[name].filter((x) => matches(x, where));
       if (orderBy) {
         const [[k, dir]] = Object.entries(orderBy);
-        rows = [...rows].sort((a, b) => (new Date(a[k]) - new Date(b[k])) * (dir === "desc" ? -1 : 1));
+        rows = [...rows].sort((a, b) => ((typeof a[k] === "number" ? a[k] - b[k] : new Date(a[k]) - new Date(b[k]))) * (dir === "desc" ? -1 : 1));
       }
+      if (skip) rows = rows.slice(skip);
+      if (take != null) rows = rows.slice(0, take);
       return rows.map((r) => decorate(name, project(r, select), include));
     },
     count: async ({ where } = {}) => db[name].filter((x) => matches(x, where)).length,
@@ -116,7 +118,18 @@ function createFake(db) {
     referralCode: model("referralCode"), referral: model("referral"),
     emailLog: model("emailLog"), adminUser: model("adminUser"),
     passwordResetToken: model("passwordResetToken"), bookingRescheduleLog: model("bookingRescheduleLog"),
-    $transaction: async (arg) => (typeof arg === "function" ? arg(fake) : Promise.all(arg)),
+    preTreatmentQuestion: model("preTreatmentQuestion"), bookingQuestionnaire: model("bookingQuestionnaire"),
+    questionnaireAccessLog: model("questionnaireAccessLog"), setting: model("setting"),
+    review: model("review"), loyaltyTransaction: model("loyaltyTransaction"),
+    // Interactive transactions roll back: if the callback throws, every table is restored.
+    $transaction: async (arg) => {
+      if (typeof arg !== "function") return Promise.all(arg);
+      const saved = Object.fromEntries(Object.entries(db).map(([k, v]) => [k, v.map((r) => ({ ...r }))]));
+      try { return await arg(fake); } catch (err) {
+        for (const k of Object.keys(db)) { db[k].length = 0; db[k].push(...saved[k]); }
+        throw err;
+      }
+    },
   };
   return fake;
 }
@@ -126,6 +139,8 @@ function emptyDb() {
     member: [], membership: [], membershipAudit: [], membershipFee: [], membershipTier: [],
     booking: [], order: [], orderItem: [], treatment: [], specialist: [], product: [],
     referralCode: [], referral: [], emailLog: [], adminUser: [], passwordResetToken: [], bookingRescheduleLog: [],
+    preTreatmentQuestion: [], bookingQuestionnaire: [], questionnaireAccessLog: [], setting: [],
+    review: [], loyaltyTransaction: [],
   };
 }
 

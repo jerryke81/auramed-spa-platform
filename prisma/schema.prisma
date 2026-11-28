@@ -44,9 +44,11 @@ model Treatment {
   historyOfProcedure   String?  @db.Text
   patientRequirements  String?  @db.Text
   isPublished          Boolean  @default(false)
+  formIntro            String?  @db.Text // optional intro shown above the pre-treatment questionnaire
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
+  formQuestions PreTreatmentQuestion[]
   specialists   TreatmentSpecialist[]
   bulletinItems TreatmentBulletinItem[]
   bookings      Booking[]
@@ -171,6 +173,7 @@ model Booking {
   review     Review?
   referral   Referral?   // present if this booking was referred by someone else's code
   emailLogs  EmailLog[]
+  questionnaire BookingQuestionnaire?
   completedBy AdminUser? @relation("BookingCompletedBy", fields: [completedById], references: [id], onDelete: SetNull)
   rescheduleLogs BookingRescheduleLog[]
 
@@ -430,4 +433,61 @@ model BookingRescheduleLog {
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
   @@index([bookingId])
+}
+
+// ---- Pre-treatment questionnaires (health data: strict access, see src/lib/questionnaire.js) ----
+
+// The questions of a treatment's form, in order. A treatment with none has no form.
+model PreTreatmentQuestion {
+  id            String   @id @default(cuid())
+  treatmentId   String
+  position      Int
+  prompt        String   @db.VarChar(400)
+  type          String   // TEXT | CHOICE
+  longText      Boolean  @default(false) // TEXT only: show a larger text box
+  choices       String?  @db.Text        // CHOICE only: JSON array of strings
+  allowMultiple Boolean  @default(false) // CHOICE only: more than one answer allowed
+  required      Boolean  @default(false)
+
+  treatment Treatment @relation(fields: [treatmentId], references: [id], onDelete: Cascade)
+
+  @@index([treatmentId, position])
+}
+
+// One answer set per booking. formSnapshot is a copy of the questions as they were when
+// first answered, so editing the form later never changes answers already given.
+// The answers stay with the booking (a reschedule does not touch them).
+model BookingQuestionnaire {
+  id            String    @id @default(cuid())
+  bookingId     String    @unique
+  formSnapshot  String    @db.Text // JSON: intro and questions as answered
+  answers       String    @db.Text // JSON: { questionId: string | string[] }
+  consentText   String    @db.VarChar(400)
+  consentAt     DateTime
+  submittedAt   DateTime  @default(now())
+  lastUpdatedAt DateTime? // set when the client edits their answers later
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+// Who opened which booking's answers, and when. Holds no health data. No foreign key on
+// purpose, so the history survives even if a booking is deleted.
+// actorRole: SUPER_ADMIN | SPECIALIST. action: VIEW | PRINT.
+model QuestionnaireAccessLog {
+  id        String   @id @default(cuid())
+  bookingId String
+  actorRole String
+  actorId   String?
+  action    String
+  createdAt DateTime @default(now())
+
+  @@index([bookingId])
+  @@index([createdAt])
+}
+
+// Small key/value settings editable by Super Admin (for example the questionnaire privacy note).
+model Setting {
+  key       String   @id
+  value     String   @db.Text
+  updatedAt DateTime @default(now()) @updatedAt
 }

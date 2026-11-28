@@ -59,6 +59,13 @@
       return `${b.guestName || "Guest"}<br><span style="color:var(--text-muted); font-size:0.78rem;">${b.guestEmail || b.guestPhone || ""}</span>`;
     }
 
+    // Staff see only whether the pre-treatment questionnaire is Completed or Pending, never the answers.
+    function formBadge(b) {
+      if (b.formStatus === "COMPLETED") return `<br><span class="badge badge-confirmed" style="font-size:0.7rem;">Form completed</span>`;
+      if (b.formStatus === "PENDING") return `<br><span class="badge badge-pending" style="font-size:0.7rem;">Form pending</span>`;
+      return "";
+    }
+
     async function loadSpecialists() {
       specialists = await AdminAuth.authFetch("/api/specialists");
     }
@@ -68,7 +75,7 @@
       document.getElementById("pendingEmpty").style.display = bookings.length ? "none" : "block";
       document.getElementById("pendingRows").innerHTML = bookings.map((b) => `
         <tr id="booking-${b.id}">
-          <td>${b.treatment ? b.treatment.name : "—"}</td>
+          <td>${b.treatment ? b.treatment.name : "—"}${formBadge(b)}</td>
           <td>${AdminAuth.formatDateTime(b.requestedDatetime)}</td>
           <td>${contactLine(b)}</td>
           <td>${b.notificationChannel}</td>

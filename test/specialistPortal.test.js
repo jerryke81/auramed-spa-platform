@@ -256,7 +256,7 @@ test("portal booking detail is whitelisted: client contact and notes, no payment
   assert.equal(r.json.client.phone, "555-0101");
   assert.equal(r.json.client.email, "amina@example.test");
   assert.equal(r.json.customerNotes, "allergic to latex");
-  assert.equal(r.json.preTreatmentForm, null);
+  assert.equal(r.json.formStatus, null);
   for (const leak of ["paymentOption", "PAY_NOW", "memberId", "specialistId", "alpha@example.test", "passwordHash", "loyaltyPoints", "notificationChannel", "referredByCode", "costUsd"]) {
     assert.ok(!r.text.includes(leak), `leaked ${leak}`);
   }
@@ -532,7 +532,7 @@ test("Sessions panel: 12-month window, derived statuses, filters, search, pagina
   const by = Object.fromEntries(all.json.items.map((s) => [s.id, s.status]));
   assert.deepEqual(by, { up: "UPCOMING", done: "COMPLETED", pend: "PENDING", dec: "DECLINED" });
   const row = all.json.items.find((s) => s.id === "done");
-  assert.deepEqual(Object.keys(row).sort(), ["bookedAt", "clientEmail", "clientName", "doneAt", "id", "overdue", "requestedDatetime", "specialist", "status", "treatment"]);
+  assert.deepEqual(Object.keys(row).sort(), ["bookedAt", "clientEmail", "clientName", "doneAt", "formStatus", "id", "overdue", "requestedDatetime", "specialist", "status", "treatment"]);
   assert.equal(row.clientName, "Ben Kamau"); assert.equal(row.specialist, "Dr Beta"); assert.ok(row.doneAt && row.bookedAt);
   for (const leak of ["alpha@example.test", "beta@example.test", "paymentOption", "memberId", "passwordHash"]) assert.ok(!all.text.includes(leak), leak);
 
@@ -548,7 +548,7 @@ test("Sessions panel: 12-month window, derived statuses, filters, search, pagina
 
   const detail = await call("GET", "/api/sessions/done", { token: STAFF() });
   assert.equal(detail.json.completionNotes, "Archived note");
-  assert.equal(detail.json.preTreatmentForm, null);
+  assert.equal(detail.json.formStatus, null); // no questionnaire on this treatment
   assert.equal((await call("GET", "/api/sessions/nope", { token: STAFF() })).status, 404);
 });
 

@@ -12,6 +12,9 @@
 (function () {
   let treatments = [];
   let selectedTreatment = null;
+  let currentForm = null;       // the questionnaire of the selected treatment, or null when it has none
+  const answerCache = {};       // answers typed so far, per treatment, so switching back keeps them
+  let formRequest = 0;
 
   function renderTreatmentCards() {
     const grid = document.getElementById("treatmentGrid");
@@ -49,17 +52,41 @@
         card.querySelector('input[type="radio"]').checked = true;
         selectedTreatment = treatments.find((t) => t.id === card.dataset.treatmentId);
         updateSummary();
+        showQuestionnaire();
       });
     });
 
     selectedTreatment = treatments[initialIndex];
     updateSummary();
+    showQuestionnaire();
 
     // If the treatment came pre-selected, scroll it into view so the client
     // actually sees which one is highlighted, rather than trusting they'll
     // notice a selected card somewhere in a long list.
     if (preselectedIndex >= 0) {
       grid.children[preselectedIndex].scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
+
+  // Shows the selected treatment's Pre-Treatment Questionnaire, or hides the section if it has none.
+  // Answers are health data: they are only sent with the booking request, never stored in the browser.
+  async function showQuestionnaire() {
+    const section = document.getElementById("questionnaireSection");
+    const box = document.getElementById("questionnaireBox");
+    const wanted = selectedTreatment && selectedTreatment.id;
+    const myRequest = ++formRequest;
+    if (currentForm && wanted) answerCache[currentForm.treatmentId] = QuestionnaireUI.collect(box, currentForm);
+    currentForm = null; section.style.display = "none"; box.textContent = "";
+    if (!wanted) return;
+    try {
+      const f = await MemberAuth.authFetch("/api/account/forms/" + encodeURIComponent(wanted));
+      if (myRequest !== formRequest) return; // the client already picked another treatment
+      if (!f.questions || !f.questions.length) return;
+      currentForm = { treatmentId: wanted, intro: f.intro, questions: f.questions };
+      QuestionnaireUI.render(box, currentForm, answerCache[wanted] || {}, { privacyNote: f.privacyNote, consentText: f.consentText });
+      section.style.display = "block";
+    } catch (err) {
+      if (err.sessionEnded) MemberAuth.goToLogin();
     }
   }
 
@@ -153,6 +180,19 @@
         return;
       }
 
+      // Required questions and the consent tick must be done before anything is sent (the server checks again).
+      let questionnaire;
+      if (currentForm) {
+        const box = document.getElementById("questionnaireBox");
+        const answers = QuestionnaireUI.collect(box, currentForm);
+        if (!QuestionnaireUI.validate(box, currentForm, answers, true)) {
+          errorBanner.textContent = "Please answer the required questions in the Pre-Treatment Questionnaire and tick the confirmation box.";
+          errorBanner.style.display = "block";
+          return;
+        }
+        questionnaire = { answers, consent: QuestionnaireUI.consented(box) };
+      }
+
       const submitBtn = document.getElementById("submitBtn");
       submitBtn.disabled = true;
       submitBtn.textContent = "Sending Request...";
@@ -168,6 +208,7 @@
             notificationChannel: document.getElementById("notification_channel").value,
             notes: document.getElementById("clinical_notes").value,
             referredByCode: document.getElementById("referral_code").value.trim().toUpperCase() || undefined,
+            questionnaire,
           }),
         });
 
@@ -188,6 +229,11 @@
         `;
         successBanner.style.display = "block";
         ["booking_date", "booking_time", "clinical_notes", "referral_code"].forEach((id) => { document.getElementById(id).value = ""; });
+        // Clear the questionnaire from the page once it has been sent.
+        Object.keys(answerCache).forEach((k) => delete answerCache[k]);
+        document.getElementById("questionnaireBox").textContent = "";
+        document.getElementById("questionnaireSection").style.display = "none";
+        currentForm = null;
         submitBtn.textContent = "Request Sent";
       } catch (err) {
         if (err.sessionEnded) return MemberAuth.goToLogin();

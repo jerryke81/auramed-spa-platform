@@ -9,6 +9,8 @@ const { requireSpecialist } = require("../middleware/auth");
 const { listSessions, getSession, clientNameOf, clientEmailOf, clientPhoneOf, treatmentView, include } = require("../lib/sessions");
 const { completeBooking, rescheduleBooking, sendFailure } = require("../lib/bookingActions");
 const { notifyRescheduled } = require("../lib/rescheduleNotify");
+const questionnaire = require("../lib/questionnaire");
+const { describeError } = require("../lib/safeLog");
 
 const router = express.Router();
 router.use(...requireSpecialist);
@@ -61,8 +63,21 @@ router.get("/bookings/:id", async (req, res) => {
     completionNotes: b.completionNotes || null,
     originalDatetime: b.originalDatetime || null,
     bookedAt: b.createdAt,
-    preTreatmentForm: null, // placeholder: a later task fills this
+    formStatus: (await questionnaire.formStatuses([b])).get(b.id) || null, // status only; answers are a separate call
   });
+});
+
+// GET /api/specialist-portal/bookings/:id/questionnaire[?for=print] — the client's answers for THIS
+// specialist's own booking only (another specialist's booking is a 404). Every call is logged.
+router.get("/bookings/:id/questionnaire", async (req, res) => {
+  try {
+    const r = await questionnaire.readForStaffRole(req.params.id, { role: "SPECIALIST", id: req.adminUserId }, own(req), req.query.for === "print" ? "PRINT" : "VIEW");
+    if (r.error) return res.status(404).json({ error: "We could not find that booking." });
+    res.json(r);
+  } catch (err) {
+    console.error("[questionnaire] read failed:", describeError(err));
+    res.status(500).json({ error: "We could not load the questionnaire. Please try again." });
+  }
 });
 
 // GET /api/specialist-portal/clients — view only: clients who have bookings with THIS specialist.

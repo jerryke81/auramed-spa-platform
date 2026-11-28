@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <title>Your Questionnaire | AuraMed Spa & Wellness</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;0,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/account/account.css">
+</head>
+<body>
+  <div id="accountNav"></div>
+  <div class="wrap">
+    <h1>Pre-Treatment Questionnaire</h1>
+    <p class="muted" id="about" style="margin-bottom:1rem;"></p>
+    <div id="banner"></div>
+    <div class="card">
+      <div id="box"><p class="muted">Loading...</p></div>
+      <div style="margin-top:1rem;"><button class="btn" id="save" style="display:none;">Save my answers</button></div>
+    </div>
+    <p><a href="/account/dashboard.html" style="color:var(--primary);">Back to My Account</a></p>
+  </div>
+
+  <script src="/account/account.js"></script>
+  <script src="/js/questionnaire-ui.js"></script>
+  <script>
+    if (MemberAuth.requireAuth()) {
+      MemberAuth.renderNav("dashboard");
+      const id = new URLSearchParams(location.search).get("booking") || "";
+      const $ = (x) => document.getElementById(x);
+      let data = null;
+      const banner = (kind, text) => { $("banner").innerHTML = ""; const d = document.createElement("div"); d.className = "msg " + kind; d.textContent = text; $("banner").appendChild(d); };
+
+      (async () => {
+        try {
+          data = await MemberAuth.authFetch("/api/account/bookings/" + encodeURIComponent(id) + "/questionnaire");
+        } catch (e) {
+          if (e.sessionEnded) return MemberAuth.goToLogin();
+          $("box").textContent = e.message; return;
+        }
+        $("about").textContent = (data.treatment || "Your appointment") + ", " + MemberAuth.formatDateTime(data.requestedDatetime);
+        if (!data.form) { $("box").textContent = "This appointment has no questionnaire."; return; }
+        QuestionnaireUI.render($("box"), data.form, data.answers, { privacyNote: data.privacyNote, consentText: data.consentText, disabled: !data.canEdit });
+        if (data.canEdit) {
+          $("save").style.display = "inline-block";
+          if (data.status === "COMPLETED") banner("note", "You can change your answers until your appointment is complete. Please tick the confirmation again when you save.");
+        } else {
+          banner("note", "This appointment is complete or no longer active, so the answers can no longer be changed.");
+        }
+      })();
+
+      $("save").addEventListener("click", async () => {
+        const answers = QuestionnaireUI.collect($("box"), data.form);
+        if (!QuestionnaireUI.validate($("box"), data.form, answers, true)) { banner("err", "Please answer the required questions and tick the confirmation box."); return; }
+        $("save").disabled = true;
+        try {
+          await MemberAuth.authFetch("/api/account/bookings/" + encodeURIComponent(id) + "/questionnaire", { method: "PUT", body: JSON.stringify({ answers, consent: true }) });
+          banner("ok", "Thank you. Your answers are saved.");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        } catch (e) {
+          if (e.sessionEnded) return MemberAuth.goToLogin();
+          banner("err", e.message);
+        }
+        $("save").disabled = false;
+      });
+    }
+  </script>
+</body>
+</html>

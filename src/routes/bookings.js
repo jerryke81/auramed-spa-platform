@@ -8,6 +8,8 @@ const { MEMBER_QUEUE_FIELDS } = require("../lib/memberFields");
 const { clinicLocalToUtc } = require("../lib/clinicTime");
 const { completeBooking, rescheduleBooking, sendFailure } = require("../lib/bookingActions");
 const { notifyRescheduled } = require("../lib/rescheduleNotify");
+const questionnaire = require("../lib/questionnaire");
+const { describeError } = require("../lib/safeLog");
 
 const { sendEmail } = require("../lib/email");
 const { notifyNewRequest, notifySpecialistAssigned } = require("../lib/staffNotify");
@@ -82,14 +84,34 @@ router.post("/", requireAuth, requireRole("CLIENT"), async (req, res) => {
   const guestEmail = client.email;
   const guestPhone = client.mobile;
 
-  const booking = await prisma.booking.create({
-    data: {
-      memberId: client.id, guestName, guestEmail, guestPhone,
-      treatmentId, requestedDatetime: when,
-      notificationChannel, notes,
-      referredByCode: referredByCode || null,
-    },
-  });
+  // Pre-treatment questionnaire (health data). If the treatment has a form, required answers and the
+  // consent tick are validated here too, not only on the page. Nothing from it is logged or echoed.
+  const form = await questionnaire.loadForm(treatmentId);
+  let cleanAnswers = null;
+  if (form && form.questions.length) {
+    const checked = questionnaire.checkSubmission(form.questions, req.body.questionnaire);
+    if (checked.error) return res.status(400).json({ error: checked.error, code: "QUESTIONNAIRE", problems: checked.problems });
+    cleanAnswers = checked.clean;
+  }
+
+  let booking;
+  try {
+    booking = await prisma.$transaction(async (tx) => {
+      const created = await tx.booking.create({
+        data: {
+          memberId: client.id, guestName, guestEmail, guestPhone,
+          treatmentId, requestedDatetime: when,
+          notificationChannel, notes,
+          referredByCode: referredByCode || null,
+        },
+      });
+      if (cleanAnswers) await questionnaire.createAnswers(tx, created.id, form, cleanAnswers);
+      return created;
+    });
+  } catch (err) {
+    console.error("[booking] could not save the request:", describeError(err));
+    return res.status(500).json({ error: "We could not save your request. Please try again." });
+  }
 
   // Tell the Booking Queue team. Not awaited: the lead is already saved, and
   // email delays or failures must never slow or break the visitor's request.
@@ -141,7 +163,8 @@ router.get("/", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), async (req, re
     include: { treatment: true, member: { select: MEMBER_QUEUE_FIELDS }, specialist: true },
     orderBy: { createdAt: "desc" },
   });
-  res.json(bookings);
+  const status = await questionnaire.formStatuses(bookings);
+  res.json(bookings.map((b) => ({ ...b, formStatus: status.get(b.id) || null })));
 });
 
 // GET /api/bookings/pending — staff/admin queue
@@ -151,7 +174,8 @@ router.get("/pending", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), async (
     include: { treatment: true, member: { select: MEMBER_QUEUE_FIELDS } },
     orderBy: { createdAt: "asc" },
   });
-  res.json(bookings);
+  const status = await questionnaire.formStatuses(bookings);
+  res.json(bookings.map((b) => ({ ...b, formStatus: status.get(b.id) || null })));
 });
 
 // PATCH /api/bookings/:id/assign — staff assigns a specialist, flags conflicts (doesn't block)

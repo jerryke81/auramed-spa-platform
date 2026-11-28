@@ -30,10 +30,47 @@
         </table>
       </div>
       <div class="empty-state" id="emptyState" style="display:none">No treatments yet — add the first one.</div>
+
+      <div class="card" style="margin-top:2rem; max-width:720px;">
+        <h3>Questionnaire privacy note and consent</h3>
+        <p style="margin-bottom:0.75rem;">Shown to clients under the Pre-Treatment Questionnaire. Leave it empty and save to use the standard wording.</p>
+        <div class="form-group"><textarea id="privacyNote" rows="3" maxlength="600"></textarea></div>
+        <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:0.75rem;">Consent tick box (fixed wording): <em id="consentLine"></em></p>
+        <button class="btn btn-small" id="privacySave" type="button">Save note</button>
+        <button class="btn btn-outline btn-small" id="privacyReset" type="button">Use standard wording</button>
+        <span id="privacyMsg" style="font-size:0.85rem; margin-left:0.5rem;"></span>
+      </div>
     </main>
   </div>
 
   <!-- Add/Edit Modal -->
+  <div class="modal-overlay" id="fbOverlay">
+    <div class="modal" style="max-width:760px;">
+      <h2 id="fbTitle">Pre-Treatment Form</h2>
+      <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:1rem;">Questions clients answer when they book this treatment. Answers are health data and are only seen by the Super Admin and the specialist assigned to the booking. A treatment with no questions has no form.</p>
+      <div class="form-group"><label>Introduction (optional)</label><textarea id="fbIntro" rows="2" maxlength="2000" placeholder="A short note shown above the questions"></textarea></div>
+      <div id="fbList"></div>
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; margin:1rem 0;">
+        <button type="button" class="btn btn-outline" id="fbAdd">+ Add question</button>
+        <select id="fbCopy" style="padding:0.5rem; border:1px solid var(--border); border-radius:6px; max-width:260px;"></select>
+        <button type="button" class="btn btn-outline btn-small" id="fbCopyBtn">Copy</button>
+      </div>
+      <div id="fbMsg" style="display:none; font-size:0.88rem; margin-bottom:0.75rem;"></div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-outline" id="fbClose">Close</button>
+        <button type="button" class="btn" id="fbSave">Save form</button>
+      </div>
+    </div>
+  </div>
+  <style>
+    .fb-q { border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-bottom: 0.9rem; background: #faf8f5; }
+    .fb-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; gap: 0.5rem; flex-wrap: wrap; }
+    .fb-check { display: flex; align-items: center; gap: 0.4rem; font-size: 0.88rem; }
+    .fb-check input { width: auto; }
+    .fb-choice { display: flex; gap: 0.5rem; margin-bottom: 0.4rem; }
+    .fb-choice input { flex: 1; padding: 0.5rem; border: 1px solid var(--border); border-radius: 6px; }
+  </style>
+
   <div class="modal-overlay" id="modalOverlay">
     <div class="modal">
       <h2 id="modalTitle">Add Treatment</h2>
@@ -110,6 +147,7 @@
   </div>
 
   <script src="/admin/admin.js"></script>
+  <script src="/admin/form-builder.js"></script>
   <script>
     AdminAuth.requireAuth(["SUPER_ADMIN"]);
     AdminAuth.renderSidebar("treatments.html");
@@ -199,6 +237,7 @@
           <td>${t.specialists.map((s) => s.specialist.name).join(", ") || "—"}</td>
           <td style="white-space:nowrap;">
             <button class="btn btn-outline btn-small" onclick="editTreatment('${t.id}')">Edit</button>
+            <button class="btn btn-outline btn-small" onclick="openFormBuilder('${t.id}')">Questionnaire</button>
             <button class="btn btn-outline btn-small" onclick="togglePublish('${t.id}', ${!t.isPublished})">${t.isPublished ? "Unpublish" : "Publish"}</button>
             <button class="btn btn-danger btn-small" onclick="deleteTreatment('${t.id}')">Delete</button>
           </td>

@@ -4,6 +4,7 @@
 // here from whitelists; a raw booking row, specialist email or payment is never returned.
 const prisma = require("./prisma");
 const { addMonths } = require("./membership");
+const { formStatuses } = require("./questionnaire");
 
 const SESSION_STATUSES = ["UPCOMING", "COMPLETED", "PENDING", "DECLINED", "CANCELLED"];
 
@@ -22,7 +23,7 @@ function treatmentView(t) {
   return t ? { id: t.id, name: t.name, durationValue: t.durationValue, durationUnit: t.durationUnit } : null;
 }
 
-function sessionRow(b, now = new Date()) {
+function sessionRow(b, now = new Date(), formStatus = null) {
   const status = sessionStatus(b);
   return {
     id: b.id,
@@ -35,20 +36,20 @@ function sessionRow(b, now = new Date()) {
     requestedDatetime: b.requestedDatetime,
     bookedAt: b.createdAt,
     doneAt: b.completedAt || null,
+    formStatus, // COMPLETED | PENDING | null. Status only: answers are never in a session list or detail.
   };
 }
 
-// The "Pre-treatment form" is a placeholder: a later task fills `preTreatmentForm`.
-function sessionDetail(b, now = new Date()) {
+// formStatus shows whether the pre-treatment questionnaire is answered; the answers themselves are never here.
+function sessionDetail(b, now = new Date(), formStatus = null) {
   return {
-    ...sessionRow(b, now),
+    ...sessionRow(b, now, formStatus),
     clientPhone: clientPhoneOf(b),
     treatmentDetail: treatmentView(b.treatment),
     customerNotes: b.notes || null,
     completionNotes: b.completionNotes || null,
     rescheduleCount: b.rescheduleCount || 0,
     originalDatetime: b.originalDatetime || null,
-    preTreatmentForm: null,
   };
 }
 
@@ -78,13 +79,16 @@ async function listSessions(opts = {}, now = new Date()) {
   const pages = Math.max(Math.ceil(total / pageSize), 1);
   const page = Math.min(Math.max(parseInt(opts.page, 10) || 1, 1), pages);
   items = items.slice((page - 1) * pageSize, page * pageSize);
-  return { items: items.map((b) => sessionRow(b, now)), page, pageSize, total, pages };
+  const forms = await formStatuses(items);
+  return { items: items.map((b) => sessionRow(b, now, forms.get(b.id) || null)), page, pageSize, total, pages };
 }
 
 // scope: { specialistId } limits to one specialist's bookings (reported as not found otherwise).
 async function getSession(id, scope = {}, now = new Date()) {
   const b = await prisma.booking.findFirst({ where: { id, ...scope }, include });
-  return b ? sessionDetail(b, now) : null;
+  if (!b) return null;
+  const forms = await formStatuses([b]);
+  return sessionDetail(b, now, forms.get(b.id) || null);
 }
 
 module.exports = {

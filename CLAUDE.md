@@ -508,7 +508,7 @@ Source: the client's written spec.
   Last 12 months by session time. Status shown: Upcoming (= CONFIRMED, flagged `overdue` once past),
   Completed, Pending, Declined, Cancelled. Filters (name, email, specialist, status), search, paging.
   Filtering is done in JavaScript after loading the 12-month window, which is fine at this clinic's volume.
-  The pre-treatment form is a placeholder (`preTreatmentForm: null`, "No form yet" in the UI).
+  Each session carries `formStatus` (COMPLETED, PENDING or null), never answers; the pre-treatment form is described in the next section.
 - **Reschedule once**: `Booking.rescheduleCount/rescheduledAt/originalDatetime`, audit in
   `BookingRescheduleLog` (role, actor, old, new). Who: Super Admin, Staff (`POST /api/bookings/:id/reschedule`),
   the assigned specialist (portal), the client for their own booking (`POST /api/account/bookings/:id/reschedule`).
@@ -526,3 +526,43 @@ Source: the client's written spec.
 - Migration `20261129090000_specialist_portal` is additive only (new columns and tables, no data changes).
 - Tests: `test/specialistPortal.test.js` (role isolation, whitelisting, complete rules, once-only reschedule,
   password reset expiry and single use, sessions).
+
+## Pre-treatment questionnaires (added 2026-11-30)
+HEALTH DATA. Treat every change here as security-sensitive.
+- **Form builder** (admin > Treatments > "Questionnaire", Super Admin only; Staff, specialists and clients get 403):
+  `src/routes/pretreatment.js`, `public/admin/form-builder.js`. Questions are `PreTreatmentQuestion` rows
+  (position, prompt, type TEXT or CHOICE, `longText`, `choices` JSON, `allowMultiple`, `required`) plus
+  `Treatment.formIntro`. Saving replaces the whole list (that is how add, edit, reorder and remove work).
+  A treatment with no questions has no form and the booking page skips the step. Copy:
+  `POST /api/pretreatment/treatments/:id/copy-from/:sourceId`. Limits live in `src/lib/questionnaire.js` (`LIMITS`).
+- **Answers** are one `BookingQuestionnaire` per booking, keyed by `bookingId`, so a reschedule leaves them alone.
+  `formSnapshot` is a copy of the questions as first answered; editing the form later never changes answers
+  already given, and the client's later edits are validated against that snapshot. `consentText`/`consentAt`
+  record the consent tick ("I confirm these answers are accurate to the best of my knowledge.", fixed wording).
+  The privacy note under the form is `Setting` key `questionnaire.privacyNote` (default "Your answers are only
+  seen by the clinic team involved in your care."), edited on the Treatments page.
+- **Client**: booking page section "Pre-Treatment Questionnaire" (`public/js/questionnaire-ui.js`) after a
+  treatment with a form is chosen; required answers and consent are checked on the page AND on the server
+  (`POST /api/bookings` saves booking and answers in one transaction, so both or neither). My Account shows
+  "Questionnaire pending" or a link to view and update (`/account/questionnaire.html`) until the booking is
+  COMPLETED (also not after DECLINED or CANCELLED). Own bookings only; another client's is a 404.
+- **Who may read answers**: the Super Admin (`GET /api/pretreatment/bookings/:id`) and the specialist assigned
+  to that booking (`GET /api/specialist-portal/bookings/:id/questionnaire`, scoped to their specialistId, other
+  specialists get 404), and the owning client. **Staff see only a status** (`formStatus` on the Booking Queue and
+  Sessions). That is a decision awaiting the client's confirmation; to widen it, change the guard in
+  `pretreatment.js` and `readForStaffRole`, nothing else.
+- **Answers appear only in those single-booking endpoints.** Never add them to a list, the dashboard, Sessions,
+  emails, `EmailLog`, logs or error messages. Validation errors name question ids only. Server errors go through
+  `src/lib/safeLog.js` (`describeError`): Prisma and JSON-parse errors can contain the request data, so only the
+  error name and code are logged for them (also applied to the global handler in `src/index.js`).
+- **Access log** (`QuestionnaireAccessLog`, admin > Form Access Log, Super Admin only): every read by the Super
+  Admin or a specialist is recorded (VIEW, or PRINT when the print page is opened), with who and when, no data
+  and no foreign key (so it outlives a deleted booking). A client reading their own answers is not logged.
+  The viewer only calls the API when a booking actually has answers, so empty bookings are not logged.
+- **Print**: `public/admin/print-questionnaire.html?id=<bookingId>` (clinic name, client, treatment, appointment
+  in Central Time with CT, each question and answer, consent line; the toolbar is hidden when printing).
+- Open recommendation, not built: encrypting the answers at rest (application-level key in the server `.env`).
+- Migration `20261130090000_pretreatment_forms` is additive only.
+- Tests: `test/pretreatment.test.js` (every answer contains a marker, and tests assert it never appears in lists,
+  emails, EmailLog, error responses or console output). The fake database in `test/helpers/fakePrisma.js` now
+  rolls back interactive transactions.

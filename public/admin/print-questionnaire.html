@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Pre-Treatment Questionnaire</title>
+  <style>
+    body { font-family: Georgia, "Times New Roman", serif; color: #111; margin: 0; background: #fff; }
+    .sheet { max-width: 720px; margin: 0 auto; padding: 2rem 1.5rem; }
+    .toolbar { display: flex; gap: 0.75rem; align-items: center; margin-bottom: 1.5rem; font-family: Arial, sans-serif; font-size: 14px; }
+    .toolbar button { padding: 0.5rem 1rem; border: 1px solid #1c2b24; background: #1c2b24; color: #fff; border-radius: 6px; cursor: pointer; }
+    .toolbar .note { color: #666; }
+    h1 { font-size: 22px; margin: 0; letter-spacing: 1px; }
+    .sub { font-size: 13px; color: #444; margin-bottom: 1rem; }
+    .meta { border-top: 2px solid #111; border-bottom: 1px solid #999; padding: 0.6rem 0; margin-bottom: 1.2rem; font-size: 15px; }
+    .meta div { display: flex; gap: 0.5rem; padding: 2px 0; }
+    .meta span:first-child { width: 130px; color: #444; }
+    .q { page-break-inside: avoid; margin-bottom: 0.9rem; }
+    .q .p { font-size: 13px; color: #333; font-weight: bold; }
+    .q .a { font-size: 15px; white-space: pre-wrap; border-bottom: 1px dotted #999; padding: 3px 0 6px; }
+    .none { color: #888; font-style: italic; }
+    .consent { margin-top: 1.4rem; font-size: 14px; border-top: 1px solid #999; padding-top: 0.7rem; }
+    .err { color: #a00; font-family: Arial, sans-serif; }
+    @media print {
+      .toolbar { display: none !important; }
+      .sheet { padding: 0; max-width: none; }
+      @page { margin: 18mm; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="toolbar" id="toolbar"><button type="button" id="printBtn">Print</button><span class="note">Opening this page is recorded in the access log.</span></div>
+    <div id="out"><p class="none">Loading...</p></div>
+  </div>
+
+  <script src="/admin/admin.js"></script>
+  <script src="/admin/questionnaire-view.js"></script>
+  <script>
+    if (AdminAuth.requireAuth(["SUPER_ADMIN", "SPECIALIST"])) {
+      const id = new URLSearchParams(location.search).get("id") || "";
+      const out = document.getElementById("out");
+      const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+      const row = (a, b) => { const d = el("div"); d.appendChild(el("span", null, a)); d.appendChild(el("span", null, b)); return d; };
+      document.getElementById("printBtn").addEventListener("click", () => window.print());
+
+      (async () => {
+        try {
+          const r = await AdminAuth.authFetch(QuestionnaireView.apiFor(AdminAuth.getRole(), id, true)); // logged as PRINT
+          out.textContent = "";
+          out.appendChild(el("h1", null, "AuraMed Spa & Wellness"));
+          out.appendChild(el("div", "sub", "Pre-Treatment Questionnaire"));
+          const meta = el("div", "meta");
+          meta.appendChild(row("Client", r.booking.clientName));
+          meta.appendChild(row("Treatment", r.booking.treatment || "-"));
+          meta.appendChild(row("Appointment", AdminAuth.formatDateTime(r.booking.requestedDatetime)));
+          out.appendChild(meta);
+          if (r.status !== "COMPLETED") { out.appendChild(el("p", "none", r.status === "NONE" ? "This treatment has no questionnaire." : "The client has not answered yet.")); return; }
+          const q = r.questionnaire;
+          if (q.form.intro) out.appendChild(el("p", "sub", q.form.intro));
+          q.form.questions.forEach((qq, i) => {
+            const a = q.answers[qq.id]; const has = Array.isArray(a) ? a.length : a;
+            const d = el("div", "q");
+            d.appendChild(el("div", "p", (i + 1) + ". " + qq.prompt));
+            d.appendChild(has ? el("div", "a", Array.isArray(a) ? a.join(", ") : a) : el("div", "a none", "No answer"));
+            out.appendChild(d);
+          });
+          out.appendChild(el("div", "sub", "Submitted " + AdminAuth.formatDateTime(q.submittedAt) + (q.updatedAt ? ". Updated " + AdminAuth.formatDateTime(q.updatedAt) + "." : ".")));
+          out.appendChild(el("div", "consent", "✓ " + q.consentText + " (confirmed " + AdminAuth.formatDateTime(q.consentAt) + ")"));
+        } catch (e) { out.textContent = ""; out.appendChild(el("p", "err", e.message)); }
+      })();
+    }
+  </script>
+</body>
+</html>

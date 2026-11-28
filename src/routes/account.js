@@ -12,6 +12,8 @@ const svc = require("../lib/membershipService");
 const { getAdapter, paypal } = require("../lib/membershipPayment");
 const { rescheduleBooking, sendFailure } = require("../lib/bookingActions");
 const { notifyRescheduled } = require("../lib/rescheduleNotify");
+const questionnaire = require("../lib/questionnaire");
+const { describeError } = require("../lib/safeLog");
 
 const router = express.Router();
 const asClient = [requireAuth, requireRole("CLIENT")];
@@ -86,7 +88,8 @@ async function loadSelf(memberId) {
       orderBy: { requestedDatetime: "desc" },
     }),
   ]);
-  return selfView(member, memberships, bookings);
+  const status = await questionnaire.formStatuses(bookings); // COMPLETED | PENDING | null, no answers
+  return selfView(member, memberships, bookings.map((b) => ({ ...b, formStatus: status.get(b.id) || null })));
 }
 
 // GET /api/account/me — profile, membership status and bookings, whitelisted.
@@ -112,6 +115,65 @@ router.patch("/profile", ...asClient, async (req, res) => {
   if (!Object.keys(data).length) return res.status(400).json({ error: "There was nothing to update." });
   await prisma.member.update({ where: { id: req.user.sub }, data });
   res.json(await loadSelf(req.user.sub));
+});
+
+// ---- Pre-treatment questionnaire (health data: the client sees and edits only their own) ----
+
+// GET /api/account/forms/:treatmentId — the questions to show on the booking page.
+router.get("/forms/:treatmentId", ...asClient, async (req, res) => {
+  const form = await questionnaire.loadForm(req.params.treatmentId);
+  if (!form) return res.status(404).json({ error: "We could not find that treatment." });
+  if (!form.questions.length) return res.json({ questions: [] });
+  res.json({
+    intro: form.intro, questions: form.questions,
+    privacyNote: await questionnaire.getPrivacyNote(), consentText: questionnaire.CONSENT_TEXT,
+  });
+});
+
+const EDITABLE = ["PENDING", "CONFIRMED"]; // until the appointment is marked complete (or it is declined or cancelled)
+
+// GET /api/account/bookings/:id/questionnaire — the form with this client's answers, if any.
+router.get("/bookings/:id/questionnaire", ...asClient, async (req, res) => {
+  const b = await prisma.booking.findFirst({ where: { id: req.params.id, memberId: req.user.sub }, include: { treatment: true } });
+  if (!b) return res.status(404).json({ error: "We could not find that appointment." });
+  const row = await prisma.bookingQuestionnaire.findUnique({ where: { bookingId: b.id } });
+  const base = {
+    bookingId: b.id, treatment: b.treatment ? b.treatment.name : null, requestedDatetime: b.requestedDatetime,
+    canEdit: EDITABLE.includes(b.status), privacyNote: await questionnaire.getPrivacyNote(), consentText: questionnaire.CONSENT_TEXT,
+  };
+  if (row) return res.json({ ...base, status: "COMPLETED", ...questionnaire.answersView(row) });
+  const form = await questionnaire.loadForm(b.treatmentId);
+  if (!form || !form.questions.length) return res.json({ ...base, status: "NONE", form: null, answers: {} });
+  res.json({ ...base, status: "PENDING", form, answers: {} });
+});
+
+// PUT /api/account/bookings/:id/questionnaire { answers, consent } — fill in or update, until marked complete.
+// Answers are checked against the questions as they were first answered (the snapshot).
+router.put("/bookings/:id/questionnaire", ...asClient, async (req, res) => {
+  const b = await prisma.booking.findFirst({ where: { id: req.params.id, memberId: req.user.sub } });
+  if (!b) return res.status(404).json({ error: "We could not find that appointment." });
+  if (b.status === "COMPLETED") return res.status(409).json({ error: "This appointment is already complete, so the answers can no longer be changed." });
+  if (!EDITABLE.includes(b.status)) return res.status(409).json({ error: "This appointment is no longer active, so the answers cannot be changed." });
+  const row = await prisma.bookingQuestionnaire.findUnique({ where: { bookingId: b.id } });
+  const form = row ? questionnaire.parseSnapshot(row) : await questionnaire.loadForm(b.treatmentId);
+  if (!form || !form.questions.length) return res.status(400).json({ error: "This treatment has no questionnaire." });
+  const checked = questionnaire.checkSubmission(form.questions, req.body);
+  if (checked.error) return res.status(400).json({ error: checked.error, code: "QUESTIONNAIRE", problems: checked.problems });
+  const now = new Date();
+  try {
+    if (row) {
+      await prisma.bookingQuestionnaire.update({
+        where: { bookingId: b.id },
+        data: { answers: JSON.stringify(checked.clean), lastUpdatedAt: now, consentAt: now, consentText: questionnaire.CONSENT_TEXT },
+      });
+    } else {
+      await questionnaire.createAnswers(prisma, b.id, form, checked.clean, now);
+    }
+  } catch (err) {
+    console.error("[questionnaire] could not save:", describeError(err));
+    return res.status(500).json({ error: "We could not save your answers. Please try again." });
+  }
+  res.json({ ok: true, status: "COMPLETED" });
 });
 
 // POST /api/account/bookings/:id/reschedule { date, time } — the client moves their own appointment, once.

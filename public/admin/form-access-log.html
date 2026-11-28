@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Questionnaire Access Log | AuraMed Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <link rel="stylesheet" href="/admin/admin-shell.css">
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+    <main class="admin-main">
+      <div class="admin-header">
+        <div><h1>Questionnaire Access Log</h1><p>Who opened or printed a client's pre-treatment answers, and when. The answers themselves are never shown here. Times are Central Time (CT).</p></div>
+      </div>
+      <div style="margin-bottom:1rem;">
+        <select id="fAction" style="padding:0.5rem; border:1px solid var(--border); border-radius:6px;">
+          <option value="">Views and prints</option><option value="VIEW">Views</option><option value="PRINT">Prints</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Client</th><th>Treatment</th><th>Appointment</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="empty-state" id="empty" style="display:none">Nothing has been opened yet.</div>
+      <div style="display:flex; gap:0.75rem; align-items:center; margin-top:1rem; font-size:0.85rem; color:var(--text-muted);">
+        <button class="btn btn-outline btn-small" id="prev">Previous</button><span id="info"></span><button class="btn btn-outline btn-small" id="next">Next</button>
+      </div>
+    </main>
+  </div>
+
+  <script src="/admin/admin.js"></script>
+  <script>
+    if (AdminAuth.requireAuth(["SUPER_ADMIN"])) {
+      AdminAuth.renderSidebar("form-access-log.html");
+      const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      let page = 1, pages = 1;
+      async function load() {
+        const p = new URLSearchParams({ page, pageSize: 25 });
+        if (document.getElementById("fAction").value) p.set("action", document.getElementById("fAction").value);
+        const d = await AdminAuth.authFetch("/api/pretreatment/access-log?" + p);
+        page = d.page; pages = d.pages;
+        document.getElementById("empty").style.display = d.items.length ? "none" : "block";
+        document.getElementById("rows").innerHTML = d.items.map((r) => `<tr>
+          <td>${AdminAuth.formatDateTime(r.at)}</td>
+          <td>${esc(r.actorName || "Unknown")}<br><span style="color:var(--text-muted); font-size:0.78rem;">${r.actorRole === "SPECIALIST" ? "Specialist" : "Super Admin"}</span></td>
+          <td>${r.action === "PRINT" ? "Printed" : "Viewed"}</td>
+          <td>${esc(r.clientName || "(booking deleted)")}</td><td>${esc(r.treatment || "-")}</td>
+          <td>${r.appointment ? AdminAuth.formatDateTime(r.appointment) : "-"}</td></tr>`).join("");
+        document.getElementById("info").textContent = `Page ${d.page} of ${d.pages} (${d.total})`;
+        document.getElementById("prev").disabled = page <= 1; document.getElementById("next").disabled = page >= pages;
+      }
+      document.getElementById("fAction").addEventListener("change", () => { page = 1; load(); });
+      document.getElementById("prev").addEventListener("click", () => { if (page > 1) { page--; load(); } });
+      document.getElementById("next").addEventListener("click", () => { if (page < pages) { page++; load(); } });
+      load();
+    }
+  </script>
+</body>
+</html>

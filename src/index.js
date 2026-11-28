@@ -34,11 +34,16 @@ app.use("/api/enquiries", require("./routes/enquiries"));
 app.use("/api/email-logs", require("./routes/emailLogs"));
 app.use("/api/dashboard", require("./routes/dashboard"));
 app.use("/api/sessions", require("./routes/sessions"));
+app.use("/api/pretreatment", require("./routes/pretreatment"));
 app.use("/api/specialist-portal", require("./routes/specialistPortal"));
 
 // Basic error handler
+// Errors are described through safeLog: Prisma and JSON-parse errors can contain the request data,
+// and questionnaire answers are health data that must never reach the logs.
+const { describeError } = require("./lib/safeLog");
 app.use((err, req, res, next) => {
-  console.error(err);
+  if (err && err.type === "entity.parse.failed") return res.status(400).json({ error: "That request could not be read." });
+  console.error(describeError(err));
   res.status(500).json({ error: "Internal server error" });
 });
 

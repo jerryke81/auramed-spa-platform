@@ -48,6 +48,14 @@
       return `<span style="color:${colors[status] || "#666"}; font-weight:600; font-size:0.78rem;">${MemberAuth.esc(status)}</span>`;
     }
 
+    // Pre-treatment questionnaire: only its status is shown here, never the answers.
+    function questionnaireLine(b) {
+      const href = "/account/questionnaire.html?booking=" + encodeURIComponent(b.id);
+      if (b.questionnaire === "PENDING") return `<br><a href="${href}" style="color:#a83c3c; font-size:0.8rem; font-weight:600;">Questionnaire pending. Answer it now</a>`;
+      if (b.questionnaire === "COMPLETED" && b.canEditQuestionnaire) return `<br><a href="${href}" style="color:var(--primary); font-size:0.8rem;">View or update your questionnaire</a>`;
+      return "";
+    }
+
     // An appointment can be rescheduled once. The server enforces it and returns the exact wording.
     const RESCHEDULED_ONCE = "This client has already rescheduled once and cannot reschedule again.";
     function rescheduleControl(b) {
@@ -114,6 +122,7 @@
                 <span>
                   <strong>${b.treatment ? MemberAuth.esc(b.treatment.name) : "-"}</strong><br>
                   <span class="muted">${MemberAuth.formatDateTime(b.requestedDatetime)}</span>
+                  ${questionnaireLine(b)}
                 </span>
                 <span style="text-align:right;">${statusBadge(b.status)}${rescheduleControl(b)}</span>
               </div>`).join("")

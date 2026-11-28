@@ -32,6 +32,9 @@ function ownBookingView(b) {
     status: b.status,
     requestedDatetime: b.requestedDatetime,
     rescheduleCount: b.rescheduleCount || 0,
+    // "COMPLETED" | "PENDING" | null: whether the pre-treatment questionnaire is answered. Never the answers.
+    questionnaire: b.formStatus || null,
+    canEditQuestionnaire: !!b.formStatus && ["PENDING", "CONFIRMED"].includes(b.status),
     canReschedule: ["PENDING", "CONFIRMED"].includes(b.status) && new Date(b.requestedDatetime) > new Date() && (b.rescheduleCount || 0) < 1,
     treatment: b.treatment ? { id: b.treatment.id, name: b.treatment.name, durationValue: b.treatment.durationValue, durationUnit: b.treatment.durationUnit } : null,
     specialist: b.specialist ? { name: b.specialist.name, photoUrl: b.specialist.photoUrl } : null,

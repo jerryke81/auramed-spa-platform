@@ -630,6 +630,15 @@
                 <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 0.75rem;">All times are Central Time (Kansas)</p>
             </section>
 
+            <!-- Pre-Treatment Questionnaire: shown only when the chosen treatment has a form -->
+            <section class="step-section" id="questionnaireSection" style="display:none;">
+                <div class="step-header">
+                    <span class="step-number">+</span>
+                    <h2>Pre-Treatment Questionnaire</h2>
+                </div>
+                <div id="questionnaireBox"></div>
+            </section>
+
             <!-- STEP 3: Personal Registry Fields -->
             <section class="step-section">
                 <div class="step-header">
@@ -744,6 +753,7 @@
     </footer>
 
     <script src="/account/account.js"></script>
+    <script src="/js/questionnaire-ui.js"></script>
     <script src="/js/render-appointment.js"></script>
 <script src="/js/client-session.js"></script>
 </body>
