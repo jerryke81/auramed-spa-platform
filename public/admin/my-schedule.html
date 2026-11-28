@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Schedule | AuraMed</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <link rel="stylesheet" href="/admin/admin-shell.css">
+  <style>
+    .day { margin: 1.5rem 0 0.5rem; font-family: 'Playfair Display', serif; font-size: 1.05rem; }
+    tr.click { cursor: pointer; }
+    tr.click:hover td { background: rgba(28,43,36,0.03); }
+  </style>
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+    <main class="admin-main">
+      <div class="admin-header">
+        <div><h1>My Schedule</h1><p>Your appointments, soonest first. All times are Central Time (CT).</p></div>
+      </div>
+      <h2 style="font-size:1.1rem;">Upcoming</h2>
+      <div id="upcoming"></div>
+      <div class="empty-state" id="upEmpty" style="display:none">You have no upcoming appointments.</div>
+      <h2 style="font-size:1.1rem; margin-top:2.5rem;">Past</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>When</th><th>Client</th><th>Treatment</th><th>Status</th></tr></thead>
+          <tbody id="pastRows"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script src="/admin/admin.js"></script>
+  <script>
+    if (AdminAuth.requireAuth(["SPECIALIST"])) {
+      AdminAuth.renderSidebar("my-schedule.html");
+      const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const badge = (s) => `<span class="badge badge-${s.toLowerCase()}">${s === "COMPLETED" ? "Completed" : esc(s)}</span>`;
+      const open = (id) => { window.location.href = "/admin/my-booking.html?id=" + encodeURIComponent(id); };
+      const row = (b) => `<tr class="click" onclick="open_('${b.id}')">
+        <td>${AdminAuth.formatDateTime(b.requestedDatetime)}</td><td>${esc(b.clientName)}</td>
+        <td>${b.treatment ? esc(b.treatment.name) : "-"}</td><td>${badge(b.status)}</td></tr>`;
+      window.open_ = open;
+
+      (async () => {
+        const d = await AdminAuth.authFetch("/api/specialist-portal/schedule");
+        document.getElementById("upEmpty").style.display = d.upcoming.length ? "none" : "block";
+        // Group upcoming by clinic day.
+        const days = [];
+        d.upcoming.forEach((b) => {
+          const key = AdminAuth.formatDate(b.requestedDatetime);
+          let g = days.find((x) => x.key === key);
+          if (!g) { g = { key, items: [] }; days.push(g); }
+          g.items.push(b);
+        });
+        document.getElementById("upcoming").innerHTML = days.map((g) => `
+          <div class="day">${g.key}</div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Time</th><th>Client</th><th>Treatment</th><th>Status</th></tr></thead>
+            <tbody>${g.items.map((b) => `<tr class="click" onclick="open_('${b.id}')"><td>${AdminAuth.formatTime(b.requestedDatetime)}</td><td>${esc(b.clientName)}</td><td>${b.treatment ? esc(b.treatment.name) : "-"}</td><td>${badge(b.status)}</td></tr>`).join("")}</tbody>
+          </table></div>`).join("");
+        document.getElementById("pastRows").innerHTML = d.past.map(row).join("") || `<tr><td colspan="4" style="color:var(--text-muted)">Nothing yet.</td></tr>`;
+      })();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clients | AuraMed</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <link rel="stylesheet" href="/admin/admin-shell.css">
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+    <main class="admin-main">
+      <div class="admin-header">
+        <div><h1>Clients</h1><p>Clients who have booked with you. View only.</p></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Client</th><th>Contact</th><th>Your bookings with them</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="empty-state" id="empty" style="display:none">No clients yet.</div>
+    </main>
+  </div>
+
+  <script src="/admin/admin.js"></script>
+  <script>
+    if (AdminAuth.requireAuth(["SPECIALIST"])) {
+      AdminAuth.renderSidebar("my-clients.html");
+      const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      (async () => {
+        const clients = await AdminAuth.authFetch("/api/specialist-portal/clients");
+        document.getElementById("empty").style.display = clients.length ? "none" : "block";
+        document.getElementById("rows").innerHTML = clients.map((c) => `<tr>
+          <td><strong>${esc(c.name)}</strong></td>
+          <td>${esc(c.phone)}<br><span style="color:var(--text-muted); font-size:0.78rem;">${esc(c.email)}</span></td>
+          <td>${c.bookings.map((b) => `<div style="margin-bottom:0.25rem;"><a href="/admin/my-booking.html?id=${encodeURIComponent(b.id)}" style="color:inherit;">${AdminAuth.formatDateTime(b.requestedDatetime)}</a> ${esc(b.treatment || "")}
+            <span class="badge badge-${b.status.toLowerCase()}">${b.status === "COMPLETED" ? "Completed" : esc(b.status)}</span></div>`).join("")}</td>
+        </tr>`).join("");
+      })();
+    }
+  </script>
+</body>
+</html>

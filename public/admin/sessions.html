@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sessions | AuraMed Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <link rel="stylesheet" href="/admin/admin-shell.css">
+  <style>
+    .filters { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1rem; }
+    .filters input, .filters select { padding: 0.5rem 0.7rem; border: 1px solid var(--border); border-radius: 6px; font-family: inherit; font-size: 0.85rem; background: #fff; }
+    tr.click { cursor: pointer; }
+    tr.click:hover td { background: rgba(28,43,36,0.03); }
+    .pager { display: flex; align-items: center; gap: 0.75rem; margin-top: 1rem; font-size: 0.85rem; color: var(--text-muted); }
+    .kv { display: flex; justify-content: space-between; gap: 1rem; padding: 0.45rem 0; border-bottom: 1px solid var(--border); font-size: 0.88rem; }
+    .kv span:first-child { color: var(--text-muted); }
+    .box { background: #faf8f5; border-radius: 8px; padding: 0.8rem 1rem; font-size: 0.88rem; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+    <main class="admin-main">
+      <div class="admin-header">
+        <div><h1>Sessions</h1><p id="sub">Booked and completed sessions from the last 12 months. Times are Central Time (CT).</p></div>
+      </div>
+
+      <div class="filters">
+        <input type="search" id="q" placeholder="Search client, email, treatment, specialist" style="min-width:260px;">
+        <input type="text" id="fName" placeholder="Client name">
+        <input type="text" id="fEmail" placeholder="Client email">
+        <select id="fSpec"><option value="">All specialists</option></select>
+        <select id="fStatus">
+          <option value="">All statuses</option>
+          <option value="UPCOMING">Upcoming</option>
+          <option value="COMPLETED">Completed</option>
+          <option value="PENDING">Pending</option>
+          <option value="DECLINED">Declined</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Client</th><th>Treatment</th><th>Specialist</th><th>Status</th><th>Session time</th><th>Booked on</th><th>Done on</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="empty-state" id="empty" style="display:none">No sessions match.</div>
+      <div class="pager"><button class="btn btn-outline btn-small" id="prev">Previous</button><span id="pageInfo"></span><button class="btn btn-outline btn-small" id="next">Next</button></div>
+    </main>
+  </div>
+
+  <div class="modal-overlay" id="overlay">
+    <div class="modal">
+      <h2>Session details</h2>
+      <div id="detail"></div>
+      <div class="form-actions"><button class="btn btn-outline" id="closeBtn">Close</button></div>
+    </div>
+  </div>
+
+  <script src="/admin/admin.js"></script>
+  <script>
+    if (AdminAuth.requireAuth(["SUPER_ADMIN", "STAFF", "SPECIALIST"])) {
+      AdminAuth.renderSidebar("sessions.html");
+      const isSpec = AdminAuth.getRole() === "SPECIALIST";
+      // A specialist's portal shows only their own sessions (the server enforces it).
+      const API = isSpec ? "/api/specialist-portal/sessions" : "/api/sessions";
+      const $ = (id) => document.getElementById(id);
+      const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const LABEL = { UPCOMING: "Upcoming", COMPLETED: "Completed", PENDING: "Pending", DECLINED: "Declined", CANCELLED: "Cancelled" };
+      const badge = (s) => `<span class="badge badge-${s.toLowerCase()}">${LABEL[s] || esc(s)}</span>`;
+      const dt = (v) => (v ? AdminAuth.formatDateTime(v) : "-");
+      let page = 1, pages = 1, timer = null;
+
+      if (isSpec) { $("fSpec").style.display = "none"; }
+      else AdminAuth.authFetch("/api/specialists").then((l) => l.forEach((s) => $("fSpec").insertAdjacentHTML("beforeend", `<option value="${esc(s.id)}">${esc(s.name)}</option>`))).catch(() => {});
+
+      async function load() {
+        const p = new URLSearchParams({ page, pageSize: 20 });
+        if ($("q").value.trim()) p.set("q", $("q").value.trim());
+        if ($("fName").value.trim()) p.set("clientName", $("fName").value.trim());
+        if ($("fEmail").value.trim()) p.set("clientEmail", $("fEmail").value.trim());
+        if (!isSpec && $("fSpec").value) p.set("specialist", $("fSpec").value);
+        if ($("fStatus").value) p.set("status", $("fStatus").value);
+        const d = await AdminAuth.authFetch(API + "?" + p);
+        pages = d.pages; page = d.page;
+        $("empty").style.display = d.items.length ? "none" : "block";
+        $("rows").innerHTML = d.items.map((s) => `<tr class="click" data-id="${esc(s.id)}">
+          <td>${esc(s.clientName)}<br><span style="color:var(--text-muted); font-size:0.78rem;">${esc(s.clientEmail)}</span></td>
+          <td>${esc(s.treatment) || "-"}</td><td>${esc(s.specialist) || "Not assigned"}</td>
+          <td>${badge(s.status)}${s.overdue ? '<br><span style="font-size:0.72rem; color:var(--danger);">Not marked done</span>' : ""}</td>
+          <td>${dt(s.requestedDatetime)}</td><td>${AdminAuth.formatDate(s.bookedAt)}</td><td>${s.doneAt ? dt(s.doneAt) : "-"}</td></tr>`).join("");
+        $("pageInfo").textContent = `Page ${d.page} of ${d.pages} (${d.total} sessions)`;
+        $("prev").disabled = d.page <= 1; $("next").disabled = d.page >= d.pages;
+      }
+
+      ["q", "fName", "fEmail"].forEach((id) => $(id).addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { page = 1; load(); }, 300); }));
+      ["fSpec", "fStatus"].forEach((id) => $(id).addEventListener("change", () => { page = 1; load(); }));
+      $("prev").addEventListener("click", () => { if (page > 1) { page--; load(); } });
+      $("next").addEventListener("click", () => { if (page < pages) { page++; load(); } });
+
+      $("rows").addEventListener("click", async (e) => {
+        const tr = e.target.closest("tr[data-id]"); if (!tr) return;
+        const s = await AdminAuth.authFetch(API + "/" + encodeURIComponent(tr.dataset.id));
+        $("detail").innerHTML = `
+          <div class="kv"><span>Client</span><span>${esc(s.clientName)}</span></div>
+          <div class="kv"><span>Treatment</span><span>${esc(s.treatment) || "-"}</span></div>
+          <div class="kv"><span>Specialist in charge</span><span>${esc(s.specialist) || "Not assigned"}</span></div>
+          <div class="kv"><span>Status</span><span>${badge(s.status)}</span></div>
+          <div class="kv"><span>Session time</span><span>${dt(s.requestedDatetime)}</span></div>
+          ${s.originalDatetime ? `<div class="kv"><span>Rescheduled from</span><span>${dt(s.originalDatetime)}</span></div>` : ""}
+          <div class="kv"><span>Date of booking</span><span>${dt(s.bookedAt)}</span></div>
+          <div class="kv"><span>Date done</span><span>${dt(s.doneAt)}</span></div>
+          <h3 style="margin:1rem 0 0.4rem; font-size:0.95rem;">Pre-treatment form</h3>
+          <div class="box" style="color:var(--text-muted); text-align:center;">No form yet.</div>
+          <h3 style="margin:1rem 0 0.4rem; font-size:0.95rem;">Specialist notes</h3>
+          <div class="box">${s.completionNotes ? esc(s.completionNotes) : '<span style="color:var(--text-muted)">No notes.</span>'}</div>`;
+        $("overlay").classList.add("open");
+      });
+      $("closeBtn").addEventListener("click", () => $("overlay").classList.remove("open"));
+      load();
+    }
+  </script>
+</body>
+</html>

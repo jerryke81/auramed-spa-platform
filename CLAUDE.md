@@ -112,7 +112,10 @@ was one of the client's explicit complaints. They've been localized:
 - `SUPER_ADMIN` — full CRUD on treatments/products/specialists/staff, view+delete
   clients, manages memberships and fees, sees all bookings/payments.
 - `STAFF` — manages the booking queue (assign specialist, confirm/decline,
-  send reminders), no CRUD on catalog content.
+  send reminders, mark complete, reschedule once), no CRUD on catalog content.
+- `SPECIALIST` — a specialist's own portal login (`AdminUser.role`, linked by
+  `AdminUser.specialistId`). Sees only My Schedule, Sessions and Clients, scoped to
+  their own bookings. See "Specialist portal, Sessions and reschedule once".
 - `CLIENT` — anyone who self-registers (JWT role `CLIENT`; was `MEMBER`). Books,
   shops, sees own history. A **member** is a client with an active paid package
   (derived, never a stored flag).
@@ -475,3 +478,51 @@ Source: the client's written spec. Model rules:
 `MAIL_TEST_RECIPIENT` (see `.env.example`): when set, `sendEmail` sends every email to that one
 address instead of the real recipient and prefixes the subject with `[TEST for <real address>]`.
 Set it in the server `.env` only for the duration of a test, then remove it and restart.
+
+## Specialist portal, Sessions and reschedule once (added 2026-11-29)
+Source: the client's written spec.
+- **Specialist logins.** `AdminUser.role = SPECIALIST`, `AdminUser.specialistId` (unique) links to
+  `Specialist`; the specialist's `Specialist.email` is the login email (editing one updates the other,
+  deleting the specialist deletes the login). Super Admin only, in admin > Specialists: Create login
+  (initial password chosen by the admin, min 10 characters, bcrypt like every admin password),
+  Reset password, Disable/Enable (`AdminUser.isActive`). `mustChangePassword` is true after create or
+  reset: login returns it, the portal API answers 403 `PASSWORD_CHANGE_REQUIRED` until the specialist
+  uses `POST /api/admin/change-password`. Passwords are never returned, logged or stored in the repo.
+- **Forgot password** (all admin logins) on the admin login page: `POST /api/admin/forgot-password`
+  always answers the same message, then (only for an active login) stores a SHA-256 hash of a random
+  token in `PasswordResetToken` (expires in 60 minutes, single use, one per minute per login) and emails
+  the link via `sendEmail` type `PASSWORD_RESET`. `POST /api/admin/reset-password` claims the token
+  atomically and voids the person's other open links. The link is never logged.
+- **Portal API** `/api/specialist-portal/*` (`src/routes/specialistPortal.js`). Guard
+  `requireSpecialist` (`src/middleware/auth.js`) checks the database on every request (login active,
+  password changed) and takes `specialistId` from the AdminUser row, never from the token or request.
+  Every query is scoped `{ specialistId }`; another specialist's booking answers 404. Responses are
+  whitelisted (no payments, no member payment details, no specialist emails). Specialist tokens get 403
+  from every other admin endpoint (`requireRole` lists never include SPECIALIST).
+- **Mark as Complete** (`src/lib/bookingActions.js`): a CONFIRMED booking whose start time (Central) has
+  passed. Sets `status = COMPLETED`, `completedAt`, `completedById`, `completionNotes` (max 5000).
+  Allowed for the assigned specialist, Staff and Super Admin (same time rule for all). A completed
+  booking can never go back: confirm, decline and assign refuse or ignore COMPLETED bookings.
+- **Sessions** (`src/lib/sessions.js`; admin `GET /api/sessions` for Super Admin and Staff, portal
+  `GET /api/specialist-portal/sessions` scoped to the specialist; one page `admin/sessions.html`).
+  Last 12 months by session time. Status shown: Upcoming (= CONFIRMED, flagged `overdue` once past),
+  Completed, Pending, Declined, Cancelled. Filters (name, email, specialist, status), search, paging.
+  Filtering is done in JavaScript after loading the 12-month window, which is fine at this clinic's volume.
+  The pre-treatment form is a placeholder (`preTreatmentForm: null`, "No form yet" in the UI).
+- **Reschedule once**: `Booking.rescheduleCount/rescheduledAt/originalDatetime`, audit in
+  `BookingRescheduleLog` (role, actor, old, new). Who: Super Admin, Staff (`POST /api/bookings/:id/reschedule`),
+  the assigned specialist (portal), the client for their own booking (`POST /api/account/bookings/:id/reschedule`).
+  Only PENDING or CONFIRMED, still in the future, new time in the future, read as Central Time through
+  `clinicLocalToUtc`. Second attempt: 409 with exactly "This client has already rescheduled once and cannot
+  reschedule again." (atomic: two simultaneous requests cannot both win; failed attempts never use it up).
+- **Double booking.** Before this work nothing prevented it: `PATCH /:id/assign` only *flagged* an exact
+  same-time overlap and the business rule says staff decide. Reschedule is stricter: it refuses (409
+  `SPECIALIST_BUSY`) if the assigned specialist has another PENDING or CONFIRMED booking overlapping the
+  new time (start to start + treatment duration). Assign and confirm are unchanged (flag only).
+- **Emails** (`src/lib/rescheduleNotify.js`, type `RESCHEDULED`): the customer (old and new time in Central),
+  every Super Admin and Staff login except the person who made the change, and the assigned specialist unless
+  they made it. Individual sends, never block the action, respect `EMAIL_ENABLED`; staff emails carry no
+  phone, email or notes.
+- Migration `20261129090000_specialist_portal` is additive only (new columns and tables, no data changes).
+- Tests: `test/specialistPortal.test.js` (role isolation, whitelisting, complete rules, once-only reschedule,
+  password reset expiry and single use, sessions).

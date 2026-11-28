@@ -13,13 +13,22 @@ const AdminAuth = (function () {
   function getRole() {
     return localStorage.getItem(ROLE_KEY);
   }
-  function setSession(token, role) {
+  const MUST_KEY = "adminMustChange";
+  function setSession(token, role, mustChangePassword) {
     localStorage.setItem(TOKEN_KEY, token);
     localStorage.setItem(ROLE_KEY, role);
+    if (mustChangePassword) localStorage.setItem(MUST_KEY, "1"); else localStorage.removeItem(MUST_KEY);
   }
   function clearSession() {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(ROLE_KEY);
+    localStorage.removeItem(MUST_KEY);
+  }
+  function clearMustChange() { localStorage.removeItem(MUST_KEY); }
+  // Where each role lands after login (a specialist has no dashboard).
+  function homeFor(role) {
+    if (role === "SPECIALIST") return "/admin/my-schedule.html";
+    return "/admin/dashboard.html";
   }
   function logout() {
     clearSession();
@@ -33,9 +42,14 @@ const AdminAuth = (function () {
       window.location.href = "/admin/login.html";
       return false;
     }
+    // A specialist still on the initial password may only change it (the server enforces this too).
+    if (localStorage.getItem(MUST_KEY) === "1" && !/change-password\.html$/.test(window.location.pathname)) {
+      window.location.href = "/admin/change-password.html";
+      return false;
+    }
     if (roles && !roles.includes(role)) {
       alert("Your role (" + role + ") doesn't have access to this page.");
-      window.location.href = "/admin/dashboard.html";
+      window.location.href = homeFor(role);
       return false;
     }
     return true;
@@ -56,6 +70,11 @@ const AdminAuth = (function () {
     }
     if (res.status === 204) return null;
     const data = await res.json().catch(() => null);
+    if (res.status === 403 && data && data.code === "PASSWORD_CHANGE_REQUIRED") {
+      localStorage.setItem(MUST_KEY, "1");
+      window.location.href = "/admin/change-password.html";
+      throw new Error(data.error);
+    }
     if (!res.ok) {
       throw new Error((data && data.error) || "Request failed (" + res.status + ")");
     }
@@ -127,13 +146,20 @@ const AdminAuth = (function () {
   const svg = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${ICONS[name]}</svg>`;
   const BOTH = ["SUPER_ADMIN", "STAFF"];
   const SUPER = ["SUPER_ADMIN"];
+  const SPEC = ["SPECIALIST"];
+  const ALL3 = ["SUPER_ADMIN", "STAFF", "SPECIALIST"];
   const NAV = [
     { section: "Overview", items: [
       { href: "dashboard.html", label: "Dashboard", icon: "grid", roles: BOTH },
       { href: "schedule.html", label: "Schedule", icon: "calendar", roles: BOTH, badge: "schedule" },
     ] },
+    { section: "My Work", items: [
+      { href: "my-schedule.html", label: "My Schedule", icon: "calendar", roles: SPEC },
+      { href: "my-clients.html", label: "Clients", icon: "user", roles: SPEC },
+    ] },
     { section: "Bookings", items: [
       { href: "bookings.html", label: "Booking Queue", icon: "clock", roles: BOTH, badge: "queue" },
+      { href: "sessions.html", label: "Sessions", icon: "layers", roles: ALL3 },
       { href: "enquiries.html", label: "Enquiries", icon: "chat", roles: BOTH },
     ] },
     { section: "Manage", items: [
@@ -210,6 +236,7 @@ const AdminAuth = (function () {
       <div class="sidebar-nav">${navHtml}</div>
       <div class="sidebar-footer">
         Signed in as<strong>${String(role || "").replace(/_/g, " ")}</strong>
+        <a href="/admin/change-password.html" style="display:block;margin:6px 0;font-size:12px;color:inherit;opacity:.8;">Change password</a>
         <button type="button" class="logout" id="logoutBtn">Log out</button>
       </div>`;
     document.getElementById("logoutBtn").addEventListener("click", logout);
@@ -228,8 +255,8 @@ const AdminAuth = (function () {
       document.body.append(btn, back);
     }
 
-    if (!(options && options.skipBadges)) loadBadges();
+    if (!(options && options.skipBadges) && role !== "SPECIALIST") loadBadges();
   }
 
-  return { getToken, getRole, setSession, clearSession, logout, requireAuth, authFetch, uploadImage, renderSidebar, setBadges, formatDate, formatTime, formatDateTime, clinicToday };
+  return { getToken, getRole, setSession, clearSession, clearMustChange, homeFor, logout, requireAuth, authFetch, uploadImage, renderSidebar, setBadges, formatDate, formatTime, formatDateTime, clinicToday };
 })();

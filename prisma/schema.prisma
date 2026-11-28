@@ -58,11 +58,12 @@ model Specialist {
   photoUrl           String   // required per client
   academicBackground String   @db.Text
   workExperience     String   @db.Text
-  email              String?  // staff-only: where booking notifications go; never exposed publicly
+  email              String?  // staff-only: where booking notifications go AND the portal login email; never exposed publicly
   createdAt          DateTime @default(now())
 
   treatments TreatmentSpecialist[]
   bookings   Booking[]
+  login      AdminUser?           // the portal login for this specialist, if one has been created
 }
 
 model TreatmentSpecialist {
@@ -149,13 +150,19 @@ model Booking {
   treatmentId         String
   specialistId        String?        // null until staff assigns
   requestedDatetime    DateTime
-  status              String         @default("PENDING") // PENDING | CONFIRMED | DECLINED | CANCELLED
+  status              String         @default("PENDING") // PENDING | CONFIRMED | COMPLETED | DECLINED | CANCELLED
   paymentOption        String?       // PAY_NOW | PAY_LATER
   notificationChannel  String         // "email" | "sms" | "whatsapp" | "app"
   notes               String?        @db.Text // client-submitted concerns/allergies/goals from the appointment form
   referredByCode      String?        // referral code entered at booking time, if any
   createdAt           DateTime       @default(now())
   confirmedAt         DateTime?
+  completedAt         DateTime?      // set when the session was done; status becomes COMPLETED
+  completedById       String?        // AdminUser (Super Admin, Staff or Specialist) who marked it complete
+  completionNotes     String?        @db.Text
+  rescheduleCount     Int            @default(0) // a booking may be rescheduled ONCE
+  rescheduledAt       DateTime?
+  originalDatetime    DateTime?      // the time first requested, kept after a reschedule
 
   member     Member      @relation(fields: [memberId], references: [id])
   treatment  Treatment   @relation(fields: [treatmentId], references: [id])
@@ -164,6 +171,11 @@ model Booking {
   review     Review?
   referral   Referral?   // present if this booking was referred by someone else's code
   emailLogs  EmailLog[]
+  completedBy AdminUser? @relation("BookingCompletedBy", fields: [completedById], references: [id], onDelete: SetNull)
+  rescheduleLogs BookingRescheduleLog[]
+
+  @@index([specialistId, requestedDatetime])
+  @@index([status, requestedDatetime])
 }
 
 model Order {
@@ -207,11 +219,17 @@ model AdminUser {
   name         String
   email        String    @unique
   passwordHash String
-  role         String    // SUPER_ADMIN | STAFF
+  role         String    // SUPER_ADMIN | STAFF | SPECIALIST
   staffId      String?   // links to Staff record if role = STAFF
+  specialistId String?   @unique // links to Specialist when role = SPECIALIST
+  isActive     Boolean   @default(true) // false = login disabled
+  mustChangePassword Boolean @default(false) // true until the user sets their own password
   createdAt    DateTime  @default(now())
 
+  specialist   Specialist? @relation(fields: [specialistId], references: [id])
   emailsSent   EmailLog[]
+  completedBookings Booking[] @relation("BookingCompletedBy")
+  resetTokens  PasswordResetToken[]
 }
 
 // One review per booking. Client submits via an unguessable token (no login
@@ -382,4 +400,34 @@ model MembershipAudit {
 
   @@index([membershipId])
   @@index([memberId])
+}
+
+// Single-use, expiring password reset links. Only a SHA-256 hash of the token is stored.
+model PasswordResetToken {
+  id          String    @id @default(cuid())
+  adminUserId String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  adminUser AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId])
+}
+
+// One row per reschedule: who, when, old and new time.
+// actorRole: SUPER_ADMIN | STAFF | SPECIALIST | CLIENT.
+model BookingRescheduleLog {
+  id          String   @id @default(cuid())
+  bookingId   String
+  actorRole   String
+  actorId     String?
+  oldDatetime DateTime
+  newDatetime DateTime
+  createdAt   DateTime @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
 }

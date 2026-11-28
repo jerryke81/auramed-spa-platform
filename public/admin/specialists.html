@@ -23,12 +23,30 @@
 
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Photo</th><th>Name</th><th>Specializes In</th><th></th></tr></thead>
+          <thead><tr><th>Photo</th><th>Name</th><th>Specializes In</th><th>Portal login</th><th></th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
       <div class="empty-state" id="emptyState" style="display:none">No specialists yet — add the first one.</div>
     </main>
+  </div>
+
+  <div class="modal-overlay" id="loginOverlay">
+    <div class="modal">
+      <h2 id="loginTitle">Create login</h2>
+      <p id="loginHelp" style="color:var(--text-muted); font-size:0.85rem; margin-bottom:1rem;"></p>
+      <div class="error-banner" id="loginError"></div>
+      <form onsubmit="saveLogin(); return false;" autocomplete="off">
+        <div class="form-group">
+          <label>Password (at least 10 characters)</label>
+          <input type="password" id="loginPassword" minlength="10" required autocomplete="new-password">
+        </div>
+        <div style="display:flex; gap:0.5rem; justify-content:flex-end;">
+          <button type="button" class="btn btn-outline" onclick="closeLogin()">Cancel</button>
+          <button type="submit" class="btn">Save</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <div class="modal-overlay" id="modalOverlay">
@@ -146,6 +164,7 @@
           <td><img src="${s.photoUrl}" alt="${s.name}" style="width:44px; height:44px; border-radius:50%; object-fit:cover;" onerror="this.style.opacity=0.2"></td>
           <td>${s.name}</td>
           <td>${s.treatments.map((t) => t.treatment.name).join(", ") || "—"}</td>
+          <td>${loginCell(s)}</td>
           <td style="white-space:nowrap;">
             <button class="btn btn-outline btn-small" onclick="editSpecialist('${s.id}')">Edit</button>
             <button class="btn btn-danger btn-small" onclick="deleteSpecialist('${s.id}')">Delete</button>
@@ -154,6 +173,55 @@
       `).join("");
       window._specialists = specialists;
     }
+
+    function loginCell(s) {
+      const l = s.login || { exists: false };
+      if (!l.exists) {
+        return s.email
+          ? `<span style="color:var(--text-muted);">No login</span><br><button class="btn btn-outline btn-small" onclick="openLogin('${s.id}', 'create')">Create login</button>`
+          : `<span style="color:var(--text-muted);">Add an email first</span>`;
+      }
+      const state = !l.isActive ? '<span style="color:var(--danger);font-weight:600;">Disabled</span>'
+        : l.mustChangePassword ? '<span style="color:#b8862e;font-weight:600;">Waiting for first sign-in</span>'
+        : '<span style="color:#2f6b4f;font-weight:600;">Active</span>';
+      return `${state}<br>
+        <button class="btn btn-outline btn-small" onclick="openLogin('${s.id}', 'reset')">Reset password</button>
+        <button class="btn btn-outline btn-small" onclick="toggleLogin('${s.id}', ${l.isActive ? "false" : "true"})">${l.isActive ? "Disable" : "Enable"}</button>`;
+    }
+
+    let loginMode = null;
+    window.openLogin = (id, mode) => {
+      loginMode = { id, mode };
+      const s = window._specialists.find((x) => x.id === id);
+      document.getElementById("loginTitle").textContent = mode === "create" ? "Create login for " + s.name : "Reset password for " + s.name;
+      document.getElementById("loginHelp").textContent = mode === "create"
+        ? "The login email is " + s.email + ". Choose an initial password and give it to them yourself. They will be asked to change it the first time they sign in."
+        : "Choose a new password and give it to them yourself. They will be asked to change it the next time they sign in.";
+      document.getElementById("loginPassword").value = "";
+      document.getElementById("loginError").classList.remove("show");
+      document.getElementById("loginOverlay").classList.add("open");
+      document.getElementById("loginPassword").focus();
+    };
+    window.closeLogin = () => document.getElementById("loginOverlay").classList.remove("open");
+    window.saveLogin = async () => {
+      const password = document.getElementById("loginPassword").value;
+      const err = document.getElementById("loginError");
+      try {
+        if (loginMode.mode === "create") {
+          await AdminAuth.authFetch("/api/admin/specialist-logins", { method: "POST", body: JSON.stringify({ specialistId: loginMode.id, password }) });
+        } else {
+          await AdminAuth.authFetch(`/api/admin/specialist-logins/${loginMode.id}/reset-password`, { method: "PATCH", body: JSON.stringify({ password }) });
+        }
+        document.getElementById("loginPassword").value = "";
+        closeLogin();
+        loadSpecialists();
+      } catch (e) { err.textContent = e.message; err.classList.add("show"); }
+    };
+    window.toggleLogin = async (id, enable) => {
+      if (!enable && !confirm("Disable this login? They will be signed out of the portal at once.")) return;
+      await AdminAuth.authFetch(`/api/admin/specialist-logins/${id}/${enable ? "enable" : "disable"}`, { method: "PATCH" });
+      loadSpecialists();
+    };
 
     window.editSpecialist = (id) => openModal(window._specialists.find((s) => s.id === id));
 

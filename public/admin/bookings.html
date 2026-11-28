@@ -40,7 +40,7 @@
       <h2 class="section-title">All Bookings</h2>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Treatment</th><th>Requested</th><th>Contact</th><th>Specialist</th><th>Status</th><th>Payment</th><th>Reminder</th></tr></thead>
+          <thead><tr><th>Treatment</th><th>Requested</th><th>Contact</th><th>Specialist</th><th>Status</th><th>Payment</th><th>Reminder</th><th>Session</th></tr></thead>
           <tbody id="allRows"></tbody>
         </table>
       </div>
@@ -131,6 +131,41 @@
         ${note}<div class="reminder-msg" id="remind-${b.id}"></div>`;
     }
 
+    // Complete (confirmed, start time passed) and Reschedule (pending or confirmed, in the future, once only).
+    function sessionCell(b) {
+      const started = new Date(b.requestedDatetime).getTime() <= Date.now();
+      const parts = [];
+      if (b.status === "COMPLETED") parts.push(`<span class="badge badge-completed">Completed</span>`);
+      if (b.status === "CONFIRMED" && started) parts.push(`<button class="btn btn-small" onclick="completeBooking('${b.id}')">Mark complete</button>`);
+      if (["PENDING", "CONFIRMED"].includes(b.status) && !started) {
+        parts.push(b.rescheduleCount >= 1
+          ? `<span style="color:var(--text-muted); font-size:0.78rem;">Rescheduled once</span>`
+          : `<button class="btn btn-outline btn-small" onclick="rescheduleBooking('${b.id}')">Reschedule</button>`);
+      }
+      return parts.join("<br>") || `<span style="color:var(--text-muted);">—</span>`;
+    }
+
+    window.completeBooking = async (id) => {
+      const notes = prompt("Session notes (optional). They are kept in the Sessions archive.", "");
+      if (notes === null) return;
+      try { await AdminAuth.authFetch(`/api/bookings/${id}/complete`, { method: "POST", body: JSON.stringify({ notes }) }); }
+      catch (e) { alert(e.message); }
+      loadAll();
+    };
+
+    // Times are Central Time. An appointment can be rescheduled once.
+    window.rescheduleBooking = async (id) => {
+      const date = prompt("New date (YYYY-MM-DD), Central Time:", "");
+      if (!date) return;
+      const time = prompt("New time (HH:mm, 24-hour), Central Time:", "");
+      if (!time) return;
+      try {
+        await AdminAuth.authFetch(`/api/bookings/${id}/reschedule`, { method: "POST", body: JSON.stringify({ date: date.trim(), time: time.trim() }) });
+        alert("Rescheduled. The client and the team have been emailed.");
+      } catch (e) { alert(e.message); }
+      loadAll();
+    };
+
     async function loadAll() {
       const [bookings, recent] = await Promise.all([AdminAuth.authFetch("/api/bookings"), loadRecentReminders()]);
       document.getElementById("allRows").innerHTML = bookings.map((b) => `
@@ -142,6 +177,7 @@
           <td><span class="badge badge-${b.status.toLowerCase()}">${b.status}</span></td>
           <td>${b.paymentOption ? b.paymentOption.replace("_", " ") : "—"}</td>
           <td>${reminderCell(b, recent)}</td>
+          <td>${sessionCell(b)}</td>
         </tr>
       `).join("");
     }

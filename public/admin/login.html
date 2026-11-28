@@ -43,12 +43,13 @@
       </div>
       <button type="submit" class="btn" id="submitBtn">Sign In</button>
     </form>
+    <p style="text-align:center; margin-top:1.25rem; font-size:0.85rem;"><a href="/admin/forgot-password.html" style="color:var(--text-muted);">Forgot your password?</a></p>
   </div>
 
   <script src="/admin/admin.js"></script>
   <script>
     // If already logged in, skip straight to dashboard
-    if (AdminAuth.getToken()) window.location.href = "/admin/dashboard.html";
+    if (AdminAuth.getToken()) window.location.href = AdminAuth.homeFor(AdminAuth.getRole());
 
     const form = document.getElementById("loginForm");
     const errorBanner = document.getElementById("errorBanner");
@@ -72,8 +73,8 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Login failed");
 
-        AdminAuth.setSession(data.token, data.role);
-        window.location.href = "/admin/dashboard.html";
+        AdminAuth.setSession(data.token, data.role, data.mustChangePassword);
+        window.location.href = data.mustChangePassword ? "/admin/change-password.html" : AdminAuth.homeFor(data.role);
       } catch (err) {
         errorBanner.textContent = err.message;
         errorBanner.classList.add("show");

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Booking | AuraMed</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <link rel="stylesheet" href="/admin/admin-shell.css">
+  <style>
+    .panel { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 1.5rem; margin-bottom: 1.25rem; }
+    .panel h2 { font-size: 1rem; margin-bottom: 0.9rem; }
+    .kv { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+    .kv:last-child { border-bottom: none; }
+    .kv span:first-child { color: var(--text-muted); }
+    .done { background: rgba(60,122,79,0.1); border: 1px solid var(--success); color: var(--success); border-radius: 8px; padding: 0.8rem 1rem; font-weight: 600; margin-bottom: 1.25rem; }
+    .msg { font-size: 0.85rem; margin-top: 0.6rem; }
+    textarea { width: 100%; min-height: 90px; padding: 0.6rem; border: 1px solid var(--border); border-radius: 6px; font-family: inherit; }
+    .placeholder { color: var(--text-muted); font-size: 0.88rem; border: 1px dashed var(--border); border-radius: 8px; padding: 1rem; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+    <main class="admin-main">
+      <div class="admin-header">
+        <div><h1>Booking</h1><p><a href="/admin/my-schedule.html" style="color:var(--text-muted);">Back to My Schedule</a></p></div>
+      </div>
+      <div id="body"><p style="color:var(--text-muted)">Loading...</p></div>
+    </main>
+  </div>
+
+  <script src="/admin/admin.js"></script>
+  <script>
+    if (AdminAuth.requireAuth(["SPECIALIST"])) {
+      AdminAuth.renderSidebar("my-schedule.html");
+      const id = new URLSearchParams(location.search).get("id");
+      const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const RESCHEDULED_ONCE = "This client has already rescheduled once and cannot reschedule again.";
+      const $ = (x) => document.getElementById(x);
+
+      async function load() {
+        let b;
+        try { b = await AdminAuth.authFetch("/api/specialist-portal/bookings/" + encodeURIComponent(id)); }
+        catch (e) { $("body").innerHTML = `<p style="color:var(--danger)">${esc(e.message)}</p>`; return; }
+        const done = b.status === "COMPLETED";
+        $("body").innerHTML = `
+          ${done ? `<div class="done">Completed on ${AdminAuth.formatDateTime(b.completedAt)}</div>` : ""}
+          <div class="panel">
+            <h2>Appointment</h2>
+            <div class="kv"><span>Client</span><span>${esc(b.client.name)}</span></div>
+            <div class="kv"><span>Treatment</span><span>${b.treatment ? esc(b.treatment.name) : "-"}</span></div>
+            <div class="kv"><span>When</span><span>${AdminAuth.formatDateTime(b.requestedDatetime)}</span></div>
+            ${b.originalDatetime ? `<div class="kv"><span>Originally</span><span>${AdminAuth.formatDateTime(b.originalDatetime)}</span></div>` : ""}
+            <div class="kv"><span>Status</span><span><span class="badge badge-${b.status.toLowerCase()}">${done ? "Completed" : esc(b.status)}</span></span></div>
+          </div>
+          <div class="panel">
+            <h2>Client contact</h2>
+            <div class="kv"><span>Phone</span><span>${esc(b.client.phone) || "-"}</span></div>
+            <div class="kv"><span>Email</span><span>${esc(b.client.email) || "-"}</span></div>
+          </div>
+          <div class="panel">
+            <h2>Notes from the client</h2>
+            <p style="white-space:pre-wrap; font-size:0.9rem;">${b.customerNotes ? esc(b.customerNotes) : '<span style="color:var(--text-muted)">None.</span>'}</p>
+          </div>
+          <div class="panel" id="preTreatmentForm">
+            <h2>Pre-treatment form</h2>
+            <div class="placeholder" id="preTreatmentFormBody">No form yet.</div>
+          </div>
+          ${done ? `<div class="panel"><h2>Session notes</h2><p style="white-space:pre-wrap; font-size:0.9rem;">${b.completionNotes ? esc(b.completionNotes) : '<span style="color:var(--text-muted)">No notes were added.</span>'}</p></div>` : ""}
+          ${b.canComplete ? `<div class="panel"><h2>Mark as Complete</h2>
+            <textarea id="notes" maxlength="5000" placeholder="Session notes (kept in the Sessions archive)"></textarea>
+            <div style="margin-top:0.75rem;"><button class="btn" id="completeBtn">Mark as Complete</button></div><div class="msg" id="completeMsg"></div></div>` : ""}
+          ${b.canReschedule ? `<div class="panel"><h2>Reschedule</h2>
+            <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:0.8rem;">An appointment can be rescheduled once. Times are Central Time (CT). The client is emailed.</p>
+            <div style="display:flex; gap:0.6rem; flex-wrap:wrap;"><input type="date" id="rDate"><input type="time" id="rTime"><button class="btn btn-outline" id="rBtn">Reschedule</button></div><div class="msg" id="rMsg"></div></div>`
+            : (b.rescheduleCount >= 1 && ["PENDING", "CONFIRMED"].includes(b.status) ? `<div class="panel"><h2>Reschedule</h2><p style="font-size:0.9rem;">${RESCHEDULED_ONCE}</p></div>` : "")}`;
+
+        if ($("completeBtn")) $("completeBtn").addEventListener("click", async () => {
+          if (!confirm("Mark this session as complete? This cannot be undone.")) return;
+          try {
+            await AdminAuth.authFetch(`/api/specialist-portal/bookings/${encodeURIComponent(id)}/complete`, { method: "POST", body: JSON.stringify({ notes: $("notes").value }) });
+            load();
+          } catch (e) { $("completeMsg").style.color = "var(--danger)"; $("completeMsg").textContent = e.message; }
+        });
+        if ($("rBtn")) {
+          $("rDate").min = AdminAuth.clinicToday();
+          $("rBtn").addEventListener("click", async () => {
+            try {
+              await AdminAuth.authFetch(`/api/specialist-portal/bookings/${encodeURIComponent(id)}/reschedule`, { method: "POST", body: JSON.stringify({ date: $("rDate").value, time: $("rTime").value }) });
+              load();
+            } catch (e) { $("rMsg").style.color = "var(--danger)"; $("rMsg").textContent = e.message; }
+          });
+        }
+      }
+      load();
+    }
+  </script>
+</body>
+</html>

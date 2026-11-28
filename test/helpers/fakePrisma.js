@@ -3,7 +3,7 @@
 const path = require("node:path");
 
 // Column defaults the real schema applies.
-const DEFAULTS = { booking: { status: "PENDING" }, order: { status: "pending" }, membership: { status: "PENDING", paymentMethod: "MANUAL" } };
+const DEFAULTS = { booking: { status: "PENDING", rescheduleCount: 0 }, adminUser: { isActive: true, mustChangePassword: false }, passwordResetToken: { usedAt: null }, order: { status: "pending" }, membership: { status: "PENDING", paymentMethod: "MANUAL" } };
 
 let seq = 0;
 const newId = (p) => `${p}_${++seq}`;
@@ -11,6 +11,8 @@ const newId = (p) => `${p}_${++seq}`;
 function cmp(value, cond) {
   if (cond && typeof cond === "object" && !(cond instanceof Date)) {
     if ("in" in cond) return cond.in.includes(value);
+    if ("notIn" in cond) return !cond.notIn.includes(value);
+    if ("lte" in cond) return value != null && new Date(value) <= new Date(cond.lte);
     if ("not" in cond) return value !== cond.not;
     if ("gt" in cond) return value != null && new Date(value) > new Date(cond.gt);
     if ("gte" in cond) return value != null && new Date(value) >= new Date(cond.gte);
@@ -75,6 +77,12 @@ function createFake(db) {
       if (r) { Object.assign(r, update); return { ...r }; }
       const row = { id: newId(name), ...create }; db[name].push(row); return { ...row };
     },
+    deleteMany: async ({ where } = {}) => {
+      const keep = db[name].filter((x) => !matches(x, where));
+      const count = db[name].length - keep.length;
+      db[name].length = 0; db[name].push(...keep);
+      return { count };
+    },
     delete: async ({ where }) => {
       const i = db[name].findIndex((x) => matches(x, where));
       if (i < 0) throw Object.assign(new Error("not found"), { code: "P2025" });
@@ -107,6 +115,7 @@ function createFake(db) {
     treatment: model("treatment"), specialist: model("specialist"), product: model("product"),
     referralCode: model("referralCode"), referral: model("referral"),
     emailLog: model("emailLog"), adminUser: model("adminUser"),
+    passwordResetToken: model("passwordResetToken"), bookingRescheduleLog: model("bookingRescheduleLog"),
     $transaction: async (arg) => (typeof arg === "function" ? arg(fake) : Promise.all(arg)),
   };
   return fake;
@@ -116,7 +125,7 @@ function emptyDb() {
   return {
     member: [], membership: [], membershipAudit: [], membershipFee: [], membershipTier: [],
     booking: [], order: [], orderItem: [], treatment: [], specialist: [], product: [],
-    referralCode: [], referral: [], emailLog: [], adminUser: [],
+    referralCode: [], referral: [], emailLog: [], adminUser: [], passwordResetToken: [], bookingRescheduleLog: [],
   };
 }
 

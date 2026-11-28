@@ -228,8 +228,57 @@ function bookingAssignedSpecialistEmail(d) {
   };
 }
 
+// Password reset link (admin, staff and specialist logins). d: { name, resetUrl, minutes }
+function passwordResetEmail(d) {
+  return {
+    subject: "Reset your AuraMed password",
+    html: layout({
+      preheader: "Use this link to choose a new password.",
+      heading: "Reset your password",
+      bodyHtml: `<p style="margin:0 0 8px;">Hello ${esc(firstName(d.name))},</p>
+      <p style="margin:0;">We received a request to reset the password for your AuraMed login. The link below works once and expires in ${esc(d.minutes || 60)} minutes.</p>
+      ${button(d.resetUrl, "Choose a new password")}
+      <p style="margin:18px 0 0;color:#6b7a72;font-size:13px;">If you did not ask for this, you can ignore this email and your password will stay the same.</p>`,
+    }),
+  };
+}
+
+// Customer email when an appointment moves. d: { name, treatmentName, specialistName, oldDatetime, newDatetime }
+function rescheduledEmail(d) {
+  const oldW = formatWhen(d.oldDatetime);
+  return {
+    subject: "Your appointment has been rescheduled",
+    html: layout({
+      preheader: "Your appointment has a new time.",
+      heading: "Your appointment has been rescheduled",
+      bodyHtml: `<p style="margin:0 0 8px;">Hello ${esc(firstName(d.name))},</p>
+      <p style="margin:0;">Your appointment has moved. Your new time is:</p>
+      ${detailsTable({ treatmentName: d.treatmentName, requestedDatetime: d.newDatetime, specialistName: d.specialistName })}
+      <p style="margin:0;color:#6b7a72;">It was previously ${esc(oldW.full)}.</p>
+      <p style="margin:14px 0 0;">An appointment can be rescheduled once. If this time does not work for you, please call us and we will gladly help.</p>`,
+    }),
+  };
+}
+
+// Staff and specialist email when an appointment moves. No phone, email or notes.
+// d: { recipientName, customerLabel, treatmentName, oldDatetime, newDatetime, byLabel, scheduleUrl }
+function rescheduledStaffEmail(d) {
+  return {
+    subject: "An appointment has been rescheduled",
+    html: layout({
+      preheader: "An appointment has a new time.",
+      heading: "An appointment has been rescheduled",
+      bodyHtml: `<p style="margin:0 0 8px;">Hello ${esc(firstName(d.recipientName))},</p>
+      <p style="margin:0;">An appointment has been moved by ${esc(d.byLabel)}:</p>
+      ${staffDetails([["Customer", d.customerLabel], ["Treatment", d.treatmentName || "Not specified"], ["Was", centralStamp(d.oldDatetime)], ["Now", centralStamp(d.newDatetime)]])}
+      ${button(d.scheduleUrl, "Open the schedule")}`,
+    }),
+  };
+}
+
 module.exports = {
   CLINIC, esc, formatWhen, bookingToEmailData, centralStamp,
   confirmationEmail, declineEmail, reminderEmail, testEmail,
   newRequestStaffEmail, bookingAssignedSpecialistEmail,
+  passwordResetEmail, rescheduledEmail, rescheduledStaffEmail,
 };

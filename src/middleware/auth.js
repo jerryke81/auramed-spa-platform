@@ -25,3 +25,29 @@ function requireRole(...roles) {
 }
 
 module.exports = { requireAuth, requireRole };
+
+// Specialist portal guard. Use as ...requireSpecialist (an array of middleware).
+// Unlike requireRole it checks the database on every request, so disabling a login
+// takes effect at once, and it supplies req.specialistId from the AdminUser row
+// (never from the token) for the ownership checks in the portal routes.
+// A specialist who still has the initial password is blocked from everything
+// except changing it (the change-password route does not use this guard).
+const requireSpecialist = [
+  requireAuth,
+  requireRole("SPECIALIST"),
+  async (req, res, next) => {
+    const prisma = require("../lib/prisma");
+    const user = await prisma.adminUser.findUnique({ where: { id: req.user.sub } });
+    if (!user || user.role !== "SPECIALIST" || user.isActive === false || !user.specialistId) {
+      return res.status(403).json({ error: "This login is not active." });
+    }
+    if (user.mustChangePassword) {
+      return res.status(403).json({ error: "Please set a new password before you continue.", code: "PASSWORD_CHANGE_REQUIRED" });
+    }
+    req.adminUserId = user.id;
+    req.specialistId = user.specialistId;
+    next();
+  },
+];
+
+module.exports.requireSpecialist = requireSpecialist;

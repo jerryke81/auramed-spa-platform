@@ -55,8 +55,8 @@ router.get("/", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), async (req, re
     prisma.member.count(), // total registered members, same as the Members page
     prisma.member.count({ where: { createdAt: thisWeek } }),
     prisma.booking.count({ where: { createdAt: thisWeek } }),
-    prisma.booking.count({ where: { status: "CONFIRMED", confirmedAt: thisWeek } }),
-    prisma.booking.count({ where: { status: "CONFIRMED", confirmedAt: lastWeek } }),
+    prisma.booking.count({ where: { status: { in: ["CONFIRMED", "COMPLETED"] }, confirmedAt: thisWeek } }),
+    prisma.booking.count({ where: { status: { in: ["CONFIRMED", "COMPLETED"] }, confirmedAt: lastWeek } }),
     prisma.booking.findMany({
       where: { requestedDatetime: { gte: r.todayStart, lt: r.todayEnd }, status: LIVE },
       select: {

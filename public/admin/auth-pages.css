@@ -1,0 +1,11 @@
+/* Shared by forgot-password, reset-password and change-password. */
+body { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+.login-box { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 3rem; width: 100%; max-width: 420px; }
+.login-box .brand { text-align: center; margin-bottom: 0.25rem; font-size: 1.5rem; }
+.login-box h1 { font-size: 1.15rem; text-align: center; margin: 0.5rem 0 1.25rem; font-weight: 500; }
+.login-box .lead { color: var(--text-muted); font-size: 0.88rem; margin-bottom: 1.25rem; }
+.login-box button.btn { width: 100%; padding: 0.75rem; margin-top: 0.5rem; }
+.login-box .foot { text-align: center; margin-top: 1.25rem; font-size: 0.85rem; }
+.login-box .foot a { color: var(--text-muted); }
+.ok-banner { background: rgba(60,122,79,0.1); color: var(--success); padding: 0.75rem 1rem; border-radius: 6px; font-size: 0.85rem; margin-bottom: 1rem; display: none; }
+.ok-banner.show { display: block; }

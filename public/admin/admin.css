@@ -178,3 +178,7 @@ tr:last-child td { border-bottom: none; }
 .error-banner.show { display: block; }
 
 .empty-state { text-align: center; padding: 3rem 1rem; color: var(--text-muted); }
+
+/* Session / completion statuses */
+.badge-completed { background: rgba(60,122,79,0.18); color: var(--success); font-weight: 700; }
+.badge-upcoming { background: rgba(184,134,46,0.12); color: var(--pending); }

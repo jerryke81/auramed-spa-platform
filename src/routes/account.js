@@ -10,6 +10,8 @@ const { selfView, membershipView, money } = require("../lib/clientFields");
 const { summarize, TIERS, DURATIONS } = require("../lib/membership");
 const svc = require("../lib/membershipService");
 const { getAdapter, paypal } = require("../lib/membershipPayment");
+const { rescheduleBooking, sendFailure } = require("../lib/bookingActions");
+const { notifyRescheduled } = require("../lib/rescheduleNotify");
 
 const router = express.Router();
 const asClient = [requireAuth, requireRole("CLIENT")];
@@ -110,6 +112,16 @@ router.patch("/profile", ...asClient, async (req, res) => {
   if (!Object.keys(data).length) return res.status(400).json({ error: "There was nothing to update." });
   await prisma.member.update({ where: { id: req.user.sub }, data });
   res.json(await loadSelf(req.user.sub));
+});
+
+// POST /api/account/bookings/:id/reschedule { date, time } — the client moves their own appointment, once.
+// Another client's booking is reported as not found.
+router.post("/bookings/:id/reschedule", ...asClient, async (req, res) => {
+  const actor = { role: "CLIENT", id: req.user.sub };
+  const r = await rescheduleBooking(req.params.id, req.body || {}, actor, { memberId: req.user.sub });
+  if (sendFailure(res, r)) return;
+  notifyRescheduled(req.params.id, r.oldDatetime, r.newDatetime, actor).catch(() => {});
+  res.json({ ok: true, requestedDatetime: r.newDatetime });
 });
 
 // GET /api/account/membership/plans — prices and privileges, for logged-in clients only.

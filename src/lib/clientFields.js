@@ -31,6 +31,8 @@ function ownBookingView(b) {
     id: b.id,
     status: b.status,
     requestedDatetime: b.requestedDatetime,
+    rescheduleCount: b.rescheduleCount || 0,
+    canReschedule: ["PENDING", "CONFIRMED"].includes(b.status) && new Date(b.requestedDatetime) > new Date() && (b.rescheduleCount || 0) < 1,
     treatment: b.treatment ? { id: b.treatment.id, name: b.treatment.name, durationValue: b.treatment.durationValue, durationUnit: b.treatment.durationUnit } : null,
     specialist: b.specialist ? { name: b.specialist.name, photoUrl: b.specialist.photoUrl } : null,
   };

@@ -48,6 +48,34 @@
       return `<span style="color:${colors[status] || "#666"}; font-weight:600; font-size:0.78rem;">${MemberAuth.esc(status)}</span>`;
     }
 
+    // An appointment can be rescheduled once. The server enforces it and returns the exact wording.
+    const RESCHEDULED_ONCE = "This client has already rescheduled once and cannot reschedule again.";
+    function rescheduleControl(b) {
+      if (b.rescheduleCount >= 1) return `<br><span class="muted">Rescheduled once. ${RESCHEDULED_ONCE}</span>`;
+      if (!b.canReschedule) return "";
+      return `<br><a href="#" data-resched="${MemberAuth.esc(b.id)}" style="color:var(--primary); font-size:0.8rem;">Reschedule</a>
+        <span id="rs-${MemberAuth.esc(b.id)}" style="display:none;">
+          <br><input type="date" style="width:auto; padding:0.35rem;"> <input type="time" style="width:auto; padding:0.35rem;">
+          <button class="btn" style="padding:0.4rem 0.8rem; font-size:0.8rem;" data-save="${MemberAuth.esc(b.id)}">Save</button>
+          <br><span class="muted">Times are Central Time (CT). You can reschedule once.</span>
+          <br><span data-err style="color:var(--bad); font-size:0.8rem;"></span>
+        </span>`;
+    }
+    document.addEventListener("click", async (e) => {
+      const open = e.target.closest("[data-resched]");
+      if (open) { e.preventDefault(); const box = document.getElementById("rs-" + open.dataset.resched); box.style.display = box.style.display === "none" ? "inline" : "none"; return; }
+      const save = e.target.closest("[data-save]");
+      if (!save) return;
+      const box = document.getElementById("rs-" + save.dataset.save);
+      const [d, t] = box.querySelectorAll("input");
+      const err = box.querySelector("[data-err]");
+      err.textContent = "";
+      try {
+        await MemberAuth.authFetch("/api/account/bookings/" + encodeURIComponent(save.dataset.save) + "/reschedule", { method: "POST", body: JSON.stringify({ date: d.value, time: t.value }) });
+        location.reload();
+      } catch (x) { err.textContent = x.message; }
+    });
+
     function membershipHtml(m) {
       if (m.state === "ACTIVE") {
         return `<p><span class="badge member">${MemberAuth.esc(m.tier)} MEMBER</span></p>
@@ -87,7 +115,7 @@
                   <strong>${b.treatment ? MemberAuth.esc(b.treatment.name) : "-"}</strong><br>
                   <span class="muted">${MemberAuth.formatDateTime(b.requestedDatetime)}</span>
                 </span>
-                ${statusBadge(b.status)}
+                <span style="text-align:right;">${statusBadge(b.status)}${rescheduleControl(b)}</span>
               </div>`).join("")
           : `<p class="muted">You have no upcoming appointments. <a href="/appointment.html" style="color:var(--primary);">Book one</a>.</p>`;
       } catch (err) {

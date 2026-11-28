@@ -6,6 +6,8 @@ const { generateCode } = require("./referrals");
 const { POINTS_PER_VISIT } = require("./loyalty");
 const { MEMBER_QUEUE_FIELDS } = require("../lib/memberFields");
 const { clinicLocalToUtc } = require("../lib/clinicTime");
+const { completeBooking, rescheduleBooking, sendFailure } = require("../lib/bookingActions");
+const { notifyRescheduled } = require("../lib/rescheduleNotify");
 
 const { sendEmail } = require("../lib/email");
 const { notifyNewRequest, notifySpecialistAssigned } = require("../lib/staffNotify");
@@ -157,6 +159,7 @@ router.patch("/:id/assign", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), as
   const { specialistId } = req.body;
   const booking = await prisma.booking.findUnique({ where: { id: req.params.id } });
   if (!booking) return res.status(404).json({ error: "Not found" });
+  if (booking.status === "COMPLETED") return res.status(409).json({ error: "This session is already complete, so its specialist cannot be changed." });
 
   const overlapping = await prisma.booking.findMany({
     where: {
@@ -189,13 +192,13 @@ router.patch("/:id/confirm", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), a
   let count = fromPending.count;
   if (count === 0) {
     ({ count } = await prisma.booking.updateMany({
-      where: { id: req.params.id, status: { not: "CONFIRMED" } },
+      where: { id: req.params.id, status: { notIn: ["CONFIRMED", "COMPLETED"] } },
       data,
     }));
   }
   const booking = await prisma.booking.findUnique({ where: { id: req.params.id } });
   if (!booking) return res.status(404).json({ error: "Not found" });
-  if (count === 0) return res.json(booking); // already confirmed, nothing to redo
+  if (count === 0) return res.json(booking); // already confirmed or completed (never goes back), nothing to redo
 
   // Customer email, only for a real PENDING -> CONFIRMED change. sendEmail
   // never throws and logs its own outcome, so the booking flow is unaffected.
@@ -250,6 +253,7 @@ router.patch("/:id/decline", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), a
     // Not pending (or missing). Keep the old behaviour of setting DECLINED, but send no email.
     const existing = await prisma.booking.findUnique({ where: { id: req.params.id } });
     if (!existing) return res.status(404).json({ error: "Not found" });
+    if (existing.status === "COMPLETED") return res.status(409).json({ error: "This session is already complete and cannot be declined." });
     if (existing.status !== "DECLINED") {
       await prisma.booking.update({ where: { id: existing.id }, data: { status: "DECLINED" } });
     }
@@ -258,6 +262,24 @@ router.patch("/:id/decline", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), a
   }
   const booking = await prisma.booking.findUnique({ where: { id: req.params.id } });
   res.json(booking);
+});
+
+// POST /api/bookings/:id/complete { notes } — Super Admin or Staff mark a confirmed booking complete
+// once its start time (Central) has passed. A completed booking never goes back to confirmed.
+router.post("/:id/complete", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), async (req, res) => {
+  const r = await completeBooking(req.params.id, { role: req.user.role, id: req.user.sub }, req.body && req.body.notes);
+  if (sendFailure(res, r)) return;
+  res.json({ ok: true, completedAt: r.booking.completedAt });
+});
+
+// POST /api/bookings/:id/reschedule { date: "YYYY-MM-DD", time: "HH:mm" } — Central Time. Once only.
+router.post("/:id/reschedule", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), async (req, res) => {
+  const actor = { role: req.user.role, id: req.user.sub };
+  const r = await rescheduleBooking(req.params.id, req.body || {}, actor);
+  if (sendFailure(res, r)) return;
+  // Not awaited: the reschedule is saved, and email problems must never undo or slow it.
+  notifyRescheduled(req.params.id, r.oldDatetime, r.newDatetime, actor).catch(() => {});
+  res.json({ ok: true, requestedDatetime: r.newDatetime });
 });
 
 // How long a reminder blocks another one (unless staff force it).
