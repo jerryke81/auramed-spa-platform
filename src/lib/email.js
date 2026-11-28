@@ -55,6 +55,12 @@ async function sendEmail({ to, toName, subject, html, type, bookingId, sentById,
       return { status: "SKIPPED", reason: "not-configured" };
     }
 
+    // MAIL_TEST_RECIPIENT is for testing a live site safely: when set, every email goes to
+    // that one address instead of the real recipient (the original is noted in the subject).
+    const override = (process.env.MAIL_TEST_RECIPIENT || "").trim();
+    const realTo = to;
+    if (override) { to = override; subject = `[TEST for ${realTo}] ${subject}`; }
+
     const payload = {
       sender: { email: fromEmail, name: process.env.MAIL_FROM_NAME || undefined },
       to: [{ email: to, name: toName || undefined }],

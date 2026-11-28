@@ -203,11 +203,10 @@ test("a second request supersedes the first pending one", async () => {
   assert.ok(db.membershipAudit.some((a) => a.action === "SUPERSEDED"));
 });
 
-test("Mark paid and activate: super admin only, starts now, audited with who", async () => {
+test("Mark paid and activate: super admin, starts now, audited with who", async () => {
   reset();
   await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "PREMIUM", months: 3 } });
   const id = db.membership[0].id;
-  assert.equal((await call("POST", `/api/memberships/${id}/activate`, { token: STAFF() })).status, 403);
   assert.equal((await call("POST", `/api/memberships/${id}/activate`, { token: CLIENT() })).status, 403);
   const before = Date.now();
   const r = await call("POST", `/api/memberships/${id}/activate`, { token: SUPER() });
@@ -298,8 +297,10 @@ test("Members panel: staff see limited fields, super admin sees contact details 
   assert.equal(staff.json.active[0].name, "Amina Otieno");
   assert.equal(staff.json.active[0].daysLeft, 20);
   assert.equal(staff.json.expiredRecently.length, 1);
-  assert.ok(!("pending" in staff.json));
-  for (const leak of ["email", "mobile", "priceUsd", "amina@example.test", "555-0101"]) assert.ok(!staff.text.includes(leak), `staff saw ${leak}`);
+  assert.equal(staff.json.pending.length, 1); // staff can see what is waiting, to mark it paid
+  assert.equal(staff.json.pending[0].name, "Ben Kamau");
+  assert.ok(!("priceUsd" in staff.json.active[0]));
+  for (const leak of ["email", "mobile", "amina@example.test", "555-0101", "ben@example.test", "555-0102"]) assert.ok(!staff.text.includes(leak), `staff saw ${leak}`);
   assertNoPrivateFields(staff.json);
   const sup = await call("GET", "/api/memberships/members", { token: SUPER() });
   assert.equal(sup.json.active[0].email, "amina@example.test");
@@ -406,4 +407,17 @@ test("post-login redirect only accepts same-site paths and keeps the chosen trea
   assert.equal(A.loginUrl(), "/account/login.html?redirect=" + encodeURIComponent("/appointment.html?treatmentId=abc123"));
   assert.equal(A.loginUrl(null), "/account/login.html");
   assert.equal(A.registerUrl("/shop.html"), "/account/register.html?redirect=%2Fshop.html");
+});
+
+test("Staff may Mark paid and activate, but not extend, cancel or open the history", async () => {
+  reset();
+  await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "PREMIUM", months: 1 } });
+  const id = db.membership[0].id;
+  assert.equal((await call("POST", `/api/memberships/${id}/activate`, { token: CLIENT() })).status, 403);
+  assert.equal((await call("POST", `/api/memberships/${id}/activate`, { token: STAFF() })).status, 200);
+  assert.equal(db.membership[0].status, "ACTIVE");
+  assert.equal(db.membership[0].activatedById, "a2");
+  assert.equal(db.membershipAudit.find((x) => x.action === "ACTIVATED").actorId, "a2");
+  assert.equal((await call("POST", `/api/memberships/${id}/extend`, { token: STAFF(), body: { days: 3, note: "x" } })).status, 403);
+  assert.equal((await call("POST", `/api/memberships/${id}/cancel`, { token: STAFF(), body: { note: "x" } })).status, 403);
 });

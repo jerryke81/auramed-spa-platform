@@ -80,16 +80,16 @@
       document.getElementById("expRows").innerHTML = d.expiredRecently.map((m) => row(m, false)).join("");
       document.getElementById("expEmpty").style.display = d.expiredRecently.length ? "none" : "block";
 
-      if (isSuper && d.pending) {
+      if (d.pending) {
         document.getElementById("pendingBlock").style.display = d.pending.length ? "block" : "none";
         document.getElementById("pendingRows").innerHTML = d.pending.map((p) => `<tr>
-          <td>${esc(p.name)}<br><span style="color:var(--text-muted); font-size:0.78rem;">${esc(p.email)} · ${esc(p.mobile)}</span></td>
+          <td>${esc(p.name)}${isSuper ? `<br><span style="color:var(--text-muted); font-size:0.78rem;">${esc(p.email)} · ${esc(p.mobile)}</span>` : ""}</td>
           <td>${esc(p.tier)} (${p.months} mo)</td>
           <td>$${p.priceUsd.toFixed(2)}</td>
           <td>${AdminAuth.formatDate(p.requestedAt)}</td>
           <td style="white-space:nowrap;">
             <button class="btn btn-small" onclick="activate('${p.membershipId}')">Mark paid and activate</button>
-            <button class="btn btn-danger btn-small" onclick="cancelM('${p.membershipId}')">Cancel</button>
+            ${isSuper ? `<button class="btn btn-danger btn-small" onclick="cancelM('${p.membershipId}')">Cancel</button>` : ""}
           </td></tr>`).join("");
       }
     }

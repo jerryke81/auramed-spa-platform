@@ -74,12 +74,11 @@ router.get("/members", requireAuth, VIEW, async (req, res) => {
     // UPCOMING renewals are folded into the member's running row, not listed on their own.
   }
   const out = { active, expiredRecently, expiredRecentlyDays: EXPIRED_RECENTLY_DAYS };
-  if (isSuper) {
-    const pending = await prisma.membership.findMany({
-      where: { status: "PENDING" }, include: { member: { select: MEMBER_SELECT } }, orderBy: { createdAt: "asc" },
-    });
-    out.pending = pending.map((m) => pendingRow(m.member, m));
-  }
+  // Both roles see requests waiting for payment (Staff can mark them paid); Staff get no contact details.
+  const pending = await prisma.membership.findMany({
+    where: { status: "PENDING" }, include: { member: { select: MEMBER_SELECT } }, orderBy: { createdAt: "asc" },
+  });
+  out.pending = pending.map((m) => pendingRow(m.member, m, isSuper));
   res.json(out);
 });
 
@@ -97,8 +96,9 @@ function fail(res, r) {
   return res.status(code).json({ error: msg });
 }
 
-// POST /api/memberships/:id/activate — "Mark paid and activate"
-router.post("/:id/activate", requireAuth, SUPER, async (req, res) => {
+// POST /api/memberships/:id/activate — "Mark paid and activate" (Super Admin and Staff).
+// Extend and cancel below stay Super Admin only.
+router.post("/:id/activate", requireAuth, VIEW, async (req, res) => {
   const r = await svc.activate(req.params.id, actorOf(req), { note: (req.body && req.body.note) || undefined });
   if (r.error) return fail(res, r);
   res.json({ ok: true, startsAt: r.membership.startsAt, expiresAt: r.membership.expiresAt });

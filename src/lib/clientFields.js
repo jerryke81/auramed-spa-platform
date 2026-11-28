@@ -82,14 +82,15 @@ function memberRow(member, m, now, isSuper) {
   return row;
 }
 
-function pendingRow(member, m) {
-  return {
+function pendingRow(member, m, isSuper) {
+  const row = {
     membershipId: m.id, clientId: member.id,
     name: `${member.firstName} ${member.lastName}`.trim(),
-    email: member.email, mobile: member.mobile,
     tier: m.tier, months: m.months, priceUsd: money(m.priceUsd),
     paymentMethod: m.paymentMethod, requestedAt: m.createdAt,
   };
+  if (isSuper) { row.email = member.email; row.mobile = member.mobile; }
+  return row;
 }
 
 function auditView(a) {

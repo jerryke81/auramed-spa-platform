@@ -443,19 +443,20 @@ Source: the client's written spec. Model rules:
   check status and amount before activating), otherwise MANUAL: the client is told the
   team will activate it after payment. The PayPal path is unit-tested with a mocked
   `fetch` only and has not been run against the PayPal sandbox.
-- **Activation** (admin > Members > "Mark paid and activate", Super Admin only): starts
+- **Activation** (admin > Members > "Mark paid and activate", Super Admin and Staff): starts
   now; a renewal of the same tier while still running starts at the current expiry;
   after expiry, anything starts now. Buying or activating a *different* tier while one
   is still running is refused (409): let it end or cancel it first. This is our reading
   of the spec, to be confirmed with the client.
 - **Corrections**: Extend (days or months, negative shortens) and Cancel, Super Admin
-  only, both need a note. Every change writes a `MembershipAudit` row (who, when, old
+  only (Staff cannot), both need a note. Every change writes a `MembershipAudit` row (who, when, old
   and new status/tier/expiry) in the same transaction (`src/lib/membershipService.js`).
 - **Admin panels**: *Clients* (`/api/clients`, Super Admin only, view and delete; delete
   is refused with 409 when the client has bookings, orders or a membership, because
   those relations are now required) and *Members* (`/api/memberships/members`: Super
-  Admin and Staff). Staff see name, tier and dates only; Super Admin also sees email,
-  phone, price and requests waiting for payment. `CLIENT_VIEW_ROLES` in
+  Admin and Staff). Staff see name, tier and dates, plus requests waiting for payment (name, package,
+  price, no contact details) so they can mark them paid; Super Admin also sees email,
+  phone and price on every row. `CLIENT_VIEW_ROLES` in
   `src/routes/clients.js` is the one place to widen client access (for example a
   future Specialist role).
 - **Whitelisting**: client-facing and staff-facing responses go through
@@ -469,3 +470,8 @@ Source: the client's written spec. Model rules:
 - Migration: `20261128090000_client_member_model`. It makes `Booking.memberId` and
   `Order.memberId` NOT NULL, so it fails if any row has a NULL there (MySQL stops at
   that statement, so check first, see the plan).
+
+## Testing a live site without emailing real people
+`MAIL_TEST_RECIPIENT` (see `.env.example`): when set, `sendEmail` sends every email to that one
+address instead of the real recipient and prefixes the subject with `[TEST for <real address>]`.
+Set it in the server `.env` only for the duration of a test, then remove it and restart.
