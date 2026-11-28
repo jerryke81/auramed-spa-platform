@@ -1,13 +1,14 @@
 const express = require("express");
 const prisma = require("../lib/prisma");
 const { requireAuth, requireRole } = require("../middleware/auth");
+const { CLINIC_HOURS, validateHours, effectiveHours } = require("../lib/autoAssign");
 
 const router = express.Router();
 
 // Specialist.email is staff-only (booking notifications). Public routes never return it.
 function publicSpecialist(s) {
   if (!s) return s;
-  const { email, ...rest } = s; // eslint-disable-line no-unused-vars
+  const { email, workingHours, ...rest } = s; // eslint-disable-line no-unused-vars
   return rest;
 }
 
@@ -39,8 +40,30 @@ router.get("/admin/all", requireAuth, requireRole("SUPER_ADMIN"), async (req, re
   });
   res.json(specialists.map((s) => {
     const l = logins.find((x) => x.specialistId === s.id);
-    return { ...s, login: l ? { exists: true, isActive: l.isActive, mustChangePassword: l.mustChangePassword } : { exists: false } };
+    return {
+      ...s,
+      workingHours: effectiveHours(s.workingHours), // always the hours in use (the clinic's when none are set)
+      usesClinicHours: !s.workingHours,
+      login: l ? { exists: true, isActive: l.isActive, mustChangePassword: l.mustChangePassword } : { exists: false },
+    };
   }));
+});
+
+// PUT /api/specialists/:id/working-hours { hours: { tue: {start:"13:00", end:"19:00"}, ... } | null }
+// Super Admin only. These hours decide who automatic assignment may pick (Central Time).
+// null puts the specialist back on the clinic's standard hours. A day left out means not working.
+router.put("/:id/working-hours", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
+  const specialist = await prisma.specialist.findUnique({ where: { id: req.params.id } });
+  if (!specialist) return res.status(404).json({ error: "We could not find that specialist." });
+  const input = req.body ? req.body.hours : undefined;
+  let stored = null;
+  if (input !== null) {
+    const r = validateHours(input);
+    if (r.error) return res.status(400).json({ error: r.error });
+    stored = JSON.stringify(r.hours);
+  }
+  await prisma.specialist.update({ where: { id: specialist.id }, data: { workingHours: stored } });
+  res.json({ workingHours: effectiveHours(stored), usesClinicHours: stored === null, clinicHours: CLINIC_HOURS });
 });
 
 router.get("/:id", async (req, res) => {

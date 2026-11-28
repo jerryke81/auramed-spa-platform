@@ -9,6 +9,7 @@ const { clinicLocalToUtc } = require("../lib/clinicTime");
 const { completeBooking, rescheduleBooking, sendFailure } = require("../lib/bookingActions");
 const { notifyRescheduled } = require("../lib/rescheduleNotify");
 const questionnaire = require("../lib/questionnaire");
+const { pickSpecialist } = require("../lib/autoAssign");
 const { describeError } = require("../lib/safeLog");
 
 const { sendEmail } = require("../lib/email");
@@ -94,13 +95,23 @@ router.post("/", requireAuth, requireRole("CLIENT"), async (req, res) => {
     cleanAnswers = checked.clean;
   }
 
+  // Pick the specialist automatically (linked to the treatment, on duty, free, fair rotation). If nobody
+  // fits, or anything goes wrong, the booking stays unassigned and PENDING for staff, as before.
+  // The booking is never confirmed here: confirming stays manual.
+  let autoSpecialistId = null;
+  try {
+    autoSpecialistId = (await pickSpecialist({ treatmentId, memberId: client.id, start: when })).specialistId;
+  } catch (err) {
+    console.error("[auto-assign] could not pick a specialist:", describeError(err));
+  }
+
   let booking;
   try {
     booking = await prisma.$transaction(async (tx) => {
       const created = await tx.booking.create({
         data: {
           memberId: client.id, guestName, guestEmail, guestPhone,
-          treatmentId, requestedDatetime: when,
+          treatmentId, requestedDatetime: when, specialistId: autoSpecialistId,
           notificationChannel, notes,
           referredByCode: referredByCode || null,
         },
@@ -175,7 +186,8 @@ router.get("/pending", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), async (
     orderBy: { createdAt: "asc" },
   });
   const status = await questionnaire.formStatuses(bookings);
-  res.json(bookings.map((b) => ({ ...b, formStatus: status.get(b.id) || null })));
+  // noSpecialistAvailable: automatic assignment found nobody, so staff need to assign someone by hand.
+  res.json(bookings.map((b) => ({ ...b, formStatus: status.get(b.id) || null, noSpecialistAvailable: !b.specialistId })));
 });
 
 // PATCH /api/bookings/:id/assign — staff assigns a specialist, flags conflicts (doesn't block)

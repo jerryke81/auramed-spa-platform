@@ -61,6 +61,7 @@ model Specialist {
   academicBackground String   @db.Text
   workExperience     String   @db.Text
   email              String?  // staff-only: where booking notifications go AND the portal login email; never exposed publicly
+  workingHours       String?  @db.Text // JSON weekly hours, e.g. {"tue":{"start":"13:00","end":"19:00"}}, Central Time. NULL = the clinic's standard hours. Used for automatic assignment.
   createdAt          DateTime @default(now())
 
   treatments TreatmentSpecialist[]

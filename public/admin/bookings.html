@@ -75,7 +75,7 @@
       document.getElementById("pendingEmpty").style.display = bookings.length ? "none" : "block";
       document.getElementById("pendingRows").innerHTML = bookings.map((b) => `
         <tr id="booking-${b.id}">
-          <td>${b.treatment ? b.treatment.name : "—"}${formBadge(b)}</td>
+          <td>${b.treatment ? b.treatment.name : "—"}${formBadge(b)}${b.noSpecialistAvailable ? `<br><span class="badge badge-declined" style="font-size:0.7rem;">No specialist available</span>` : ""}</td>
           <td>${AdminAuth.formatDateTime(b.requestedDatetime)}</td>
           <td>${contactLine(b)}</td>
           <td>${b.notificationChannel}</td>

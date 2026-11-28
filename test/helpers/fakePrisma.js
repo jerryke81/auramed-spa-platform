@@ -118,6 +118,7 @@ function createFake(db) {
     referralCode: model("referralCode"), referral: model("referral"),
     emailLog: model("emailLog"), adminUser: model("adminUser"),
     passwordResetToken: model("passwordResetToken"), bookingRescheduleLog: model("bookingRescheduleLog"),
+    treatmentSpecialist: model("treatmentSpecialist"),
     preTreatmentQuestion: model("preTreatmentQuestion"), bookingQuestionnaire: model("bookingQuestionnaire"),
     questionnaireAccessLog: model("questionnaireAccessLog"), setting: model("setting"),
     review: model("review"), loyaltyTransaction: model("loyaltyTransaction"),
@@ -139,6 +140,7 @@ function emptyDb() {
     member: [], membership: [], membershipAudit: [], membershipFee: [], membershipTier: [],
     booking: [], order: [], orderItem: [], treatment: [], specialist: [], product: [],
     referralCode: [], referral: [], emailLog: [], adminUser: [], passwordResetToken: [], bookingRescheduleLog: [],
+    treatmentSpecialist: [],
     preTreatmentQuestion: [], bookingQuestionnaire: [], questionnaireAccessLog: [], setting: [],
     review: [], loyaltyTransaction: [],
   };

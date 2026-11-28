@@ -84,7 +84,9 @@ was one of the client's explicit complaints. They've been localized:
 ## Confirmed business rules — do not deviate from these without asking
 1. **Booking is request-and-confirm, not a self-service calendar.** Client
    submits treatment + preferred date/time (no specialist chosen). Staff
-   assigns a specialist and confirms/declines. Overlap with another booking
+   assigns a specialist and confirms/declines. Since 2026-12-01 the system
+   proposes the specialist automatically (see "Automatic specialist assignment");
+   staff can still change it, and confirming is always manual. Overlap with another booking
    for the same specialist is **flagged, not blocked** — staff decide.
 2. On confirming a booking, staff choose **pay-now-to-confirm** or
    **confirm-now-pay-later**. Never assume payment happens before confirmation.
@@ -567,3 +569,26 @@ HEALTH DATA. Treat every change here as security-sensitive.
 - Tests: `test/pretreatment.test.js` (every answer contains a marker, and tests assert it never appears in lists,
   emails, EmailLog, error responses or console output). The fake database in `test/helpers/fakePrisma.js` now
   rolls back interactive transactions.
+
+## Automatic specialist assignment (added 2026-12-01)
+Source: the client's spec. Logic in `src/lib/autoAssign.js` (`pickSpecialist`), called from `POST /api/bookings`.
+- **Order of rules.** (1) Candidates: specialists linked to the treatment. (2) On duty: the whole appointment
+  (start to start + treatment duration) fits inside the specialist's working hours for that Central Time weekday.
+  (3) Free: no overlapping booking of theirs, ignoring DECLINED and CANCELLED (PENDING, CONFIRMED and COMPLETED
+  block); back-to-back is free. (4) If several are free: avoid whoever did this client's most recent CONFIRMED or
+  COMPLETED booking of the same treatment (unless they are the only one free), then the one with fewer
+  non-declined, non-cancelled bookings that Central day, then the lowest id.
+- **Nobody fits** (or anything fails): the booking is saved unassigned and PENDING, exactly as before, and the Booking
+  Queue shows a red "No specialist available" badge (`noSpecialistAvailable` on `GET /api/bookings/pending`, true
+  whenever there is no specialist). A booking is never confirmed automatically, and the specialist is still only
+  emailed when staff confirm. Staff and Super Admin can change the specialist with the existing Assign action (it
+  still only flags a clash, it does not block).
+- **Working hours.** There was no duty setting before. `Specialist.workingHours` (JSON text, Central Time, keys
+  mon..sun with `{start, end}` as "HH:mm"; a missing day means not working). `NULL` means the clinic's standard
+  hours (`CLINIC_HOURS`: Tue to Thu 13:00 to 19:00, Fri 10:00 to 18:00). Super Admin edits them on admin >
+  Specialists ("Edit hours", `PUT /api/specialists/:id/working-hours`, `{hours: null}` resets). Hours are internal:
+  stripped from the public specialist endpoints with the email.
+- Known limit: two requests arriving in the same instant could pick the same free specialist, because the check
+  and the insert are not one atomic step. Staff would see it as a clash when confirming.
+- Reschedule keeps its own, separate conflict check (PENDING or CONFIRMED only) and does not look at working hours.
+- Migration `20261201090000_specialist_working_hours` adds one nullable column. Tests: `test/autoAssign.test.js`.

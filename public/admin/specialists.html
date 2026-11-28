@@ -23,12 +23,26 @@
 
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Photo</th><th>Name</th><th>Specializes In</th><th>Portal login</th><th></th></tr></thead>
+          <thead><tr><th>Photo</th><th>Name</th><th>Specializes In</th><th>Working hours (CT)</th><th>Portal login</th><th></th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
       <div class="empty-state" id="emptyState" style="display:none">No specialists yet — add the first one.</div>
     </main>
+  </div>
+
+  <div class="modal-overlay" id="hoursOverlay">
+    <div class="modal">
+      <h2 id="hoursTitle">Working hours</h2>
+      <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:1rem;">Times are Central Time. New booking requests are assigned automatically only to a specialist who is working at that time. Untick a day for "not working". The standard clinic hours are Tuesday to Thursday 13:00 to 19:00 and Friday 10:00 to 18:00.</p>
+      <div class="error-banner" id="hoursError"></div>
+      <div id="hoursRows"></div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-outline" onclick="resetHours()">Use clinic hours</button>
+        <button type="button" class="btn btn-outline" onclick="closeHours()">Cancel</button>
+        <button type="button" class="btn" onclick="saveHours()">Save</button>
+      </div>
+    </div>
   </div>
 
   <div class="modal-overlay" id="loginOverlay">
@@ -164,6 +178,7 @@
           <td><img src="${s.photoUrl}" alt="${s.name}" style="width:44px; height:44px; border-radius:50%; object-fit:cover;" onerror="this.style.opacity=0.2"></td>
           <td>${s.name}</td>
           <td>${s.treatments.map((t) => t.treatment.name).join(", ") || "—"}</td>
+          <td>${hoursCell(s)}</td>
           <td>${loginCell(s)}</td>
           <td style="white-space:nowrap;">
             <button class="btn btn-outline btn-small" onclick="editSpecialist('${s.id}')">Edit</button>
@@ -173,6 +188,48 @@
       `).join("");
       window._specialists = specialists;
     }
+
+    // Working hours drive automatic assignment of new booking requests (Central Time).
+    const DAYS = [["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"], ["sun", "Sunday"]];
+    function hoursCell(s) {
+      const h = s.workingHours || {};
+      const parts = DAYS.filter(([k]) => h[k]).map(([k, label]) => `${label.slice(0, 3)} ${h[k].start}-${h[k].end}`);
+      return `<span style="font-size:0.82rem;">${parts.join("<br>") || "No working days"}</span><br>
+        <span style="color:var(--text-muted); font-size:0.75rem;">${s.usesClinicHours ? "Clinic hours" : "Custom hours"}</span><br>
+        <button class="btn btn-outline btn-small" onclick="openHours('${s.id}')">Edit hours</button>`;
+    }
+
+    let hoursFor = null;
+    window.openHours = (id) => {
+      const s = window._specialists.find((x) => x.id === id);
+      hoursFor = id;
+      document.getElementById("hoursTitle").textContent = "Working hours for " + s.name;
+      const h = s.workingHours || {};
+      document.getElementById("hoursRows").innerHTML = DAYS.map(([k, label]) => `
+        <div style="display:grid; grid-template-columns: 7rem 1fr 1fr; gap:0.5rem; align-items:center; margin-bottom:0.5rem;">
+          <label style="display:flex; gap:0.4rem; align-items:center; margin:0;"><input type="checkbox" data-day="${k}" ${h[k] ? "checked" : ""} style="width:auto;"> ${label}</label>
+          <input type="time" data-start="${k}" value="${h[k] ? h[k].start : "09:00"}">
+          <input type="time" data-end="${k}" value="${h[k] ? h[k].end : "17:00"}">
+        </div>`).join("");
+      document.getElementById("hoursError").classList.remove("show");
+      document.getElementById("hoursOverlay").classList.add("open");
+    };
+    window.closeHours = () => document.getElementById("hoursOverlay").classList.remove("open");
+    async function sendHours(hours) {
+      const err = document.getElementById("hoursError");
+      try {
+        await AdminAuth.authFetch(`/api/specialists/${hoursFor}/working-hours`, { method: "PUT", body: JSON.stringify({ hours }) });
+        closeHours(); loadSpecialists();
+      } catch (e) { err.textContent = e.message; err.classList.add("show"); }
+    }
+    window.saveHours = () => {
+      const hours = {};
+      document.querySelectorAll("[data-day]").forEach((c) => {
+        if (c.checked) hours[c.dataset.day] = { start: document.querySelector(`[data-start="${c.dataset.day}"]`).value, end: document.querySelector(`[data-end="${c.dataset.day}"]`).value };
+      });
+      sendHours(hours);
+    };
+    window.resetHours = () => { if (confirm("Use the clinic's standard hours for this specialist?")) sendHours(null); };
 
     function loginCell(s) {
       const l = s.login || { exists: false };
