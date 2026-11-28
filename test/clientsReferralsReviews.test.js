@@ -81,6 +81,14 @@ const register = (over = {}) => call("POST", "/api/account/register", { body: { 
 test("phone numbers match across formats", () => {
   for (const [a, b] of [["+1 (913) 555-0101", "913.555.0101"], ["1-913-555-0101", "9135550101"], ["913 555 0101", "(913)555-0101"], ["0019135550101", "913-555-0101"], ["+254 722 123 456", "254722123456"]]) assert.ok(phonesMatch(a, b), `${a} vs ${b}`);
   for (const [a, b] of [["913-555-0101", "913-555-0102"], ["", "913-555-0101"], ["555-0101", "913-555-0101"], [null, null], ["913-555-0101", "816-555-0101"]]) assert.ok(!phonesMatch(a, b), `${a} vs ${b}`);
+  // The same number typed with and without the country code must normalise the same way, including numbers
+  // that start with zeros (found by the live test, which used a 000 area code).
+  for (const [a, b] of [["+1 000.555.0191", "(000) 555-0191"], ["1-000-555-0191", "0005550191"], ["001 913 555 0101", "913-555-0101"], ["+1 (913) 555-0101", "9135550101"]]) {
+    assert.equal(normalizePhone(a), normalizePhone(b), `${a} vs ${b}`);
+    assert.ok(phonesMatch(a, b), `${a} vs ${b}`);
+  }
+  assert.equal(normalizePhone("0005550191"), "0005550191");
+  assert.equal(normalizePhone("0019135550101"), "9135550101");
   assert.equal(normalizePhone("+1 (913) 555-0101"), "9135550101");
   assert.equal(normalizePhone("abc"), "");
 });
