@@ -15,6 +15,7 @@ const { describeError } = require("../lib/safeLog");
 
 const { sendEmail } = require("../lib/email");
 const { notifyNewRequest, notifySpecialistAssigned } = require("../lib/staffNotify");
+const { notifyRequestReceived } = require("../lib/customerNotify");
 const {
   bookingToEmailData, confirmationEmail, declineEmail, reminderEmail,
 } = require("../lib/emailTemplates");
@@ -79,7 +80,7 @@ router.post("/", requireAuth, requireRole("CLIENT"), async (req, res) => {
   });
   if (!client) return res.status(401).json({ error: "Please log in again to book." });
   const treatment = typeof treatmentId === "string"
-    ? await prisma.treatment.findUnique({ where: { id: treatmentId }, select: { id: true } })
+    ? await prisma.treatment.findUnique({ where: { id: treatmentId }, select: { id: true, name: true } })
     : null;
   if (!treatment) return res.status(400).json({ error: "Please choose a treatment." });
   const guestName = `${client.firstName} ${client.lastName}`.trim();
@@ -138,6 +139,9 @@ router.post("/", requireAuth, requireRole("CLIENT"), async (req, res) => {
   // Tell the Booking Queue team. Not awaited: the lead is already saved, and
   // email delays or failures must never slow or break the visitor's request.
   notifyNewRequest(booking).catch((err) => console.error("[email] NEW_REQUEST_STAFF:", err.message));
+
+  // Tell the client we have their request (treatment and time only, no health information). Not awaited either.
+  notifyRequestReceived(booking, client, treatment.name).catch((err) => console.error("[email] REQUEST_RECEIVED:", err.message));
 
   // Record who referred them, if they said and none is on file yet. Never blocks or fails the booking.
   if (referral) {

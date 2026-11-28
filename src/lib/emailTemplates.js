@@ -278,6 +278,38 @@ function campaignEmail(d) {
 }
 
 // Customer email when an appointment moves. d: { name, treatmentName, specialistName, oldDatetime, newDatetime }
+// d: { name }. Sent once, when a client creates an account.
+function welcomeEmail(d) {
+  return {
+    subject: "Welcome to AuraMed",
+    html: layout({
+      preheader: "Your account is ready.",
+      heading: "Welcome to AuraMed",
+      bodyHtml: `<p style="margin:0 0 8px;">Hello ${esc(firstName(d.name))},</p>
+      <p style="margin:0 0 8px;">Thank you for creating your account with us. We are delighted to have you, and we look forward to caring for you.</p>
+      <p style="margin:0;">When you are ready, you can choose a treatment and request a time that suits you.</p>
+      ${button(`${siteBase()}/appointment.html`, "Book an appointment")}`,
+    }),
+  };
+}
+
+// d: { name, treatmentName, requestedDatetime }. Only the treatment and the requested time, never health details.
+function requestReceivedEmail(d) {
+  return {
+    subject: "We've received your request",
+    html: layout({
+      preheader: "We will confirm your appointment shortly.",
+      heading: "We've received your request",
+      bodyHtml: `<p style="margin:0 0 8px;">Hello ${esc(firstName(d.name))},</p>
+      <p style="margin:0;">Thank you for your request. We have it, and these are the details you sent us:</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" style="margin:18px 0;border-left:3px solid ${GOLD};width:100%;"><tbody>${
+        row("Treatment", esc(d.treatmentName || "Your treatment")) + row("Requested", esc(centralStamp(d.requestedDatetime)))
+      }</tbody></table>
+      <p style="margin:0;">We will confirm your appointment shortly, and you will receive another email from us once it is confirmed.</p>`,
+    }),
+  };
+}
+
 function rescheduledEmail(d) {
   const oldW = formatWhen(d.oldDatetime);
   return {
@@ -315,5 +347,5 @@ module.exports = {
   confirmationEmail, declineEmail, reminderEmail, testEmail,
   newRequestStaffEmail, bookingAssignedSpecialistEmail,
   passwordResetEmail, rescheduledEmail, rescheduledStaffEmail, reviewRequestEmail,
-  campaignEmail,
+  campaignEmail, welcomeEmail, requestReceivedEmail,
 };

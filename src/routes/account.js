@@ -15,6 +15,7 @@ const { notifyRescheduled } = require("../lib/rescheduleNotify");
 const questionnaire = require("../lib/questionnaire");
 const referrals = require("../lib/referrals");
 const { describeError } = require("../lib/safeLog");
+const { notifyWelcome } = require("../lib/customerNotify");
 
 const router = express.Router();
 const asClient = [requireAuth, requireRole("CLIENT")];
@@ -72,6 +73,8 @@ router.post("/register", async (req, res) => {
     try { await referrals.recordReferral(member.id, referral); }
     catch (err) { console.error("[referral] could not record:", describeError(err)); }
   }
+  // Welcome email. Not awaited: the account exists already, and email must never slow or fail registration.
+  notifyWelcome(member).catch((err) => console.error("[email] WELCOME:", describeError(err)));
   res.status(201).json({ id: member.id, email: member.email, token: issueToken(member.id) });
 });
 

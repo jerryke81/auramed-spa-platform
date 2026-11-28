@@ -717,3 +717,15 @@ Source: the client's spec. Logic in `src/lib/autoAssign.js` (`pickSpecialist`), 
   There is no re-subscribe button yet.
 - Migration `20261204090000_email_campaign`: two columns on `Member`, and the tables `EmailCampaign`, `CampaignRun`,
   `CampaignSend`. Tests: `test/emailCampaign.test.js` (mocked Brevo, no real mail).
+
+## Welcome and "request received" emails (added 2026-12-05)
+- Two customer emails in `src/lib/customerNotify.js`, built from `welcomeEmail` and `requestReceivedEmail` in
+  `src/lib/emailTemplates.js` (same layout, clinic block and button style as the other emails), sent through `sendEmail`.
+- `WELCOME` ("Welcome to AuraMed", book button to `/appointment.html`): sent at the end of `POST /api/account/register`,
+  only after the account exists.
+- `REQUEST_RECEIVED` ("We've received your request"): sent after `POST /api/bookings` saves the request. Shows the treatment
+  and the requested time as `centralStamp()` ("dd/mm/yyyy, h:mm AM/PM CT"), says the clinic will confirm shortly and that
+  another email follows once confirmed. It never carries notes, questionnaire answers or any health information.
+- Both go only to the client's own email, are logged in `EmailLog`, respect `EMAIL_ENABLED` (SKIPPED when off), are not
+  awaited and never throw, so registration and booking cannot be slowed or failed by email. Both types are in the Email Log
+  filter. No migration (`EmailLog.type` is a plain string). Tests: `test/customerEmails.test.js` (mocked Brevo, no real mail).
