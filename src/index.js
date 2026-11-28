@@ -18,7 +18,10 @@ app.use("/api/treatments", require("./routes/treatments"));
 app.use("/api/specialists", require("./routes/specialists"));
 app.use("/api/products", require("./routes/products"));
 app.use("/api/bookings", require("./routes/bookings"));
-app.use("/api/members", require("./routes/members"));
+app.use("/api/account", require("./routes/account"));
+app.use("/api/members", require("./routes/members")); // legacy alias of /api/account
+app.use("/api/clients", require("./routes/clients"));
+app.use("/api/memberships", require("./routes/memberships"));
 app.use("/api/staff", require("./routes/staff"));
 app.use("/api/payments", require("./routes/payments"));
 app.use("/api/admin", require("./routes/admin"));

@@ -13,7 +13,7 @@ const POINTS_PER_VISIT = 10;
 router.get("/", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), async (req, res) => {
   const members = await prisma.member.findMany({
     where: { loyaltyPoints: { gt: 0 } },
-    select: { id: true, firstName: true, lastName: true, email: true, membershipTier: true, loyaltyPoints: true },
+    select: { id: true, firstName: true, lastName: true, email: true, loyaltyPoints: true },
     orderBy: { loyaltyPoints: "desc" },
   });
   res.json(members);

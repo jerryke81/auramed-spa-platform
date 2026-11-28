@@ -123,7 +123,7 @@ model Member {
   emergencyContactName          String
   emergencyContactRelationship  String
   emergencyContactPhone         String
-  membershipTier                String   // SILVER | GOLD | PLATINUM | VIP | NOT_SURE
+  membershipTier                String?  // LEGACY sign-up preference, no longer collected or used. Paid membership lives in the Membership table.
   marketingOptIn                Boolean
   agreedToTerms                 Boolean
   loyaltyPoints                 Int      @default(0)
@@ -132,6 +132,8 @@ model Member {
   bookings            Booking[]
   orders              Order[]
   loyaltyTransactions LoyaltyTransaction[]
+  memberships         Membership[]
+  membershipAudits    MembershipAudit[]
 }
 
 // Booking = request-and-confirm model (see spec §4.9)
@@ -140,7 +142,7 @@ model Member {
 // vs pay-later -> client notified on the channel they used to request.
 model Booking {
   id                  String         @id @default(cuid())
-  memberId            String?
+  memberId            String         // every booking belongs to a logged-in client
   guestName           String?
   guestEmail          String?
   guestPhone          String?
@@ -155,7 +157,7 @@ model Booking {
   createdAt           DateTime       @default(now())
   confirmedAt         DateTime?
 
-  member     Member?     @relation(fields: [memberId], references: [id])
+  member     Member      @relation(fields: [memberId], references: [id])
   treatment  Treatment   @relation(fields: [treatmentId], references: [id])
   specialist Specialist? @relation(fields: [specialistId], references: [id])
   payment    Payment?
@@ -166,12 +168,12 @@ model Booking {
 
 model Order {
   id        String      @id @default(cuid())
-  cartToken String?     // persistent guest cart token (cookie-based)
-  memberId  String?
+  cartToken String?     // legacy guest cart token, only used once to adopt an old cookie cart on login
+  memberId  String      // every cart/order belongs to a logged-in client
   status    String      @default("pending")
   createdAt DateTime    @default(now())
 
-  member  Member?     @relation(fields: [memberId], references: [id])
+  member  Member      @relation(fields: [memberId], references: [id])
   items   OrderItem[]
   payment Payment?
 }
@@ -306,4 +308,78 @@ model EmailLog {
 
   @@index([bookingId])
   @@index([createdAt])
+}
+
+// ---- Memberships --------------------------------------------------------
+// Everyone who registers is a client (Member row). A MEMBER is a client with a
+// paid, unexpired Membership. "Member" is never stored on the client: it is
+// derived from Membership.expiresAt at read time (src/lib/membership.js).
+
+// One row per package price. Editable by Super Admin (Membership Fees page).
+model MembershipFee {
+  id        String   @id @default(cuid())
+  tier      String   // PREMIUM | VIP
+  months    Int      // 1 | 3 | 6 | 12
+  priceUsd  Decimal  @db.Decimal(10, 2)
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([tier, months])
+}
+
+// Per-tier text shown to logged-in clients. Empty until the client supplies it.
+model MembershipTier {
+  tier       String   @id // PREMIUM | VIP
+  privileges String   @db.Text
+  updatedAt  DateTime @default(now()) @updatedAt
+}
+
+// A purchase of a package. status: PENDING (waiting for payment) | ACTIVE
+// (paid; counts while startsAt <= now < expiresAt) | CANCELLED.
+// A renewal while still active gets startsAt = the current expiry.
+// priceUsd is a snapshot taken at purchase time.
+model Membership {
+  id            String    @id @default(cuid())
+  memberId      String
+  tier          String    // PREMIUM | VIP
+  months        Int
+  priceUsd      Decimal   @db.Decimal(10, 2)
+  status        String    @default("PENDING")
+  paymentMethod String    @default("MANUAL") // MANUAL | PAYPAL
+  paymentRef    String?   @unique            // PayPal order id
+  startsAt      DateTime?
+  expiresAt     DateTime?
+  activatedAt   DateTime?
+  activatedById String?   // AdminUser id, null when paid online
+  createdAt     DateTime  @default(now())
+
+  member Member            @relation(fields: [memberId], references: [id])
+  audits MembershipAudit[]
+
+  @@index([memberId])
+  @@index([status, expiresAt])
+}
+
+// Every change to a membership: who, when, old and new values.
+// actorType: CLIENT | ADMIN | SYSTEM. actorId is the Member or AdminUser id.
+model MembershipAudit {
+  id            String    @id @default(cuid())
+  membershipId  String
+  memberId      String
+  action        String    // CREATED | SUPERSEDED | ACTIVATED | PAID_ONLINE | EXTENDED | CANCELLED
+  actorType     String
+  actorId       String?
+  oldStatus     String?
+  newStatus     String?
+  oldTier       String?
+  newTier       String?
+  oldExpiresAt  DateTime?
+  newExpiresAt  DateTime?
+  note          String?   @db.Text
+  createdAt     DateTime  @default(now())
+
+  membership Membership @relation(fields: [membershipId], references: [id])
+  member     Member     @relation(fields: [memberId], references: [id])
+
+  @@index([membershipId])
+  @@index([memberId])
 }

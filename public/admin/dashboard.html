@@ -185,7 +185,7 @@
         // Confirmed: a percentage only when the server found both weeks have data.
         statCard("green", ICON.check, s.confirmed.value, "Confirmed (upcoming)", trendChip(s.confirmed.trend)),
         // Members: sign-ups this week, only when N > 0.
-        statCard("blue", ICON.user, s.members.value, "Members",
+        statCard("blue", ICON.user, s.members.value, "Clients",
           s.members.newThisWeek > 0 ? `<span class="stat-trend up">▲ ${s.members.newThisWeek} this week</span>` : ""),
       ];
       if (s.paymentsPending) cards.push(statCard("purple", ICON.card, moneyCents(s.paymentsPending.cents), "Payments Pending", trendChip(s.paymentsPending.trend), "color:var(--green)"));

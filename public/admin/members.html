@@ -16,46 +16,118 @@
       <div class="admin-header">
         <div>
           <h1>Members</h1>
-          <p>View and delete only — editing a member's profile isn't available by design (client spec)</p>
+          <p>Clients with an active paid package. Everyone else who has registered is under Clients.</p>
         </div>
       </div>
 
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Name</th><th>Email</th><th>Membership Tier</th><th>Joined</th><th></th></tr></thead>
-          <tbody id="rows"></tbody>
-        </table>
+      <div id="pendingBlock" style="display:none; margin-bottom:2rem;">
+        <h2 style="font-family:'Playfair Display',serif; font-weight:500; font-size:1.1rem; margin-bottom:0.75rem;">Waiting for payment</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Client</th><th>Package</th><th>Price</th><th>Requested</th><th></th></tr></thead>
+          <tbody id="pendingRows"></tbody>
+        </table></div>
       </div>
-      <div class="empty-state" id="emptyState" style="display:none">No members yet.</div>
+
+      <h2 style="font-family:'Playfair Display',serif; font-weight:500; font-size:1.1rem; margin-bottom:0.75rem;">Active members</h2>
+      <div class="table-wrap"><table>
+        <thead><tr id="activeHead"></tr></thead>
+        <tbody id="activeRows"></tbody>
+      </table></div>
+      <div class="empty-state" id="activeEmpty" style="display:none">No active members right now.</div>
+
+      <h2 style="font-family:'Playfair Display',serif; font-weight:500; font-size:1.1rem; margin:2rem 0 0.75rem;">Expired in the last <span id="days">30</span> days</h2>
+      <div class="table-wrap"><table>
+        <thead><tr id="expHead"></tr></thead>
+        <tbody id="expRows"></tbody>
+      </table></div>
+      <div class="empty-state" id="expEmpty" style="display:none">None.</div>
     </main>
   </div>
 
   <script src="/admin/admin.js"></script>
   <script>
-    AdminAuth.requireAuth(["SUPER_ADMIN"]);
+    AdminAuth.requireAuth(["SUPER_ADMIN", "STAFF"]);
     AdminAuth.renderSidebar("members.html");
+    const isSuper = AdminAuth.getRole() === "SUPER_ADMIN";
+    const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-    async function loadMembers() {
-      const members = await AdminAuth.authFetch("/api/members");
-      document.getElementById("emptyState").style.display = members.length ? "none" : "block";
-      document.getElementById("rows").innerHTML = members.map((m) => `
-        <tr>
-          <td>${m.firstName} ${m.lastName}</td>
-          <td>${m.email}</td>
-          <td>${m.membershipTier}</td>
-          <td>${AdminAuth.formatDate(m.createdAt)}</td>
-          <td><button class="btn btn-danger btn-small" onclick="deleteMember('${m.id}')">Delete</button></td>
-        </tr>
-      `).join("");
+    // Staff see name, tier and dates. Only Super Admin sees contact details and can act.
+    const head = "<th>Name</th>" + (isSuper ? "<th>Email</th><th>Phone</th>" : "") + "<th>Tier</th><th>Start</th><th>Expiry</th><th>Days left</th>" + (isSuper ? "<th></th>" : "");
+    document.getElementById("activeHead").innerHTML = head;
+    document.getElementById("expHead").innerHTML = head;
+
+    function row(m, withActions) {
+      return `<tr>
+        <td>${esc(m.name)}</td>
+        ${isSuper ? `<td>${esc(m.email)}</td><td>${esc(m.mobile)}</td>` : ""}
+        <td>${esc(m.tier)} (${m.months} mo)</td>
+        <td>${AdminAuth.formatDate(m.startsAt)}</td>
+        <td>${AdminAuth.formatDate(m.expiresAt)}</td>
+        <td>${m.daysLeft}</td>
+        ${isSuper ? `<td style="white-space:nowrap;">${withActions
+          ? `<button class="btn btn-outline btn-small" onclick="extend('${m.membershipId}')">Extend</button>
+             <button class="btn btn-danger btn-small" onclick="cancelM('${m.membershipId}')">Cancel</button>`
+          : `<button class="btn btn-outline btn-small" onclick="extend('${m.membershipId}')">Extend</button>`}
+          <button class="btn btn-outline btn-small" onclick="history_('${m.membershipId}')">History</button></td>` : ""}
+      </tr>`;
     }
 
-    window.deleteMember = async (id) => {
-      if (!confirm("Delete this member? This can't be undone and can't be reversed by editing.")) return;
-      await AdminAuth.authFetch(`/api/members/${id}`, { method: "DELETE" });
-      loadMembers();
+    async function load() {
+      const d = await AdminAuth.authFetch("/api/memberships/members");
+      document.getElementById("days").textContent = d.expiredRecentlyDays;
+      document.getElementById("activeRows").innerHTML = d.active.map((m) => row(m, true)).join("");
+      document.getElementById("activeEmpty").style.display = d.active.length ? "none" : "block";
+      document.getElementById("expRows").innerHTML = d.expiredRecently.map((m) => row(m, false)).join("");
+      document.getElementById("expEmpty").style.display = d.expiredRecently.length ? "none" : "block";
+
+      if (isSuper && d.pending) {
+        document.getElementById("pendingBlock").style.display = d.pending.length ? "block" : "none";
+        document.getElementById("pendingRows").innerHTML = d.pending.map((p) => `<tr>
+          <td>${esc(p.name)}<br><span style="color:var(--text-muted); font-size:0.78rem;">${esc(p.email)} · ${esc(p.mobile)}</span></td>
+          <td>${esc(p.tier)} (${p.months} mo)</td>
+          <td>$${p.priceUsd.toFixed(2)}</td>
+          <td>${AdminAuth.formatDate(p.requestedAt)}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-small" onclick="activate('${p.membershipId}')">Mark paid and activate</button>
+            <button class="btn btn-danger btn-small" onclick="cancelM('${p.membershipId}')">Cancel</button>
+          </td></tr>`).join("");
+      }
+    }
+
+    async function act(path, body, okMsg) {
+      try { await AdminAuth.authFetch(path, { method: "POST", body: JSON.stringify(body || {}) }); if (okMsg) alert(okMsg); }
+      catch (e) { alert(e.message); }
+      load();
+    }
+    window.activate = (id) => {
+      if (!confirm("Confirm payment has been received. Membership starts now (or at the end of the current one if this is a renewal).")) return;
+      act(`/api/memberships/${id}/activate`, {}, "Membership activated.");
+    };
+    window.extend = (id) => {
+      const v = prompt("Extend by how many days? Use a negative number to shorten.", "30");
+      if (v === null) return;
+      const days = parseInt(v, 10);
+      if (!days) return alert("Please enter a whole number of days.");
+      const note = prompt("Why is this change needed? (saved in the history)");
+      if (!note) return;
+      act(`/api/memberships/${id}/extend`, { days, note });
+    };
+    window.cancelM = (id) => {
+      const note = prompt("Cancel this membership now. Why? (saved in the history)");
+      if (!note) return;
+      act(`/api/memberships/${id}/cancel`, { note });
+    };
+    window.history_ = async (id) => {
+      try {
+        const rows = await AdminAuth.authFetch(`/api/memberships/${id}/audit`);
+        alert(rows.length ? rows.map((a) =>
+          `${AdminAuth.formatDateTime(a.createdAt)}  ${a.action}  by ${a.actorType}` +
+          (a.oldExpiresAt || a.newExpiresAt ? `  expiry ${a.oldExpiresAt ? AdminAuth.formatDate(a.oldExpiresAt) : "-"} to ${a.newExpiresAt ? AdminAuth.formatDate(a.newExpiresAt) : "-"}` : "") +
+          (a.note ? `  (${a.note})` : "")).join("\n") : "No history yet.");
+      } catch (e) { alert(e.message); }
     };
 
-    loadMembers();
+    load();
   </script>
 </body>
 </html>

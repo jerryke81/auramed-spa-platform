@@ -109,26 +109,18 @@
       </div>
       <div class="field"><label>Phone Number</label><input type="tel" id="emergencyContactPhone" required></div>
 
-      <h2>Membership & Preferences</h2>
-      <div class="field">
-        <label>Membership Tier Preference</label>
-        <select id="membershipTier" required>
-          <option value="NOT_SURE">Not sure yet</option>
-          <option value="SILVER">Silver</option>
-          <option value="GOLD">Gold</option>
-          <option value="PLATINUM">Platinum</option>
-          <option value="VIP">VIP</option>
-        </select>
-      </div>
+      <h2>Preferences</h2>
       <div class="inline-check"><input type="checkbox" id="marketingOptIn"><label for="marketingOptIn">I'd like to receive promotions and updates</label></div>
       <div class="inline-check"><input type="checkbox" id="agreedToTerms" required><label for="agreedToTerms">I agree to the Terms of Service and Privacy Policy, and understand certain treatments may require disclosure of medical conditions</label></div>
 
       <button type="submit" id="submitBtn">Create Account</button>
     </form>
-    <p class="login-link">Already have an account? <a href="/account/login.html">Log in</a></p>
+    <p class="login-link">Already have an account? <a href="/account/login.html" id="loginLink">Log in</a></p>
   </div>
 
+  <script src="/account/account.js"></script>
   <script>
+    document.getElementById("loginLink").href = MemberAuth.loginUrl(MemberAuth.currentRedirectParam());
     // NOTE: profile photo upload is intentionally omitted for now — the
     // upload endpoint (POST /api/uploads) is Super-Admin-only, so members
     // can't use it as-is. Adding a member-accessible upload path is a
@@ -152,7 +144,7 @@
       const interestedServices = Array.from(document.querySelectorAll("#interestedServices input:checked")).map(el => el.value);
 
       try {
-        const res = await fetch("/api/members/register", {
+        const res = await fetch("/api/account/register", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -171,14 +163,19 @@
             emergencyContactName: document.getElementById("emergencyContactName").value,
             emergencyContactRelationship: document.getElementById("emergencyContactRelationship").value,
             emergencyContactPhone: document.getElementById("emergencyContactPhone").value,
-            membershipTier: document.getElementById("membershipTier").value,
             marketingOptIn: document.getElementById("marketingOptIn").checked,
             agreedToTerms: document.getElementById("agreedToTerms").checked,
           }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Registration failed");
-        window.location.href = "/account/login.html?registered=1";
+        // Registration also logs the client in, so they can carry straight on.
+        if (data.token) {
+          MemberAuth.setSession(data.token);
+          window.location.href = MemberAuth.currentRedirectParam() || "/account/dashboard.html";
+        } else {
+          window.location.href = "/account/login.html?registered=1";
+        }
       } catch (e2) {
         err.textContent = e2.message;
         err.style.display = "block";

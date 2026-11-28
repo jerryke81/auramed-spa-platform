@@ -35,20 +35,20 @@
       </article>`;
   }
 
-  // Cart wiring uses the persistent guest-cart endpoints already built on the
-  // backend (see src/routes/products.js). No cart UI/counter yet — this just
-  // confirms the item was added.
+  // The cart belongs to a logged-in client (no guest cart). Logged-out visitors
+  // are sent to log in or register and come straight back to this page.
+  // No cart UI/counter yet: this just confirms the item was added.
   window.addToCart = async function (productId) {
+    if (!MemberAuth.requireAuth()) return;
     try {
-      await fetch("/api/products/cart/add", {
+      await MemberAuth.authFetch("/api/products/cart/add", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
         body: JSON.stringify({ productId, quantity: 1 }),
       });
-      alert("Added to cart.");
+      alert("Added to your cart.");
     } catch (err) {
-      alert("Couldn't add to cart — please try again.");
+      if (err.sessionEnded) return MemberAuth.goToLogin();
+      alert("We could not add that to your cart. Please try again.");
     }
   };
 

@@ -16,17 +16,17 @@
       <div class="admin-header">
         <div>
           <h1>Loyalty Points</h1>
-          <p>Members earn 10 points per confirmed visit. Redeem manually once a discount has been applied.</p>
+          <p>Clients earn 10 points per confirmed visit. Redeem manually once a discount has been applied.</p>
         </div>
       </div>
 
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Member</th><th>Tier</th><th>Points Balance</th><th></th></tr></thead>
+          <thead><tr><th>Client</th><th>Points Balance</th><th></th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
-      <div class="empty-state" id="emptyState" style="display:none">No members with a points balance yet.</div>
+      <div class="empty-state" id="emptyState" style="display:none">No clients with a points balance yet.</div>
     </main>
   </div>
 
@@ -38,7 +38,7 @@
       <form id="form">
         <input type="hidden" id="redeemMemberId">
         <div class="form-group">
-          <label>Member's current balance</label>
+          <label>Client's current balance</label>
           <input type="text" id="currentBalance" disabled>
         </div>
         <div class="form-group">
@@ -68,7 +68,6 @@
       document.getElementById("rows").innerHTML = members.map((m) => `
         <tr>
           <td>${m.firstName} ${m.lastName}<br><span style="color:var(--text-muted); font-size:0.78rem;">${m.email}</span></td>
-          <td>${m.membershipTier}</td>
           <td style="font-weight:600; color:var(--accent);">${m.loyaltyPoints}</td>
           <td><button class="btn btn-small" onclick="openRedeem('${m.id}', ${m.loyaltyPoints})">Redeem</button></td>
         </tr>

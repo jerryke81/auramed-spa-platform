@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Membership Fees | AuraMed Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <link rel="stylesheet" href="/admin/admin-shell.css">
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+    <main class="admin-main">
+      <div class="admin-header">
+        <div>
+          <h1>Membership Fees</h1>
+          <p>Prices in USD for each package and length. A change applies to new purchases only: requests already waiting keep the price they were made at.</p>
+        </div>
+        <button class="btn" id="save">Save changes</button>
+      </div>
+
+      <div id="msg" style="display:none; margin-bottom:1rem; padding:0.75rem 1rem; border-radius:8px; font-size:0.88rem;"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead id="head"></thead>
+          <tbody id="grid"></tbody>
+        </table>
+      </div>
+
+      <h2 style="font-family:'Playfair Display',serif; font-weight:500; font-size:1.1rem; margin:2rem 0 0.25rem;">Privileges</h2>
+      <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:1rem;">Shown to logged-in clients on the membership page. Leave empty until the list is agreed.</p>
+      <div id="priv"></div>
+    </main>
+  </div>
+
+  <script src="/admin/admin.js"></script>
+  <script>
+    AdminAuth.requireAuth(["SUPER_ADMIN"]);
+    AdminAuth.renderSidebar("membership-fees.html");
+    let cfg = null;
+
+    function show(ok, text) {
+      const el = document.getElementById("msg");
+      el.textContent = text; el.style.display = "block";
+      el.style.background = ok ? "#eef5ee" : "#fbeeee"; el.style.border = "1px solid " + (ok ? "#3c7a4f" : "#a83c3c");
+    }
+
+    async function load() {
+      cfg = await AdminAuth.authFetch("/api/memberships/fees");
+      document.getElementById("head").innerHTML = "<tr><th>Package</th>" + cfg.durations.map((m) => `<th>${m} month${m === 1 ? "" : "s"}</th>`).join("") + "</tr>";
+      document.getElementById("grid").innerHTML = cfg.tiers.map((t) => `<tr><td><strong>${t}</strong></td>` +
+        cfg.durations.map((m) => {
+          const f = cfg.fees.find((x) => x.tier === t && x.months === m);
+          return `<td><input data-tier="${t}" data-months="${m}" inputmode="decimal" value="${f ? f.priceUsd : ""}" style="width:7rem; padding:0.5rem; border:1px solid var(--border); border-radius:6px;"></td>`;
+        }).join("") + "</tr>").join("");
+      document.getElementById("priv").innerHTML = cfg.tiers.map((t) => `
+        <div class="form-group"><label>${t} privileges</label>
+        <textarea data-priv="${t}" rows="4" maxlength="5000">${cfg.privileges[t].replace(/&/g, "&amp;").replace(/</g, "&lt;")}</textarea></div>`).join("");
+    }
+
+    document.getElementById("save").addEventListener("click", async () => {
+      const fees = [...document.querySelectorAll("input[data-tier]")].map((i) => ({ tier: i.dataset.tier, months: Number(i.dataset.months), priceUsd: i.value.trim() }));
+      const privileges = {};
+      document.querySelectorAll("textarea[data-priv]").forEach((t) => { privileges[t.dataset.priv] = t.value; });
+      try {
+        await AdminAuth.authFetch("/api/memberships/fees", { method: "PUT", body: JSON.stringify({ fees, privileges }) });
+        show(true, "Saved.");
+        load();
+      } catch (e) { show(false, e.message); }
+    });
+
+    load();
+  </script>
+</body>
+</html>

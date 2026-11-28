@@ -26,20 +26,23 @@
 <body>
   <div class="card">
     <h1>Welcome Back</h1>
-    <p class="subtitle">Log in to book faster and track your loyalty points</p>
-    <p class="success" id="successMsg" style="display:none;">Account created — log in below.</p>
+    <p class="subtitle" id="needLogin" style="display:none;color:#1c2b24;margin-bottom:0.5rem;">Please log in or create an account to continue.</p>
+    <p class="subtitle">Log in to book appointments, shop and manage your membership</p>
+    <p class="success" id="successMsg" style="display:none;">Your account is ready. Please log in below.</p>
     <form id="form">
       <div class="field"><label>Email</label><input type="email" id="email" required></div>
       <div class="field"><label>Password</label><input type="password" id="password" required></div>
       <button type="submit" id="submitBtn">Log In</button>
       <p class="error" id="err"></p>
     </form>
-    <p class="register-link">New here? <a href="/account/register.html">Create an account</a></p>
+    <p class="register-link">New here? <a href="/account/register.html" id="regLink">Create an account</a></p>
   </div>
 
   <script src="/account/account.js"></script>
   <script>
-    if (MemberAuth.isLoggedIn()) window.location.href = "/account/dashboard.html";
+    document.getElementById("regLink").href = MemberAuth.registerUrl(MemberAuth.currentRedirectParam());
+    if (MemberAuth.isLoggedIn()) window.location.href = MemberAuth.currentRedirectParam() || "/account/dashboard.html";
+    if (MemberAuth.currentRedirectParam()) document.getElementById("needLogin").style.display = "block";
     if (new URLSearchParams(window.location.search).get("registered")) {
       document.getElementById("successMsg").style.display = "block";
     }
@@ -53,7 +56,7 @@
       btn.textContent = "Logging in...";
 
       try {
-        const res = await fetch("/api/members/login", {
+        const res = await fetch("/api/account/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -64,9 +67,9 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Login failed");
         MemberAuth.setSession(data.token);
-        // If they arrived here mid-booking, send them back to finish it.
-        const redirect = new URLSearchParams(window.location.search).get("redirect");
-        window.location.href = redirect || "/account/dashboard.html";
+        // If they arrived here mid-booking or mid-shop, send them back to finish it
+        // (same-site paths only, so a crafted link cannot send them elsewhere).
+        window.location.href = MemberAuth.currentRedirectParam() || "/account/dashboard.html";
       } catch (e2) {
         err.textContent = e2.message;
         err.style.display = "block";

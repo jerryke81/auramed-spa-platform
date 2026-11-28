@@ -137,7 +137,8 @@ const AdminAuth = (function () {
       { href: "enquiries.html", label: "Enquiries", icon: "chat", roles: BOTH },
     ] },
     { section: "Manage", items: [
-      { href: "members.html", label: "Members", icon: "user", roles: SUPER },
+      { href: "clients.html", label: "Clients", icon: "user", roles: SUPER },
+      { href: "members.html", label: "Members", icon: "award", roles: BOTH },
       { href: "staff.html", label: "Staff", icon: "users", roles: SUPER },
       { href: "specialists.html", label: "Specialists", icon: "heart", roles: SUPER },
       { href: "treatments.html", label: "Treatments", icon: "layers", roles: SUPER },
@@ -145,6 +146,7 @@ const AdminAuth = (function () {
     ] },
     { section: "Finance", items: [
       { href: "payments.html", label: "Payments", icon: "card", roles: SUPER },
+      { href: "membership-fees.html", label: "Membership Fees", icon: "card", roles: SUPER },
     ] },
     { section: "Growth", items: [
       { href: "reviews.html", label: "Reviews", icon: "star", roles: BOTH },

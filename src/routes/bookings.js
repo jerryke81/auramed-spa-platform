@@ -37,10 +37,11 @@ async function emailCustomer(bookingOrId, type, template, sentById) {
   }
 }
 
-// POST /api/bookings — member or guest submits a request (no specialist chosen yet)
-router.post("/", async (req, res) => {
+// POST /api/bookings — a logged-in client submits a request (no specialist chosen yet).
+// There is no guest booking: the booking always belongs to the client's account, and
+// the contact details stored on it come from that account, never from the request body.
+router.post("/", requireAuth, requireRole("CLIENT"), async (req, res) => {
   const {
-    memberId, guestName, guestEmail, guestPhone,
     treatmentId, requestedDatetime, requestedDate, requestedTime, notificationChannel, notes,
     referredByCode, // optional code entered at booking time
   } = req.body;
@@ -66,9 +67,22 @@ router.post("/", async (req, res) => {
     return res.status(400).json({ error: "That time has already passed. Please choose a date and time in the future." });
   }
 
+  const client = await prisma.member.findUnique({
+    where: { id: req.user.sub },
+    select: { id: true, firstName: true, lastName: true, email: true, mobile: true },
+  });
+  if (!client) return res.status(401).json({ error: "Please log in again to book." });
+  const treatment = typeof treatmentId === "string"
+    ? await prisma.treatment.findUnique({ where: { id: treatmentId }, select: { id: true } })
+    : null;
+  if (!treatment) return res.status(400).json({ error: "Please choose a treatment." });
+  const guestName = `${client.firstName} ${client.lastName}`.trim();
+  const guestEmail = client.email;
+  const guestPhone = client.mobile;
+
   const booking = await prisma.booking.create({
     data: {
-      memberId, guestName, guestEmail, guestPhone,
+      memberId: client.id, guestName, guestEmail, guestPhone,
       treatmentId, requestedDatetime: when,
       notificationChannel, notes,
       referredByCode: referredByCode || null,
@@ -94,8 +108,7 @@ router.post("/", async (req, res) => {
   }
 
   // Every booker becomes a potential referrer themselves. Give them a code
-  // if they (by email) don't already have one. Guests included, not just
-  // registered members, per the client's decision. Capture whichever code
+  // if they (by email) don't already have one. Capture whichever code
   // applies (existing or newly created) so the response can show it to them.
   let myReferralCode = null;
   const contactEmail = guestEmail || null;
@@ -116,7 +129,8 @@ router.post("/", async (req, res) => {
     }
   }
 
-  res.status(201).json({ ...booking, myReferralCode });
+  // Whitelisted response: the client gets back only what they need.
+  res.status(201).json({ id: booking.id, status: booking.status, requestedDatetime: booking.requestedDatetime, myReferralCode });
 });
 
 // GET /api/bookings — Super Admin/Staff, all bookings regardless of status

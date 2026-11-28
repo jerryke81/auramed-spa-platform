@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Details | AuraMed Spa & Wellness</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;0,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/account/account.css">
+</head>
+<body>
+  <div id="accountNav"></div>
+  <div class="wrap">
+    <h1>Your Details</h1>
+    <div class="card">
+      <div class="msg ok" id="ok" style="display:none;"></div>
+      <div class="msg err" id="err" style="display:none;"></div>
+      <form id="form">
+        <div class="field"><label for="firstName">First name</label><input id="firstName" required></div>
+        <div class="field"><label for="lastName">Last name</label><input id="lastName" required></div>
+        <div class="field"><label for="email">Email</label><input type="email" id="email" required></div>
+        <div class="field"><label for="mobile">Phone</label><input type="tel" id="mobile" required></div>
+        <p class="muted" style="margin-bottom:1rem;">If you change your email, use the new address the next time you log in.</p>
+        <button class="btn" type="submit" id="save">Save changes</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/account/account.js"></script>
+  <script>
+    if (MemberAuth.requireAuth()) MemberAuth.renderNav("profile");
+    const $ = (id) => document.getElementById(id);
+    function fill(me) {
+      $("firstName").value = me.firstName; $("lastName").value = me.lastName;
+      $("email").value = me.email; $("mobile").value = me.mobile;
+      MemberAuth.showName(me.firstName);
+    }
+    (async () => {
+      try { fill(await MemberAuth.authFetch("/api/account/me")); }
+      catch (e) { if (e.sessionEnded) MemberAuth.goToLogin("/account/profile.html"); }
+    })();
+
+    $("form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("ok").style.display = "none"; $("err").style.display = "none";
+      $("save").disabled = true;
+      try {
+        const me = await MemberAuth.authFetch("/api/account/profile", {
+          method: "PATCH",
+          body: JSON.stringify({ firstName: $("firstName").value, lastName: $("lastName").value, email: $("email").value, mobile: $("mobile").value }),
+        });
+        fill(me);
+        $("ok").textContent = "Your details have been saved."; $("ok").style.display = "block";
+      } catch (e2) {
+        if (e2.sessionEnded) return MemberAuth.goToLogin("/account/profile.html");
+        $("err").textContent = e2.message; $("err").style.display = "block";
+      }
+      $("save").disabled = false;
+    });
+  </script>
+</body>
+</html>

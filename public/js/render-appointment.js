@@ -1,12 +1,13 @@
 /**
  * Appointment request form — request-and-confirm model (see CLAUDE.md §Booking).
+ * Needs a logged-in client (no guest booking): see loadClient() below.
  * The client picks a treatment + preferred date/time only. No specialist
  * picker here by design — staff assign the specialist after the request
  * comes in (this page used to let clients pick a clinician directly, which
  * contradicted the confirmed flow — removed).
  *
- * Submits to POST /api/bookings as a guest booking (name/email/phone),
- * since there's no member login wired into this page yet.
+ * Submits to POST /api/bookings as the logged-in client. Name, email and phone
+ * come from their account on the server.
  */
 (function () {
   let treatments = [];
@@ -89,39 +90,37 @@
 
   let loggedInMember = null;
 
-  // Detects a logged-in member and shows a status banner — informational
-  // only, never a gate. A guest who ignores this experiences zero
-  // difference from before this feature existed (see CLAUDE.md — Loyalty).
-  async function checkMemberStatus() {
-    if (!MemberAuth.isLoggedIn()) {
-      document.getElementById("memberBanner").innerHTML = `
-        <div style="background:#faf5e6; border:1px solid #d4af37; border-radius:8px; padding:0.85rem 1rem; margin-bottom:1.5rem; font-size:0.85rem;">
-          <a href="/account/login.html?redirect=/appointment.html" style="color:#1c2b24; font-weight:600;">Log in</a>
-          or <a href="/account/register.html" style="color:#1c2b24; font-weight:600;">create an account</a>
-          to earn loyalty points on this visit.
-        </div>`;
-      return;
-    }
+  // Booking needs a logged-in client. Anyone else is sent to log in or register
+  // and brought straight back here, with the same query string, so the treatment
+  // they chose (?treatmentId=...) is still pre-selected.
+  async function loadClient() {
     try {
-      loggedInMember = await MemberAuth.authFetch("/api/members/me");
-      document.getElementById("memberBanner").innerHTML = `
-        <div style="background:#eef5ee; border:1px solid #3c7a4f; border-radius:8px; padding:0.85rem 1rem; margin-bottom:1.5rem; font-size:0.85rem;">
-          Booking as <strong>${loggedInMember.firstName} ${loggedInMember.lastName}</strong> —
-          you have ${loggedInMember.loyaltyPoints} loyalty points.
-          <a href="#" onclick="MemberAuth.logout(); return false;" style="color:#a83c3c;">Not you?</a>
-        </div>`;
-      // Pre-fill and lock the contact fields since we already know them
-      document.getElementById("first_name").value = loggedInMember.firstName;
-      document.getElementById("last_name").value = loggedInMember.lastName;
-      document.getElementById("email_address").value = loggedInMember.email;
+      loggedInMember = await MemberAuth.authFetch("/api/account/me");
     } catch (err) {
-      // Token expired or invalid — treat as logged out, don't block booking
+      MemberAuth.goToLogin();
+      return false;
     }
+    MemberAuth.showName(loggedInMember.firstName);
+    const m = loggedInMember.membership;
+    document.getElementById("memberBanner").innerHTML = `
+      <div style="background:#eef5ee; border:1px solid #3c7a4f; border-radius:8px; padding:0.85rem 1rem; margin-bottom:1.5rem; font-size:0.85rem;">
+        Booking as <strong>${MemberAuth.esc(loggedInMember.firstName)} ${MemberAuth.esc(loggedInMember.lastName)}</strong>${m.isMember ? ` (${MemberAuth.esc(m.tier)} member)` : ""}.
+        You have ${loggedInMember.loyaltyPoints} loyalty points.
+        <a href="/account/profile.html" style="color:#1c2b24;">Edit your details</a>
+      </div>`;
+    // Prefilled from the account. The server uses the account details, so these are read-only here.
+    const set = (id, v) => { const el = document.getElementById(id); el.value = v; el.readOnly = true; };
+    set("first_name", loggedInMember.firstName);
+    set("last_name", loggedInMember.lastName);
+    set("email_address", loggedInMember.email);
+    set("phone_number", loggedInMember.mobile);
+    return true;
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
+  document.addEventListener("DOMContentLoaded", async function () {
+    if (!MemberAuth.requireAuth()) return;
     loadTreatments();
-    checkMemberStatus();
+    if (!(await loadClient())) return;
 
     // Earliest selectable day is today in clinic time (Central), not the visitor's today.
     try {
@@ -159,29 +158,18 @@
       submitBtn.textContent = "Sending Request...";
 
       try {
-        const res = await fetch("/api/bookings", {
+        const result = await MemberAuth.authFetch("/api/bookings", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             treatmentId: selectedTreatment.id,
             // Raw clinic-local values: the server reads them as Central Time (America/Chicago).
             requestedDate: date,
             requestedTime: time,
             notificationChannel: document.getElementById("notification_channel").value,
-            guestName: `${document.getElementById("first_name").value} ${document.getElementById("last_name").value}`.trim(),
-            guestEmail: document.getElementById("email_address").value,
-            guestPhone: document.getElementById("phone_number").value,
             notes: document.getElementById("clinical_notes").value,
             referredByCode: document.getElementById("referral_code").value.trim().toUpperCase() || undefined,
-            memberId: loggedInMember ? loggedInMember.id : undefined,
           }),
         });
-
-        if (!res.ok) {
-          const problem = await res.json().catch(() => null);
-          throw new Error((problem && problem.error) || "Request failed — please try again.");
-        }
-        const result = await res.json(); // the booking creation response
 
         successBanner.innerHTML = `
           Your appointment request has been received. Our team will review it and
@@ -199,9 +187,10 @@
           ` : ""}
         `;
         successBanner.style.display = "block";
-        document.getElementById("appointmentForm").reset();
+        ["booking_date", "booking_time", "clinical_notes", "referral_code"].forEach((id) => { document.getElementById(id).value = ""; });
         submitBtn.textContent = "Request Sent";
       } catch (err) {
+        if (err.sessionEnded) return MemberAuth.goToLogin();
         errorBanner.textContent = err.message || "Something went wrong — please try again.";
         errorBanner.style.display = "block";
         submitBtn.disabled = false;

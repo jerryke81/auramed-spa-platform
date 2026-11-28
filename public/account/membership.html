@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Membership | AuraMed Spa & Wellness</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;0,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/account/account.css">
+</head>
+<body>
+  <div id="accountNav"></div>
+  <div class="wrap">
+    <h1>Membership</h1>
+    <div id="banner"></div>
+
+    <div class="card" id="statusCard"><p class="muted">Loading...</p></div>
+
+    <div class="card">
+      <h2 id="chooseTitle">Choose a package</h2>
+      <p class="muted" style="margin-bottom:1.25rem;">Pick a package and how long you would like it for. Your price is shown before you confirm.</p>
+      <div id="plans"></div>
+      <p id="blocked" class="msg note" style="display:none;"></p>
+      <div style="margin-top:1rem;">
+        <button class="btn" id="buy" disabled>Choose a package</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/account/account.js"></script>
+  <script>
+    if (MemberAuth.requireAuth()) MemberAuth.renderNav("membership");
+    const $ = (id) => document.getElementById(id);
+    const esc = MemberAuth.esc;
+    let data = null, pick = null; // pick = { tier, months, price }
+
+    function banner(kind, text) { $("banner").innerHTML = `<div class="msg ${kind}">${esc(text)}</div>`; }
+
+    const q = new URLSearchParams(location.search);
+    if (q.get("paid") === "1") banner("ok", "Thank you. Your payment is received and your membership is active.");
+    else if (q.get("paid") === "0") banner("err", "We could not confirm your payment. Nothing has been taken from you for this request. Please try again or contact us.");
+    else if (q.get("cancelled")) banner("note", "Payment was cancelled. Your request is saved, and you can choose again below.");
+
+    function statusHtml(m) {
+      if (m.state === "ACTIVE") {
+        const plan = data.plans.find((p) => p.tier === m.tier);
+        return `<h2>Your membership</h2>
+          <p><span class="badge member">${esc(m.tier)} MEMBER</span></p>
+          <div class="info-row"><span class="info-label">Member until</span><span>${MemberAuth.formatDate(m.expiresAt)}</span></div>
+          <div class="info-row"><span class="info-label">Days left</span><span>${m.daysLeft}</span></div>
+          <h2 style="margin-top:1.25rem;">Your privileges</h2>
+          <p class="muted" style="white-space:pre-wrap;">${plan && plan.privileges ? esc(plan.privileges) : "Your privileges will be listed here soon."}</p>`;
+      }
+      if (m.state === "PENDING") {
+        return `<h2>Your request</h2><p><span class="badge">WAITING FOR PAYMENT</span></p>
+          <p class="muted" style="margin-top:0.6rem;">${esc(m.pending.tier)} for ${m.pending.months} month${m.pending.months === 1 ? "" : "s"}, $${m.pending.priceUsd.toFixed(2)}. Our team will activate your membership once your payment is received.</p>`;
+      }
+      if (m.state === "EXPIRED") {
+        return `<h2>Your membership</h2><p class="muted">Your ${esc(m.tier)} membership ended on ${MemberAuth.formatDate(m.expiresAt)}. You are still one of our clients, and you can rejoin below at any time.</p>`;
+      }
+      return `<h2>Your membership</h2><p class="muted">You are not a member yet. Choose a package below.</p>`;
+    }
+
+    function render() {
+      const m = data.membership;
+      $("statusCard").innerHTML = statusHtml(m);
+      $("chooseTitle").textContent = m.state === "ACTIVE" ? "Renew your membership" : "Choose a package";
+      $("plans").innerHTML = data.plans.map((p) => `
+        <div class="plan">
+          <h3>${esc(p.tier)}</h3>
+          ${p.privileges ? `<div class="priv">${esc(p.privileges)}</div>` : ""}
+          <div class="durations">
+            ${p.prices.map((d) => d.priceUsd == null ? "" : `
+              <button type="button" class="dur" data-tier="${p.tier}" data-months="${d.months}" data-price="${d.priceUsd}">
+                <span class="p">$${d.priceUsd.toFixed(2)}</span><span class="m">${d.months} month${d.months === 1 ? "" : "s"}</span>
+              </button>`).join("")}
+          </div>
+        </div>`).join("");
+      document.querySelectorAll(".dur").forEach((b) => {
+        const otherTier = m.state === "ACTIVE" && b.dataset.tier !== m.tier;
+        if (otherTier) { b.disabled = true; b.style.opacity = "0.45"; b.style.cursor = "default"; }
+        b.addEventListener("click", () => {
+          if (b.disabled) return;
+          document.querySelectorAll(".dur").forEach((x) => x.classList.remove("on"));
+          b.classList.add("on");
+          pick = { tier: b.dataset.tier, months: Number(b.dataset.months), price: Number(b.dataset.price) };
+          $("buy").disabled = false;
+          $("buy").textContent = `${m.state === "ACTIVE" ? "Renew" : "Buy"} ${pick.tier} for ${pick.months} month${pick.months === 1 ? "" : "s"}: $${pick.price.toFixed(2)}`;
+        });
+      });
+      const blocked = $("blocked");
+      if (m.state === "ACTIVE") {
+        blocked.textContent = `You can renew ${m.tier} now and the time is added after your current end date. To switch to another package, choose it once your current one ends.`;
+        blocked.style.display = "block";
+      } else blocked.style.display = "none";
+    }
+
+    async function load() {
+      try { data = await MemberAuth.authFetch("/api/account/membership/plans"); render(); }
+      catch (e) { if (e.sessionEnded) MemberAuth.goToLogin("/account/membership.html"); else banner("err", e.message); }
+    }
+
+    $("buy").addEventListener("click", async () => {
+      if (!pick) return;
+      $("buy").disabled = true;
+      try {
+        const r = await MemberAuth.authFetch("/api/account/membership/purchase", { method: "POST", body: JSON.stringify({ tier: pick.tier, months: pick.months }) });
+        if (r.mode === "PAYPAL" && r.approvalUrl) { window.location.href = r.approvalUrl; return; }
+        banner("ok", r.message);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        pick = null; $("buy").textContent = "Choose a package";
+        await load();
+      } catch (e) {
+        if (e.sessionEnded) return MemberAuth.goToLogin("/account/membership.html");
+        banner("err", e.message); $("buy").disabled = false;
+      }
+    });
+
+    load();
+  </script>
+</body>
+</html>

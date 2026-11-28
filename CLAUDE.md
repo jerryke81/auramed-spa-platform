@@ -91,13 +91,18 @@ was one of the client's explicit complaints. They've been localized:
 3. Client is notified of the outcome via **whichever channel they used to
    submit the request** (email/SMS/WhatsApp/app) — store `notificationChannel`
    per booking and use it, don't default to email.
-4. **Guests can book and buy without registering.** Guest bookings/orders
-   store name/email/phone directly on the record (no Member row required).
-5. **Guest cart persists** across visits via a cookie token (`cartToken`) —
-   see `src/routes/products.js` cart endpoints. Don't make cart account-only.
-6. **Super Admin can view and delete members, but cannot edit them.** This is
-   intentional per the client — do not add a PUT/PATCH members endpoint
-   without explicit client sign-off.
+4. **No guest booking or guest checkout (changed 2026-11-28, client's written
+   spec).** Anyone who registers is a CLIENT. Booking and the shop cart require
+   a logged-in client; bookings and orders always have a `memberId`. The
+   name/email/phone columns on `Booking` (`guestName` etc.) remain as a snapshot
+   of the account details at booking time, filled in by the server from the
+   account, never from the request body. See "Clients, Members and Memberships".
+5. **The cart belongs to the client** (`Order.memberId`). A leftover guest
+   `cartToken` cookie cart is adopted into the account once on first cart use.
+6. **Super Admin can view and delete clients, but cannot edit them.** This is
+   intentional per the client — do not add a PUT/PATCH clients endpoint
+   without explicit client sign-off. (A client edits their own name, email and
+   phone at `PATCH /api/account/profile`.)
 7. **Specialist photo is a required field.**
 8. Treatment categories are a fixed enum: **Face, Skin, Body, Wellness.**
    Don't let admins free-type new categories.
@@ -105,11 +110,13 @@ was one of the client's explicit complaints. They've been localized:
 
 ## Roles
 - `SUPER_ADMIN` — full CRUD on treatments/products/specialists/staff, view+delete
-  members, sees all bookings/payments.
+  clients, manages memberships and fees, sees all bookings/payments.
 - `STAFF` — manages the booking queue (assign specialist, confirm/decline,
   send reminders), no CRUD on catalog content.
-- `MEMBER` — self-registers, books/buys, sees own history.
-- Guest — no account, can still book and buy (see rules 4–5 above).
+- `CLIENT` — anyone who self-registers (JWT role `CLIENT`; was `MEMBER`). Books,
+  shops, sees own history. A **member** is a client with an active paid package
+  (derived, never a stored flag).
+- No guests: booking and cart need a client login (rules 4–5 above).
 
 ## Conventions
 - Route files live in `src/routes/`, one file per resource, follow the pattern
@@ -234,8 +241,8 @@ no framework. Served by Express alongside everything else in `public/`.
 - Admin forms for Treatments and Products (and Specialists' `photoUrl`) now
   upload a real image file via `POST /api/uploads` instead of taking a
   plain-text path/URL — see "Image upload is now built" above.
-- Shop's "Add to Cart" calls the existing persistent-guest-cart endpoint
-  (`POST /api/products/cart/add`) and confirms via `alert()` — no cart
+- Shop's "Add to Cart" calls `POST /api/products/cart/add`, which now needs a client login (logged-out visitors are sent to log in and back)
+  and confirms via `alert()` — no cart
   page/counter UI yet, that's a separate piece of work.
 - **Homepage (`index.html`) "Our Products" carousel** was also still fully
   hardcoded (missed in the first wiring pass, caught by Gerald) — now wired
@@ -271,9 +278,10 @@ no framework. Served by Express alongside everything else in `public/`.
     on the page says explicitly "this is a request, not an instant booking."
   - Added the required `notificationChannel` selector (email/SMS/WhatsApp)
     — was missing entirely before, and the Booking model requires it.
-  - Submits to `POST /api/bookings` as a guest (name/email/phone) — no
-    member-login integration on this page yet, so it can't yet pre-fill or
-    attach to a logged-in member's account.
+  - Submits to `POST /api/bookings` as the logged-in client. The page sends
+    logged-out visitors to `/account/login.html?redirect=<this page + query>`
+    (so `?treatmentId=` survives), prefills name/email/phone read-only from the
+    account, and the server takes those details from the account.
   - **Resolved:** the "Special Treatment Concerns / Medical Notes" textarea
     now actually goes somewhere. Added `Booking.notes` (nullable String) to
     the schema, the POST /api/bookings route accepts and stores it, the
@@ -296,10 +304,10 @@ no framework. Served by Express alongside everything else in `public/`.
   staff approve each submitted review in admin → Reviews before it can show
   anywhere, protecting against bad-faith submissions. Public feed:
   `GET /api/reviews/public` (approved + rated only).
-- **ReferralCode / Referral models** — available to guests, not just
-  registered members (client decision, same reasoning as guest booking/cart).
-  Every booker who gives an email gets a code automatically on their first
-  booking (`POST /api/bookings`) if they don't already have one. Entering
+- **ReferralCode / Referral models** — logic unchanged by the client model
+  (name+phone referrals will be specified separately; do not change it before
+  then). Every booker (now always a logged-in client, email from the account)
+  gets a code automatically on their first booking (`POST /api/bookings`) if they don't already have one. Entering
   someone else's code at booking time (`Booking.referredByCode`, optional)
   creates a `Referral` row with `rewardStatus: PENDING`, which flips to
   `EARNED` automatically when that referred booking is confirmed. **The 10%
@@ -316,28 +324,23 @@ no framework. Served by Express alongside everything else in `public/`.
 ## Member Accounts & Loyalty Points
 - **Member registration/login now actually exist on the frontend** at
   `/account/register.html` and `/account/login.html` — the backend endpoints
-  (`POST /api/members/register`, `POST /api/members/login`) always existed,
+  (now `/api/account/*`; `/api/members/*` kept as an alias) always existed,
   but nothing on the frontend used them until this delta. A logged-in member
   gets `/account/dashboard.html` (points balance + basic profile) via a
   separate `MemberAuth` session helper (`public/account/account.js`) — its
   own token/localStorage key, distinct from `AdminAuth`, since members and
   admin staff are different roles with different login pages.
-- **Loyalty points are Member-only.** Flat 10 points per confirmed booking
+- **Loyalty points belong to clients (the `Member` table holds every client).** Flat 10 points per confirmed booking
   (`POINTS_PER_VISIT` in `src/routes/loyalty.js`), awarded automatically in
   `PATCH /api/bookings/:id/confirm` alongside the existing referral-reward
-  and review-creation logic — guest bookings (no `memberId`) are silently
-  skipped, same as the referral program's members-vs-guests split.
+  and review-creation logic.
   `Member.loyaltyPoints` is a denormalized running total; `LoyaltyTransaction`
   is the full audit ledger (positive = earned, negative = redeemed).
   **The discount itself is applied manually by staff** via admin →
   Loyalty Points (`POST /api/loyalty/:memberId/redeem`, requires a note) —
   no automated discount/payment logic, same pattern as referrals.
-- **Booking as a guest is still fully unaffected — this was a hard
-  requirement.** Login on `/appointment.html` is informational only: a
-  `#memberBanner` shows a "log in to earn points" nudge when logged out, or
-  "Booking as [name] — you have N points" when logged in, but never gates or
-  disables the guest fields. A logged-in member's booking additionally sends
-  `memberId`, which only affects whether points get awarded on confirm.
+- **Superseded 2026-11-28: guest booking no longer exists.** Every booking has a
+  `memberId`, so points are awarded on every confirmed booking.
 - **Note:** registration intentionally has no profile-photo upload yet — the
   upload endpoint (`POST /api/uploads`) is Super-Admin-only, so members can't
   use it as-is. A member-accessible upload path is a reasonable small
@@ -391,7 +394,8 @@ no framework. Served by Express alongside everything else in `public/`.
   Queue to assign one.
 
 ## Open items still pending client input (see spec §5)
-- Whether guest checkout requires at least email/phone capture before payment
+- Shop checkout: there is still no order-placement or payment step, only a
+  login-required cart. Needs a client decision before it is built.
 - Whether members can self-cancel a booking, or must go through staff
 - Logo, real photography assets, and the "Who We Are" page redesign direction
 - **Staff "Remind Client" email + the review-request-email overhaul —
@@ -413,3 +417,55 @@ no framework. Served by Express alongside everything else in `public/`.
 - `Specialist.email` is staff-only: public `GET /api/specialists` and `/:id` strip it; the admin page reads `GET /api/specialists/admin/all` (Super Admin).
 - Emails carry no customer phone, email or notes. Times use `centralStamp()` ("dd/mm/yyyy, h:mm AM/PM CT"). Link base is `ADMIN_SITE_URL` (default https://auramedspaandwellness.com).
 - Tests: `npm test` (node:test, mocked prisma and fetch) in `test/`.
+
+## Clients, Members and Memberships (added 2026-11-28)
+Source: the client's written spec. Model rules:
+- Anyone who registers is a **client** (the `Member` table and `memberId` columns keep
+  their old names to avoid a risky rename; "Client" is the UI and API wording).
+  Nobody books or shops without a client login. Registration returns a token, so
+  the client carries straight on. `?redirect=` is honoured on login and register
+  and only accepts same-site paths (`MemberAuth.safeRedirect`).
+- A **member** is a client with a paid, unexpired package. **Never store "member"
+  as a flag.** `src/lib/membership.js` derives state (`ACTIVE | PENDING | EXPIRED |
+  NONE`) from `Membership.status/startsAt/expiresAt` and the clock at read time, so
+  expiry is right even if no job runs. There is no scheduled job (an optional
+  tidy-up only).
+- Packages: `PREMIUM` and `VIP`, 1/3/6/12 months. Prices live in `MembershipFee`
+  (USD, `Decimal(10,2)`, seeded by the migration: PREMIUM 25/40/105/180, VIP
+  35/60/150/240) and are edited by Super Admin at admin > Membership Fees. Per-tier
+  `privileges` text lives in `MembershipTier` (empty until the client supplies it);
+  it is returned only by `GET /api/account/membership/plans` (logged-in clients) and
+  the admin fees page, never by a public route.
+- **Purchase** (`POST /api/account/membership/purchase`) always creates a `PENDING`
+  `Membership` at today's price. Payment adapter (`src/lib/membershipPayment.js`):
+  PayPal if `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET` are set (order created at
+  PayPal, browser returns to `/api/account/membership/paypal/return`, we capture and
+  check status and amount before activating), otherwise MANUAL: the client is told the
+  team will activate it after payment. The PayPal path is unit-tested with a mocked
+  `fetch` only and has not been run against the PayPal sandbox.
+- **Activation** (admin > Members > "Mark paid and activate", Super Admin only): starts
+  now; a renewal of the same tier while still running starts at the current expiry;
+  after expiry, anything starts now. Buying or activating a *different* tier while one
+  is still running is refused (409): let it end or cancel it first. This is our reading
+  of the spec, to be confirmed with the client.
+- **Corrections**: Extend (days or months, negative shortens) and Cancel, Super Admin
+  only, both need a note. Every change writes a `MembershipAudit` row (who, when, old
+  and new status/tier/expiry) in the same transaction (`src/lib/membershipService.js`).
+- **Admin panels**: *Clients* (`/api/clients`, Super Admin only, view and delete; delete
+  is refused with 409 when the client has bookings, orders or a membership, because
+  those relations are now required) and *Members* (`/api/memberships/members`: Super
+  Admin and Staff). Staff see name, tier and dates only; Super Admin also sees email,
+  phone, price and requests waiting for payment. `CLIENT_VIEW_ROLES` in
+  `src/routes/clients.js` is the one place to widen client access (for example a
+  future Specialist role).
+- **Whitelisting**: client-facing and staff-facing responses go through
+  `src/lib/clientFields.js`. Never return a raw `Member` (password hash, DOB, address,
+  health data), `Membership` or `Booking` row. `GET /api/account/me` no longer returns
+  the specialist's email (the old `/api/members/me` did, by including the whole row).
+- `Member.membershipTier` (the old sign-up preference) is now nullable and unused; the
+  register form no longer asks for it.
+- Tests: `test/membership.test.js` (pure rules), `test/clientMember.test.js` (routes on a
+  local port, in-memory prisma in `test/helpers/fakePrisma.js`, mocked `fetch`, no mail).
+- Migration: `20261128090000_client_member_model`. It makes `Booking.memberId` and
+  `Order.memberId` NOT NULL, so it fails if any row has a NULL there (MySQL stops at
+  that statement, so check first, see the plan).

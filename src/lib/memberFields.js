@@ -1,7 +1,3 @@
-// Only what the staff booking queue and schedule display. Never include the
-// whole Member row in a response (passwordHash, DOB, address, health data).
-const MEMBER_QUEUE_FIELDS = {
-  id: true, firstName: true, lastName: true, email: true, mobile: true, membershipTier: true,
-};
-
+// Kept for existing imports. The whitelist now lives in clientFields.js.
+const { MEMBER_QUEUE_FIELDS } = require("./clientFields");
 module.exports = { MEMBER_QUEUE_FIELDS };

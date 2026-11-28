@@ -6,87 +6,92 @@
   <title>My Account | AuraMed Spa & Wellness</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;0,500&display=swap" rel="stylesheet">
-  <style>
-    :root { --primary:#1c2b24; --accent:#d4af37; --bg-sand:#faf8f5; --text-muted:#666; --border:rgba(28,43,36,0.12); }
-    * { margin:0; padding:0; box-sizing:border-box; }
-    body { font-family:'Inter',sans-serif; background:var(--bg-sand); padding:3rem 1.5rem; }
-    .wrap { max-width:640px; margin:0 auto; }
-    .header { display:flex; justify-content:space-between; align-items:center; margin-bottom:2rem; }
-    h1 { font-family:'Playfair Display',serif; font-weight:400; color:var(--primary); }
-    button.logout { background:transparent; border:1px solid var(--border); padding:0.6rem 1.2rem; border-radius:6px; cursor:pointer; font-size:0.85rem; }
-    .card { background:#fff; border:1px solid var(--border); border-radius:14px; padding:2rem; margin-bottom:1.5rem; }
-    .points-display { text-align:center; padding:1rem 0; }
-    .points-number { font-family:'Playfair Display',serif; font-size:3rem; color:var(--accent); }
-    .points-label { color:var(--text-muted); font-size:0.85rem; }
-    .info-row { display:flex; justify-content:space-between; padding:0.6rem 0; border-bottom:1px solid var(--border); font-size:0.9rem; }
-    .info-row:last-child { border-bottom:none; }
-    .info-label { color:var(--text-muted); }
-    a.cta { display:block; text-align:center; background:var(--primary); color:#fff; padding:0.9rem; border-radius:8px; text-decoration:none; font-size:0.95rem; }
-  </style>
+  <link rel="stylesheet" href="/account/account.css">
 </head>
 <body>
+  <div id="accountNav"></div>
   <div class="wrap">
-    <div class="header">
-      <h1>My Account</h1>
-      <button class="logout" onclick="MemberAuth.logout()">Log Out</button>
+    <h1>My Account</h1>
+
+    <div class="card" id="memberCard">
+      <h2>Membership</h2>
+      <div id="memberBody"><p class="muted">Loading...</p></div>
     </div>
 
     <div class="card">
-      <div class="points-display">
-        <div class="points-number" id="pointsBalance">—</div>
-        <div class="points-label">Loyalty Points</div>
-        <p style="font-size:0.8rem; color:var(--text-muted); margin-top:0.5rem;">Earned on every confirmed visit — ask our team about redeeming points for a discount on your next appointment.</p>
-      </div>
+      <div class="points-number" id="pointsBalance">-</div>
+      <p class="muted" style="text-align:center;">Loyalty points</p>
+      <p class="muted" style="text-align:center; margin-top:0.5rem;">You earn points on every confirmed visit. Ask our team about using them towards your next appointment.</p>
     </div>
 
     <div class="card">
-      <div class="info-row"><span class="info-label">Name</span><span id="fullName">—</span></div>
-      <div class="info-row"><span class="info-label">Email</span><span id="email">—</span></div>
+      <div class="info-row"><span class="info-label">Name</span><span id="fullName">-</span></div>
+      <div class="info-row"><span class="info-label">Email</span><span id="email">-</span></div>
+      <div class="info-row"><span class="info-label">Phone</span><span id="mobile">-</span></div>
+      <p style="margin-top:1rem;"><a href="/account/profile.html" style="color:var(--primary);">Edit your details</a></p>
     </div>
 
     <div class="card">
-      <h2 style="font-family:'Playfair Display',serif; font-weight:400; font-size:1.15rem; color:var(--primary); margin-bottom:1rem;">Upcoming Appointments</h2>
-      <div id="upcomingBookings"><p style="color:var(--text-muted); font-size:0.85rem;">Loading...</p></div>
+      <h2>Upcoming Appointments</h2>
+      <div id="upcomingBookings"><p class="muted">Loading...</p></div>
     </div>
 
-    <a href="/appointment.html" class="cta">Book an Appointment</a>
+    <a href="/appointment.html" class="cta block">Book an Appointment</a>
   </div>
 
   <script src="/account/account.js"></script>
   <script>
-    MemberAuth.requireAuth();
+    if (MemberAuth.requireAuth()) MemberAuth.renderNav("dashboard");
 
     function statusBadge(status) {
       const colors = { PENDING: "#b8862e", CONFIRMED: "#3c7a4f", DECLINED: "#a83c3c", CANCELLED: "#a83c3c" };
-      return `<span style="color:${colors[status] || "#666"}; font-weight:600; font-size:0.78rem;">${status}</span>`;
+      return `<span style="color:${colors[status] || "#666"}; font-weight:600; font-size:0.78rem;">${MemberAuth.esc(status)}</span>`;
+    }
+
+    function membershipHtml(m) {
+      if (m.state === "ACTIVE") {
+        return `<p><span class="badge member">${MemberAuth.esc(m.tier)} MEMBER</span></p>
+          <div class="info-row"><span class="info-label">Member until</span><span>${MemberAuth.formatDate(m.expiresAt)}</span></div>
+          <div class="info-row"><span class="info-label">Days left</span><span>${m.daysLeft}</span></div>
+          <p style="margin-top:1rem;"><a href="/account/membership.html" style="color:var(--primary);">See your privileges or renew</a></p>`;
+      }
+      if (m.state === "PENDING") {
+        return `<p><span class="badge">WAITING FOR PAYMENT</span></p>
+          <p class="muted" style="margin-top:0.6rem;">We have your ${MemberAuth.esc(m.pending.tier)} request. Our team will activate it once your payment is received.</p>
+          <p style="margin-top:1rem;"><a href="/account/membership.html" style="color:var(--primary);">View details</a></p>`;
+      }
+      const was = m.state === "EXPIRED" ? `<p class="muted" style="margin-bottom:0.6rem;">Your ${MemberAuth.esc(m.tier)} membership ended on ${MemberAuth.formatDate(m.expiresAt)}.</p>` : "";
+      return `${was}<p class="muted">Become a member for added benefits and special privileges.</p>
+        <p style="margin-top:1rem;"><a class="btn" href="/account/membership.html">Become a member</a></p>`;
     }
 
     (async () => {
       try {
-        const me = await MemberAuth.authFetch("/api/members/me");
+        const me = await MemberAuth.authFetch("/api/account/me");
+        MemberAuth.showName(me.firstName);
         document.getElementById("fullName").textContent = `${me.firstName} ${me.lastName}`;
         document.getElementById("email").textContent = me.email;
+        document.getElementById("mobile").textContent = me.mobile;
         document.getElementById("pointsBalance").textContent = me.loyaltyPoints;
+        document.getElementById("memberBody").innerHTML = membershipHtml(me.membership);
 
         const now = new Date();
         const upcoming = (me.bookings || [])
           .filter(b => new Date(b.requestedDatetime) >= now && b.status !== "DECLINED" && b.status !== "CANCELLED")
           .sort((a, b) => new Date(a.requestedDatetime) - new Date(b.requestedDatetime));
 
-        const container = document.getElementById("upcomingBookings");
-        container.innerHTML = upcoming.length
+        document.getElementById("upcomingBookings").innerHTML = upcoming.length
           ? upcoming.map(b => `
               <div class="info-row">
                 <span>
-                  <strong>${b.treatment ? b.treatment.name : "—"}</strong><br>
-                  <span style="color:var(--text-muted); font-size:0.8rem;">${MemberAuth.formatDateTime(b.requestedDatetime)}</span>
+                  <strong>${b.treatment ? MemberAuth.esc(b.treatment.name) : "-"}</strong><br>
+                  <span class="muted">${MemberAuth.formatDateTime(b.requestedDatetime)}</span>
                 </span>
                 ${statusBadge(b.status)}
-              </div>
-            `).join("")
-          : `<p style="color:var(--text-muted); font-size:0.85rem;">No upcoming appointments. <a href="/appointment.html" style="color:var(--primary);">Book one</a>?</p>`;
+              </div>`).join("")
+          : `<p class="muted">You have no upcoming appointments. <a href="/appointment.html" style="color:var(--primary);">Book one</a>.</p>`;
       } catch (err) {
-        if (err.message.includes("expired")) window.location.href = "/account/login.html";
+        if (err.sessionEnded) MemberAuth.goToLogin("/account/dashboard.html");
       }
     })();
   </script>

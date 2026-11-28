@@ -38,6 +38,7 @@
     <div class="msg">Loading...</div>
   </div>
 
+  <script src="/account/account.js"></script>
   <script>
     const productId = new URLSearchParams(window.location.search).get("id");
     const container = document.getElementById("container");
@@ -67,15 +68,15 @@
         btn.disabled = true;
         btn.textContent = "Adding...";
         try {
-          await fetch("/api/products/cart/add", {
+          if (!MemberAuth.requireAuth()) return; // sends them to log in, then back to this product
+          await MemberAuth.authFetch("/api/products/cart/add", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
             body: JSON.stringify({ productId: p.id, quantity: 1 }),
           });
-          btn.textContent = "Added ✓";
+          btn.textContent = "Added to your cart";
         } catch (err) {
-          btn.textContent = "Couldn't add — try again";
+          if (err.sessionEnded) return MemberAuth.goToLogin();
+          btn.textContent = "We could not add it. Try again";
           btn.disabled = false;
         }
       });
@@ -96,5 +97,6 @@
       }
     })();
   </script>
+<script src="/js/client-session.js"></script>
 </body>
 </html>
