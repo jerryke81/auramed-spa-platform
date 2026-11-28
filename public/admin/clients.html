@@ -16,13 +16,13 @@
       <div class="admin-header">
         <div>
           <h1>Clients</h1>
-          <p>Everyone who has registered. View and delete only: editing a client's profile isn't available by design (client spec). Clients with an active package also appear under Members.</p>
+          <p id="intro">Everyone who has registered. View and delete only: editing a client's profile isn't available by design (client spec). Clients with an active package also appear under Members.</p>
         </div>
       </div>
 
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Membership</th><th>Joined</th><th></th></tr></thead>
+          <thead><tr id="head"></tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
@@ -32,8 +32,15 @@
 
   <script src="/admin/admin.js"></script>
   <script>
-    AdminAuth.requireAuth(["SUPER_ADMIN"]);
+    // Super Admin sees everything and can delete. Staff and Specialists see a read-only list with limited
+    // fields (name, email, phone, client or member, member tier); the server enforces this too.
+    AdminAuth.requireAuth(["SUPER_ADMIN", "STAFF", "SPECIALIST"]);
     AdminAuth.renderSidebar("clients.html");
+    const isSuper = AdminAuth.getRole() === "SUPER_ADMIN";
+    if (!isSuper) document.getElementById("intro").textContent = "Everyone who has registered. This list is read-only. Clients with an active package are members.";
+    document.getElementById("head").innerHTML = isSuper
+      ? "<th>Name</th><th>Email</th><th>Phone</th><th>Membership</th><th>Joined</th><th></th>"
+      : "<th>Name</th><th>Email</th><th>Phone</th><th>Status</th><th>Member tier</th>";
 
     const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     function label(m) {
@@ -45,6 +52,12 @@
     async function loadClients() {
       const members = await AdminAuth.authFetch("/api/clients");
       document.getElementById("emptyState").style.display = members.length ? "none" : "block";
+      if (!isSuper) {
+        document.getElementById("rows").innerHTML = members.map((m) => `
+        <tr><td>${esc(m.name)}</td><td>${esc(m.email)}</td><td>${esc(m.phone)}</td>
+          <td>${m.status === "MEMBER" ? '<span class="badge badge-confirmed">Member</span>' : "Client"}</td><td>${esc(m.tier) || "&mdash;"}</td></tr>`).join("");
+        return;
+      }
       document.getElementById("rows").innerHTML = members.map((m) => `
         <tr>
           <td>${esc(m.firstName)} ${esc(m.lastName)}</td>

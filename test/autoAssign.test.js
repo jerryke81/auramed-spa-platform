@@ -135,7 +135,7 @@ test("a request is assigned automatically to a linked, on-duty, free specialist,
   assert.ok(!db.emailLog.some((l) => l.type === "BOOKING_ASSIGNED_SPECIALIST")); // the specialist is told on confirmation, as before
   assert.ok(db.emailLog.some((l) => l.type === "NEW_REQUEST_STAFF")); // staff are still told about the request
   const r = await call("POST", "/api/bookings", { token: CLIENT(), body: { treatmentId: "t1", requestedDate: nextDay("wed"), requestedTime: "15:00", notificationChannel: "email" } });
-  assert.deepEqual(Object.keys(r.json).sort(), ["id", "myReferralCode", "requestedDatetime", "status"]); // the client's response is unchanged
+  assert.deepEqual(Object.keys(r.json).sort(), ["id", "requestedDatetime", "status"]); // the client's response carries no referral code any more
 });
 
 test("only specialists linked to the treatment are candidates", async () => {

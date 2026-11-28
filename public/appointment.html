@@ -675,9 +675,13 @@
                         <option value="whatsapp">WhatsApp</option>
                     </select>
                 </div>
-                <div class="form-control">
-                    <label for="referral_code">Referral Code (optional)</label>
-                    <input type="text" id="referral_code" placeholder="e.g. SARAH4821" style="text-transform:uppercase;">
+                <div class="form-control" id="referralBox" style="display:none;">
+                    <label>Were you referred by someone? (optional)</label>
+                    <p style="color: var(--text-muted); font-size: 0.85rem; margin: 0 0 0.6rem;">If a friend or family member who already visits us suggested AuraMed, tell us who they are. Please give both their name and the phone number they gave us.</p>
+                    <div class="form-group-row">
+                        <div class="form-control"><input type="text" id="referred_name" maxlength="100" placeholder="Their name"></div>
+                        <div class="form-control"><input type="tel" id="referred_phone" maxlength="40" placeholder="Their phone number"></div>
+                    </div>
                 </div>
                 <div class="form-control">
                     <label for="clinical_notes">Special Treatment Concerns or Medical Notes (Optional)</label>

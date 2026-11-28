@@ -66,6 +66,20 @@ function clientAdminRow(member, memberships) {
   };
 }
 
+// What Staff and Specialists see in the Clients panel: read-only, and only name, email, phone, whether the
+// person is a client or a member, and the member's tier. No dates of birth, addresses, health data or history.
+function clientLimitedRow(member, memberships) {
+  const sum = summarize(memberships);
+  const isMember = sum.state === "ACTIVE";
+  return {
+    id: member.id,
+    name: `${member.firstName} ${member.lastName}`.trim(),
+    email: member.email, phone: member.mobile,
+    status: isMember ? "MEMBER" : "CLIENT",
+    tier: isMember ? sum.tier : null,
+  };
+}
+
 // Admin "Members" rows. Staff get name, tier and dates only; Super Admin also gets contact details.
 function memberRow(member, m, now, isSuper) {
   const row = {
@@ -108,5 +122,5 @@ function auditView(a) {
 
 module.exports = {
   MEMBER_QUEUE_FIELDS, money,
-  membershipView, ownBookingView, selfView, clientAdminRow, memberRow, pendingRow, auditView,
+  membershipView, ownBookingView, selfView, clientAdminRow, clientLimitedRow, memberRow, pendingRow, auditView,
 };

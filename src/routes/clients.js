@@ -1,20 +1,27 @@
-// Admin "Clients" panel: everyone who has registered. Super Admin only, view and
-// delete (no edit endpoint, by the client's original spec).
+// Admin "Clients" panel: everyone who has registered.
+//   Super Admin: the full list, and delete (no edit endpoint, by the client's original spec).
+//   Staff and Specialists: read-only, limited fields only (name, email, phone, client or member, member tier).
+// Specialists' booking data stays scoped to their own bookings elsewhere (src/routes/specialistPortal.js).
 const express = require("express");
 const prisma = require("../lib/prisma");
-const { requireAuth, requireRole } = require("../middleware/auth");
-const { clientAdminRow } = require("../lib/clientFields");
+const { requireAuth, requireRole, checkSpecialistLogin } = require("../middleware/auth");
+const { clientAdminRow, clientLimitedRow } = require("../lib/clientFields");
 
 const router = express.Router();
 
-// Who may view clients. Staff and a future Specialist role are NOT added here yet:
-// Staff already see the limited fields they need through the booking queue.
-const CLIENT_VIEW_ROLES = ["SUPER_ADMIN"];
+// Who may view clients. A specialist's login is also checked in the database (active, password changed).
+const CLIENT_VIEW_ROLES = ["SUPER_ADMIN", "STAFF", "SPECIALIST"];
+const viewers = [
+  requireAuth,
+  requireRole(...CLIENT_VIEW_ROLES),
+  (req, res, next) => (req.user.role === "SPECIALIST" ? checkSpecialistLogin(req, res, next) : next()),
+];
 
-router.get("/", requireAuth, requireRole(...CLIENT_VIEW_ROLES), async (req, res) => {
+router.get("/", ...viewers, async (req, res) => {
+  const isSuper = req.user.role === "SUPER_ADMIN";
   const members = await prisma.member.findMany({
     select: { id: true, firstName: true, lastName: true, email: true, mobile: true, createdAt: true },
-    orderBy: { createdAt: "desc" },
+    orderBy: isSuper ? { createdAt: "desc" } : undefined,
   });
   const memberships = await prisma.membership.findMany({ where: { status: { in: ["PENDING", "ACTIVE"] } } });
   const byClient = new Map();
@@ -22,7 +29,10 @@ router.get("/", requireAuth, requireRole(...CLIENT_VIEW_ROLES), async (req, res)
     if (!byClient.has(m.memberId)) byClient.set(m.memberId, []);
     byClient.get(m.memberId).push(m);
   }
-  res.json(members.map((c) => clientAdminRow(c, byClient.get(c.id) || [])));
+  if (isSuper) return res.json(members.map((c) => clientAdminRow(c, byClient.get(c.id) || [])));
+  res.json(members
+    .map((c) => clientLimitedRow(c, byClient.get(c.id) || []))
+    .sort((x, y) => x.name.localeCompare(y.name)));
 });
 
 router.delete("/:id", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {

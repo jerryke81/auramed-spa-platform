@@ -2,12 +2,13 @@ const express = require("express");
 const crypto = require("crypto");
 const prisma = require("../lib/prisma");
 const { requireAuth, requireRole } = require("../middleware/auth");
-const { generateCode } = require("./referrals");
 const { POINTS_PER_VISIT } = require("./loyalty");
 const { MEMBER_QUEUE_FIELDS } = require("../lib/memberFields");
 const { clinicLocalToUtc } = require("../lib/clinicTime");
 const { completeBooking, rescheduleBooking, sendFailure } = require("../lib/bookingActions");
 const { notifyRescheduled } = require("../lib/rescheduleNotify");
+const { sendReviewRequest } = require("../lib/reviewRequest");
+const referrals = require("../lib/referrals");
 const questionnaire = require("../lib/questionnaire");
 const { pickSpecialist } = require("../lib/autoAssign");
 const { describeError } = require("../lib/safeLog");
@@ -48,7 +49,7 @@ async function emailCustomer(bookingOrId, type, template, sentById) {
 router.post("/", requireAuth, requireRole("CLIENT"), async (req, res) => {
   const {
     treatmentId, requestedDatetime, requestedDate, requestedTime, notificationChannel, notes,
-    referredByCode, // optional code entered at booking time
+    referredBy, // optional { name, phone }: who referred this client (only until their first appointment)
   } = req.body;
 
   // The visitor's date (YYYY-MM-DD) and time (HH:mm) mean Central Time (the clinic's
@@ -85,6 +86,17 @@ router.post("/", requireAuth, requireRole("CLIENT"), async (req, res) => {
   const guestEmail = client.email;
   const guestPhone = client.mobile;
 
+  // "Were you referred by someone?" (optional). Checked before anything is saved; recorded after the booking.
+  const hasReferral = referredBy && typeof referredBy === "object" && (referredBy.name || referredBy.phone);
+  let referral = null;
+  if (hasReferral) {
+    referral = referrals.parseReferredBy(referredBy);
+    if (referral.error) return res.status(400).json({ error: referral.error });
+    if (await referrals.hasConfirmedBooking(client.id)) {
+      return res.status(400).json({ error: "A referral can only be added before your first appointment." });
+    }
+  }
+
   // Pre-treatment questionnaire (health data). If the treatment has a form, required answers and the
   // consent tick are validated here too, not only on the page. Nothing from it is logged or echoed.
   const form = await questionnaire.loadForm(treatmentId);
@@ -113,7 +125,6 @@ router.post("/", requireAuth, requireRole("CLIENT"), async (req, res) => {
           memberId: client.id, guestName, guestEmail, guestPhone,
           treatmentId, requestedDatetime: when, specialistId: autoSpecialistId,
           notificationChannel, notes,
-          referredByCode: referredByCode || null,
         },
       });
       if (cleanAnswers) await questionnaire.createAnswers(tx, created.id, form, cleanAnswers);
@@ -128,44 +139,14 @@ router.post("/", requireAuth, requireRole("CLIENT"), async (req, res) => {
   // email delays or failures must never slow or break the visitor's request.
   notifyNewRequest(booking).catch((err) => console.error("[email] NEW_REQUEST_STAFF:", err.message));
 
-  // If a referral code was entered, link this booking to it as a pending
-  // reward for whoever owns that code. Invalid/missing codes are silently
-  // ignored here (not a hard error) so a typo doesn't block booking.
-  if (referredByCode) {
-    const code = await prisma.referralCode.findUnique({
-      where: { code: referredByCode.toUpperCase() },
-    });
-    if (code) {
-      await prisma.referral.create({
-        data: { referralCodeId: code.id, refereeBookingId: booking.id },
-      });
-    }
-  }
-
-  // Every booker becomes a potential referrer themselves. Give them a code
-  // if they (by email) don't already have one. Capture whichever code
-  // applies (existing or newly created) so the response can show it to them.
-  let myReferralCode = null;
-  const contactEmail = guestEmail || null;
-  if (contactEmail) {
-    const existing = await prisma.referralCode.findFirst({ where: { ownerEmail: contactEmail } });
-    if (existing) {
-      myReferralCode = existing.code;
-    } else {
-      const created = await prisma.referralCode.create({
-        data: {
-          code: generateCode(guestName),
-          ownerName: guestName || "Guest",
-          ownerEmail: contactEmail,
-          ownerPhone: guestPhone || null,
-        },
-      });
-      myReferralCode = created.code;
-    }
+  // Record who referred them, if they said and none is on file yet. Never blocks or fails the booking.
+  if (referral) {
+    try { await referrals.recordReferral(client.id, referral); }
+    catch (err) { console.error("[referral] could not record:", describeError(err)); }
   }
 
   // Whitelisted response: the client gets back only what they need.
-  res.status(201).json({ id: booking.id, status: booking.status, requestedDatetime: booking.requestedDatetime, myReferralCode });
+  res.status(201).json({ id: booking.id, status: booking.status, requestedDatetime: booking.requestedDatetime });
 });
 
 // GET /api/bookings — Super Admin/Staff, all bookings regardless of status
@@ -243,14 +224,9 @@ router.patch("/:id/confirm", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), a
     await notifySpecialistAssigned(booking.id, req.user.sub);
   }
 
-  // If this booking used a referral code, the referrer just earned their reward
-  const referral = await prisma.referral.findUnique({ where: { refereeBookingId: booking.id } });
-  if (referral && referral.rewardStatus === "PENDING") {
-    await prisma.referral.update({
-      where: { id: referral.id },
-      data: { rewardStatus: "EARNED" },
-    });
-  }
+  // If this is the referred client's first confirmed appointment, their referrer has earned the reward.
+  try { await referrals.earnOnConfirm(booking); }
+  catch (err) { console.error("[referral] could not update:", describeError(err)); }
 
   // Generate a review link, ready for staff to share whenever they follow up
   await prisma.review.create({
@@ -305,6 +281,8 @@ router.patch("/:id/decline", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), a
 router.post("/:id/complete", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), async (req, res) => {
   const r = await completeBooking(req.params.id, { role: req.user.role, id: req.user.sub }, req.body && req.body.notes);
   if (sendFailure(res, r)) return;
+  // Ask the client for feedback. Not awaited: completing is saved, and an email problem must never undo or slow it.
+  sendReviewRequest(req.params.id, req.user.sub).catch(() => {});
   res.json({ ok: true, completedAt: r.booking.completedAt });
 });
 

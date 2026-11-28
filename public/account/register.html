@@ -109,6 +109,13 @@
       </div>
       <div class="field"><label>Phone Number</label><input type="tel" id="emergencyContactPhone" required></div>
 
+      <h2>Were you referred by someone? <span style="font-weight:300; color:var(--text-muted);">(optional)</span></h2>
+      <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:0.75rem;">If someone who already visits us suggested AuraMed, tell us who they are and we will thank them. Please give both their name and the phone number they gave us.</p>
+      <div class="row">
+        <div class="field"><label>Their name</label><input type="text" id="referredByName" maxlength="100"></div>
+        <div class="field"><label>Their phone number</label><input type="tel" id="referredByPhone" maxlength="40"></div>
+      </div>
+
       <h2>Preferences</h2>
       <div class="inline-check"><input type="checkbox" id="marketingOptIn"><label for="marketingOptIn">I'd like to receive promotions and updates</label></div>
       <div class="inline-check"><input type="checkbox" id="agreedToTerms" required><label for="agreedToTerms">I agree to the Terms of Service and Privacy Policy, and understand certain treatments may require disclosure of medical conditions</label></div>
@@ -163,6 +170,8 @@
             emergencyContactName: document.getElementById("emergencyContactName").value,
             emergencyContactRelationship: document.getElementById("emergencyContactRelationship").value,
             emergencyContactPhone: document.getElementById("emergencyContactPhone").value,
+            referredBy: (document.getElementById("referredByName").value.trim() || document.getElementById("referredByPhone").value.trim())
+              ? { name: document.getElementById("referredByName").value, phone: document.getElementById("referredByPhone").value } : undefined,
             marketingOptIn: document.getElementById("marketingOptIn").checked,
             agreedToTerms: document.getElementById("agreedToTerms").checked,
           }),

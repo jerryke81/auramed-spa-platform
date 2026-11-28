@@ -4,6 +4,9 @@ const { requireAuth, requireRole } = require("../middleware/auth");
 
 const router = express.Router();
 
+// The booking a review belongs to: the treatment and the date only, never the client's contact details or notes.
+const treatmentOf = (r) => (r.booking && r.booking.treatment ? { name: r.booking.treatment.name } : null);
+
 // GET /api/reviews/public — homepage/testimonials feed, only approved reviews
 router.get("/public", async (req, res) => {
   const reviews = await prisma.review.findMany({
@@ -11,37 +14,45 @@ router.get("/public", async (req, res) => {
     include: { booking: { include: { treatment: true } } },
     orderBy: { submittedAt: "desc" },
   });
-  res.json(reviews);
+  res.json(reviews.map((r) => ({ id: r.id, rating: r.rating, comment: r.comment, submittedAt: r.submittedAt, treatment: treatmentOf(r) })));
 });
 
-// GET /api/reviews/by-token/:token — the client's own review link, staff-shared.
-// No auth: the unguessable token IS the access control here.
+const isExpired = (r) => !!r.expiresAt && new Date(r.expiresAt).getTime() <= Date.now();
+const EXPIRED = { error: "This review link has expired. Thank you for thinking of us, and we hope to see you again." };
+
+// GET /api/reviews/by-token/:token — the client's own review link (emailed after a completed visit, or shared by staff).
+// No auth: the unguessable token IS the access control here. Only what the form needs is returned.
 router.get("/by-token/:token", async (req, res) => {
   const review = await prisma.review.findUnique({
     where: { token: req.params.token },
     include: { booking: { include: { treatment: true } } },
   });
   if (!review) return res.status(404).json({ error: "Review link not found or expired" });
-  res.json(review);
+  if (!review.submittedAt && isExpired(review)) return res.status(410).json(EXPIRED);
+  res.json({ submittedAt: review.submittedAt || null, treatment: treatmentOf(review), requestedDatetime: review.booking ? review.booking.requestedDatetime : null });
 });
 
-// POST /api/reviews/by-token/:token — client submits their rating/comment
+// POST /api/reviews/by-token/:token — client submits their rating/comment. Works once, until the link expires.
 router.post("/by-token/:token", async (req, res) => {
-  const { rating, comment } = req.body;
+  const { rating, comment } = req.body || {};
   const ratingNum = parseInt(rating, 10);
   if (!ratingNum || ratingNum < 1 || ratingNum > 5) {
     return res.status(400).json({ error: "Rating must be between 1 and 5" });
   }
+  const text = typeof comment === "string" ? comment.trim().slice(0, 2000) : null;
 
   const review = await prisma.review.findUnique({ where: { token: req.params.token } });
   if (!review) return res.status(404).json({ error: "Review link not found or expired" });
-  if (review.submittedAt) return res.status(400).json({ error: "This review has already been submitted" });
+  if (review.submittedAt) return res.status(409).json({ error: "This review has already been submitted" });
+  if (isExpired(review)) return res.status(410).json(EXPIRED);
 
-  const updated = await prisma.review.update({
-    where: { token: req.params.token },
-    data: { rating: ratingNum, comment, submittedAt: new Date() },
+  // Claim it atomically so two quick submissions cannot both count. A new review is never published here.
+  const { count } = await prisma.review.updateMany({
+    where: { token: req.params.token, submittedAt: null },
+    data: { rating: ratingNum, comment: text || null, submittedAt: new Date() },
   });
-  res.json(updated);
+  if (!count) return res.status(409).json({ error: "This review has already been submitted" });
+  res.json({ ok: true });
 });
 
 // GET /api/reviews — admin moderation queue, all reviews regardless of status

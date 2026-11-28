@@ -155,7 +155,7 @@ const AdminAuth = (function () {
     ] },
     { section: "My Work", items: [
       { href: "my-schedule.html", label: "My Schedule", icon: "calendar", roles: SPEC },
-      { href: "my-clients.html", label: "Clients", icon: "user", roles: SPEC },
+      { href: "my-clients.html", label: "My Clients", icon: "user", roles: SPEC },
     ] },
     { section: "Bookings", items: [
       { href: "bookings.html", label: "Booking Queue", icon: "clock", roles: BOTH, badge: "queue" },
@@ -163,7 +163,7 @@ const AdminAuth = (function () {
       { href: "enquiries.html", label: "Enquiries", icon: "chat", roles: BOTH },
     ] },
     { section: "Manage", items: [
-      { href: "clients.html", label: "Clients", icon: "user", roles: SUPER },
+      { href: "clients.html", label: "Clients", icon: "user", roles: ALL3 },
       { href: "members.html", label: "Members", icon: "award", roles: BOTH },
       { href: "staff.html", label: "Staff", icon: "users", roles: SUPER },
       { href: "specialists.html", label: "Specialists", icon: "heart", roles: SUPER },

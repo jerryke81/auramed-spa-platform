@@ -243,6 +243,23 @@ function passwordResetEmail(d) {
   };
 }
 
+// "How was your visit?" after a session is marked complete. d: { name, treatmentName, requestedDatetime, reviewUrl, days }
+function reviewRequestEmail(d) {
+  const when = formatWhen(d.requestedDatetime);
+  return {
+    subject: "How was your visit?",
+    html: layout({
+      preheader: "We would love to hear how your visit went.",
+      heading: "How was your visit?",
+      bodyHtml: `<p style="margin:0 0 8px;">Hello ${esc(firstName(d.name))},</p>
+      <p style="margin:0 0 10px;">Thank you for visiting us for ${esc(d.treatmentName || "your treatment")} on ${esc(when.day)}. We hope you were well looked after.</p>
+      <p style="margin:0;">Your feedback helps us care for you and for everyone who visits us. It takes about a minute.</p>
+      ${button(d.reviewUrl, "Share your feedback")}
+      <p style="margin:18px 0 0;color:#6b7a72;font-size:13px;">This link is just for you and works once. It stays open for ${esc(d.days || 30)} days.</p>`,
+    }),
+  };
+}
+
 // Customer email when an appointment moves. d: { name, treatmentName, specialistName, oldDatetime, newDatetime }
 function rescheduledEmail(d) {
   const oldW = formatWhen(d.oldDatetime);
@@ -280,5 +297,5 @@ module.exports = {
   CLINIC, esc, formatWhen, bookingToEmailData, centralStamp,
   confirmationEmail, declineEmail, reminderEmail, testEmail,
   newRequestStaffEmail, bookingAssignedSpecialistEmail,
-  passwordResetEmail, rescheduledEmail, rescheduledStaffEmail,
+  passwordResetEmail, rescheduledEmail, rescheduledStaffEmail, reviewRequestEmail,
 };

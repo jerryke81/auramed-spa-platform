@@ -138,6 +138,8 @@ model Member {
   loyaltyTransactions LoyaltyTransaction[]
   memberships         Membership[]
   membershipAudits    MembershipAudit[]
+  referredBy          ClientReferral?  @relation("ReferredClient")
+  referralsMade       ClientReferral[] @relation("ReferrerClient")
 }
 
 // Booking = request-and-confirm model (see spec §4.9)
@@ -248,6 +250,7 @@ model Review {
   comment     String?
   isPublished Boolean   @default(false)
   submittedAt DateTime?
+  expiresAt   DateTime? // set when the review request email is sent (30 days); null = no expiry (older, staff-shared links)
   createdAt   DateTime  @default(now())
 
   booking     Booking   @relation(fields: [bookingId], references: [id])
@@ -508,4 +511,30 @@ model BlogPost {
   updatedAt   DateTime  @updatedAt
 
   @@index([isPublished, publishedAt])
+}
+
+// Who referred a client, as the client wrote it (name and phone), matched to an existing client by phone number.
+// Replaces the old referral codes (ReferralCode and Referral stay in the schema, unused).
+// status: UNMATCHED (no single client has that phone number, staff fix it) | PENDING (matched, waiting for the
+// referred client's first appointment to be confirmed) | EARNED (owed the existing 10% reward) | REDEEMED.
+model ClientReferral {
+  id                String    @id @default(cuid())
+  refereeId         String    @unique // the referred client: one referral each
+  referrerName      String    @db.VarChar(191) // as typed
+  referrerPhone     String    @db.VarChar(64)  // as typed
+  referrerPhoneNorm String    @db.VarChar(32)  // digits only, normalised for matching
+  referrerId        String?   // the matched client; null while unmatched
+  status            String    @default("UNMATCHED")
+  note              String?   @db.VarChar(191) // why it is unmatched
+  matchedById       String?   // AdminUser who matched it by hand
+  earnedBookingId   String?
+  earnedAt          DateTime?
+  redeemedAt        DateTime?
+  createdAt         DateTime  @default(now())
+
+  referee  Member  @relation("ReferredClient", fields: [refereeId], references: [id], onDelete: Cascade)
+  referrer Member? @relation("ReferrerClient", fields: [referrerId], references: [id], onDelete: SetNull)
+
+  @@index([referrerId])
+  @@index([status])
 }

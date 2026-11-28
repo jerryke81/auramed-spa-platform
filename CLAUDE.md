@@ -634,3 +634,44 @@ Source: the client's spec. Logic in `src/lib/autoAssign.js` (`pickSpecialist`), 
   same treatment that START BEFORE the requested time, so an upcoming booking never counts as previous.
 - Migration `20261202090000_blog_posts` creates the `BlogPost` table (nothing else). Tests: `test/contentFixes.test.js`,
   plus new cases in `test/autoAssign.test.js` and `test/clientMember.test.js` (the cart now merges duplicates).
+
+## Clients panel, referrals by name and phone, review requests (added 2026-12-03)
+- **Clients panel access.** The client's rule: clients can be seen by admin, staff and specialists. `GET /api/clients`
+  now answers Super Admin (full rows, as before, and the only one who can delete), Staff and Specialists
+  (read-only, limited rows: `id`, `name`, `email`, `phone`, `status` CLIENT or MEMBER, `tier`). A specialist's login
+  is also checked in the database (active, password changed) through `checkSpecialistLogin`. Seeing every client's
+  contact details does NOT widen anything else: specialist booking data stays scoped to their own bookings, staff
+  and other specialists still cannot read questionnaire answers. Sidebar: "Clients" for all three roles, and the
+  specialist's own list is now "My Clients". The "Delete refuses clients with history" rule is unchanged.
+- **Referrals by name and phone replace referral codes.** `ClientReferral` (one per referred client): the name and
+  phone as typed, the normalised phone, the matched referrer, a status, and a reason when unmatched.
+  `src/lib/referrals.js` + `src/lib/phone.js`. Asked at registration ("Were you referred by someone?", name and phone,
+  both or neither) and, optionally, on the booking page for logged-in clients who have none on file and no confirmed
+  appointment yet (`GET /api/account/me` returns `referral: { recorded, canAdd }`, never who). Matching: phone numbers
+  are normalised (digits only, leading 00 and US "1" dropped) and match when equal or when their last 10 digits are
+  equal; exactly one client must match. No match, several matches, or the client's own number: status UNMATCHED with
+  a note, shown first on admin > Referrals with tools to choose the right client or correct the phone and match
+  again (Super Admin and Staff). Limit: a local-format number with a leading zero does not match its international
+  form; staff match those by hand.
+- **The reward is unchanged.** "Referral points" in the client's wording are the existing referral reward: when the
+  referred client's FIRST appointment is confirmed, a PENDING (matched) referral becomes EARNED, meaning the referrer
+  is owed 10% off, applied by hand and then marked REDEEMED. It is not loyalty points and nothing is applied
+  automatically. If staff match an unmatched referral after the first appointment was already confirmed, it is
+  earned straight away. EARNED and REDEEMED referrals are locked.
+- **Referral codes are gone**: no code field on the booking form, no code issued to bookers, no code in the booking
+  response, `/api/referrals/validate/:code` removed, and `referredByCode` in a request is ignored. The old
+  `ReferralCode` and `Referral` tables stay in the schema, unused (empty), so nothing was dropped.
+- **Review requests.** When a booking is marked complete (by the specialist, Staff or Super Admin), `sendReviewRequest`
+  (`src/lib/reviewRequest.js`) emails the client "How was your visit?" with a "Share your feedback" button to
+  `/leave-review.html?token=...` (the booking's existing review form), through `sendEmail` with type
+  `REVIEW_REQUEST` (so `EMAIL_ENABLED` is respected and every attempt is in the email log). It is fire-and-forget:
+  completing never waits for or fails because of the email. The link expires 30 days after the email is sent
+  (`Review.expiresAt`; links with no expiry, shared by staff earlier, still work), works once (a second submission is
+  a 409, claimed atomically) and there is one review per booking (a booking already reviewed gets no request).
+  An expired link is a 410 with a friendly message. Who publishes reviews is unchanged: a submitted review stays
+  unpublished until the Super Admin approves it.
+- **Review responses were tightened** because they returned the whole booking row: `GET /api/reviews/by-token/:token`
+  now returns only `submittedAt`, the treatment name and the appointment time, and `GET /api/reviews/public` only
+  rating, comment, date and treatment name. Contact details and notes were never needed there.
+- Migration `20261203090000_client_referrals_review_expiry`: one new column (`Review.expiresAt`) and one new table
+  (`ClientReferral`). Tests: `test/clientsReferralsReviews.test.js`.

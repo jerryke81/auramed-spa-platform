@@ -8,6 +8,13 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/admin/admin.css">
   <link rel="stylesheet" href="/admin/admin-shell.css">
+  <style>
+    h2.section { font-family: 'Playfair Display', serif; font-weight: 500; font-size: 1.15rem; margin: 2rem 0 0.75rem; }
+    .why { color: var(--danger); font-size: 0.8rem; margin-top: 0.2rem; }
+    .fix { display: flex; flex-direction: column; gap: 0.4rem; min-width: 260px; }
+    .fix input, .fix select { padding: 0.4rem 0.5rem; border: 1px solid var(--border); border-radius: 6px; font-size: 0.82rem; font-family: inherit; }
+    .fix .row { display: flex; gap: 0.4rem; }
+  </style>
 </head>
 <body>
   <div class="admin-shell">
@@ -15,18 +22,28 @@
     <main class="admin-main">
       <div class="admin-header">
         <div>
-          <h1>Referral Rewards</h1>
-          <p>10% off is applied manually — look up the referrer by name/email/phone when they book next, then mark it redeemed here.</p>
+          <h1>Referrals</h1>
+          <p>A client says who referred them (name and phone). The phone number is matched to an existing client, who earns the 10% reward when the new client's first appointment is confirmed. The 10% is applied by hand, then marked redeemed here.</p>
         </div>
       </div>
 
+      <h2 class="section">Needs attention: no client matched</h2>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Referrer</th><th>Contact</th><th>Code</th><th>Referred Booking</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Referred client</th><th>Referrer, as typed</th><th>Fix it</th></tr></thead>
+          <tbody id="unmatchedRows"></tbody>
+        </table>
+      </div>
+      <div class="empty-state" id="unmatchedEmpty" style="display:none">Nothing to fix. Every referral is matched.</div>
+
+      <h2 class="section">Referrals</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Referrer</th><th>Referred client</th><th>Status</th><th></th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
-      <div class="empty-state" id="emptyState" style="display:none">No referrals yet.</div>
+      <div class="empty-state" id="emptyState" style="display:none">No matched referrals yet.</div>
     </main>
   </div>
 
@@ -34,35 +51,62 @@
   <script>
     AdminAuth.requireAuth(["SUPER_ADMIN", "STAFF"]);
     AdminAuth.renderSidebar("referrals.html");
+    const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    let clients = [];
 
-    function statusBadge(status) {
-      if (status === "EARNED") return '<span class="badge badge-pending">Earned — owed 10%</span>';
-      if (status === "REDEEMED") return '<span class="badge badge-confirmed">Redeemed</span>';
-      return '<span class="badge badge-draft">Pending (not yet confirmed)</span>';
+    function statusBadge(s) {
+      if (s.status === "EARNED") return '<span class="badge badge-pending">Earned: owed 10%</span>';
+      if (s.status === "REDEEMED") return '<span class="badge badge-confirmed">Redeemed</span>';
+      return '<span class="badge badge-draft">Waiting for the first appointment to be confirmed</span>';
     }
 
-    async function loadReferrals() {
-      const referrals = await AdminAuth.authFetch("/api/referrals");
-      document.getElementById("emptyState").style.display = referrals.length ? "none" : "block";
-      document.getElementById("rows").innerHTML = referrals.map((r) => `
-        <tr>
-          <td>${r.referralCode.ownerName}</td>
-          <td>${r.referralCode.ownerEmail || r.referralCode.ownerPhone || "—"}</td>
-          <td><code>${r.referralCode.code}</code></td>
-          <td>${r.refereeBooking && r.refereeBooking.treatment ? r.refereeBooking.treatment.name : "—"}</td>
-          <td>${statusBadge(r.rewardStatus)}</td>
-          <td>${r.rewardStatus === "EARNED" ? `<button class="btn btn-small" onclick="redeem('${r.id}')">Mark Redeemed</button>` : "—"}</td>
-        </tr>
-      `).join("");
+    function fixCell(r) {
+      const options = clients.filter((c) => c.id !== (r.referee && r.referee.id))
+        .map((c) => `<option value="${esc(c.id)}">${esc(c.name)}${c.phone ? " (" + esc(c.phone) + ")" : ""}</option>`).join("");
+      return `<div class="fix">
+        <div class="row"><select id="pick-${esc(r.id)}"><option value="">Choose the right client...</option>${options}</select>
+          <button class="btn btn-small" onclick="matchTo('${esc(r.id)}')">Match</button></div>
+        <div class="row"><input id="nm-${esc(r.id)}" value="${esc(r.typedName)}" placeholder="Name"><input id="ph-${esc(r.id)}" value="${esc(r.typedPhone)}" placeholder="Phone"></div>
+        <div class="row"><button class="btn btn-outline btn-small" onclick="retry('${esc(r.id)}')">Correct and match again</button></div>
+      </div>`;
     }
 
-    window.redeem = async (id) => {
-      if (!confirm("Confirm the 10% discount has been applied to this referrer's booking?")) return;
-      await AdminAuth.authFetch(`/api/referrals/${id}/redeem`, { method: "PATCH" });
-      loadReferrals();
+    async function load() {
+      const [list, cl] = await Promise.all([AdminAuth.authFetch("/api/referrals"), AdminAuth.authFetch("/api/clients")]);
+      clients = cl;
+      const unmatched = list.filter((r) => r.status === "UNMATCHED");
+      const matched = list.filter((r) => r.status !== "UNMATCHED");
+      document.getElementById("unmatchedEmpty").style.display = unmatched.length ? "none" : "block";
+      document.getElementById("unmatchedRows").innerHTML = unmatched.map((r) => `<tr>
+        <td>${esc(r.referee ? r.referee.name : "-")}<br><span style="color:var(--text-muted); font-size:0.78rem;">${esc(r.referee ? r.referee.phone : "")}</span></td>
+        <td><strong>${esc(r.typedName)}</strong><br>${esc(r.typedPhone)}<div class="why">${esc(r.note)}</div></td>
+        <td>${fixCell(r)}</td></tr>`).join("");
+      document.getElementById("emptyState").style.display = matched.length ? "none" : "block";
+      document.getElementById("rows").innerHTML = matched.map((r) => `<tr>
+        <td>${esc(r.referrer.name)}<br><span style="color:var(--text-muted); font-size:0.78rem;">${esc(r.referrer.phone)}</span></td>
+        <td>${esc(r.referee ? r.referee.name : "-")}</td>
+        <td>${statusBadge(r)}${r.earnedAt ? `<br><span style="color:var(--text-muted); font-size:0.78rem;">Earned ${AdminAuth.formatDate(r.earnedAt)}</span>` : ""}</td>
+        <td>${r.status === "EARNED" ? `<button class="btn btn-small" onclick="redeem('${esc(r.id)}')">Mark Redeemed</button>` : "&mdash;"}
+          ${r.status === "PENDING" ? `<details style="margin-top:0.3rem;"><summary style="font-size:0.78rem; cursor:pointer;">Change referrer</summary>${fixCell(r)}</details>` : ""}</td></tr>`).join("");
+    }
+
+    async function act(path, body, okMsg) {
+      try { await AdminAuth.authFetch(path, { method: "PATCH", body: body ? JSON.stringify(body) : undefined }); if (okMsg) alert(okMsg); }
+      catch (e) { alert(e.message); }
+      load();
+    }
+    window.matchTo = (id) => {
+      const v = document.getElementById("pick-" + id).value;
+      if (!v) return alert("Please choose a client first.");
+      act(`/api/referrals/${encodeURIComponent(id)}/match`, { referrerId: v });
+    };
+    window.retry = (id) => act(`/api/referrals/${encodeURIComponent(id)}/details`, { name: document.getElementById("nm-" + id).value, phone: document.getElementById("ph-" + id).value });
+    window.redeem = (id) => {
+      if (!confirm("Confirm the 10% discount has been applied for this referrer?")) return;
+      act(`/api/referrals/${encodeURIComponent(id)}/redeem`);
     };
 
-    loadReferrals();
+    load();
   </script>
 </body>
 </html>

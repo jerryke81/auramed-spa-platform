@@ -43,7 +43,7 @@
     let selectedRating = 0;
 
     function renderForm(review) {
-      const treatmentName = review.booking && review.booking.treatment ? review.booking.treatment.name : "your visit";
+      const treatmentName = review.treatment ? review.treatment.name : "your visit";
       card.innerHTML = `
         <h1>How was your experience?</h1>
         <p class="subtitle">We'd love to hear about your ${treatmentName} with AuraMed.</p>

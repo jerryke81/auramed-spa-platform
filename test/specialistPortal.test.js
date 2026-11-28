@@ -237,7 +237,7 @@ test("a specialist is refused by every admin and staff endpoint (server-side)", 
   const checks = [
     ["GET", "/api/bookings"], ["GET", "/api/bookings/pending"], ["PATCH", "/api/bookings/b1/confirm"], ["PATCH", "/api/bookings/b1/assign"],
     ["POST", "/api/bookings/b1/complete"], ["POST", "/api/bookings/b1/reschedule"],
-    ["GET", "/api/sessions"], ["GET", "/api/sessions/b1"], ["GET", "/api/clients"], ["GET", "/api/memberships/members"], ["GET", "/api/memberships/fees"],
+    ["GET", "/api/sessions"], ["GET", "/api/sessions/b1"], ["DELETE", "/api/clients/x"], ["GET", "/api/memberships/members"], ["GET", "/api/memberships/fees"],
     ["GET", "/api/specialists/admin/all"], ["POST", "/api/admin/specialist-logins"], ["GET", "/api/admin/staff-accounts"],
   ];
   for (const [m, p] of checks) assert.equal((await call(m, p, { token: t, body: m === "GET" ? undefined : {} })).status, 403, `${m} ${p}`);

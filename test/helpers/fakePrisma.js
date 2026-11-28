@@ -3,7 +3,7 @@
 const path = require("node:path");
 
 // Column defaults the real schema applies.
-const DEFAULTS = { blogPost: { isPublished: false, updatedAt: new Date() }, booking: { status: "PENDING", rescheduleCount: 0 }, adminUser: { isActive: true, mustChangePassword: false }, passwordResetToken: { usedAt: null }, order: { status: "pending" }, membership: { status: "PENDING", paymentMethod: "MANUAL" } };
+const DEFAULTS = { clientReferral: { status: "UNMATCHED" }, blogPost: { isPublished: false, updatedAt: new Date() }, booking: { status: "PENDING", rescheduleCount: 0 }, adminUser: { isActive: true, mustChangePassword: false }, passwordResetToken: { usedAt: null }, order: { status: "pending" }, membership: { status: "PENDING", paymentMethod: "MANUAL" } };
 
 let seq = 0;
 const newId = (p) => `${p}_${++seq}`;
@@ -102,6 +102,10 @@ function createFake(db) {
       const m = db.member.find((x) => x.id === row.memberId);
       row.member = m ? project(m, include.member.select) : null;
     }
+    if (include.booking) { // review -> booking, with the booking's own includes
+      const b = db.booking.find((x) => x.id === row.bookingId);
+      row.booking = b ? decorate("booking", { ...b }, include.booking === true ? undefined : include.booking.include) : null;
+    }
     if (include.items) {
       row.items = db.orderItem.filter((i) => i.orderId === row.id).map((i) => ({
         ...i, product: db.product.find((p) => p.id === i.productId) || null,
@@ -122,7 +126,7 @@ function createFake(db) {
     preTreatmentQuestion: model("preTreatmentQuestion"), bookingQuestionnaire: model("bookingQuestionnaire"),
     questionnaireAccessLog: model("questionnaireAccessLog"), setting: model("setting"),
     review: model("review"), loyaltyTransaction: model("loyaltyTransaction"),
-    blogPost: model("blogPost"), staff: model("staff"),
+    blogPost: model("blogPost"), staff: model("staff"), clientReferral: model("clientReferral"),
     // Interactive transactions roll back: if the callback throws, every table is restored.
     $transaction: async (arg) => {
       if (typeof arg !== "function") return Promise.all(arg);
@@ -143,7 +147,7 @@ function emptyDb() {
     referralCode: [], referral: [], emailLog: [], adminUser: [], passwordResetToken: [], bookingRescheduleLog: [],
     treatmentSpecialist: [],
     preTreatmentQuestion: [], bookingQuestionnaire: [], questionnaireAccessLog: [], setting: [],
-    review: [], loyaltyTransaction: [], blogPost: [], staff: [],
+    review: [], loyaltyTransaction: [], blogPost: [], staff: [], clientReferral: [],
   };
 }
 

@@ -13,6 +13,7 @@ const { getAdapter, paypal } = require("../lib/membershipPayment");
 const { rescheduleBooking, sendFailure } = require("../lib/bookingActions");
 const { notifyRescheduled } = require("../lib/rescheduleNotify");
 const questionnaire = require("../lib/questionnaire");
+const referrals = require("../lib/referrals");
 const { describeError } = require("../lib/safeLog");
 
 const router = express.Router();
@@ -44,6 +45,14 @@ router.post("/register", async (req, res) => {
     return res.status(409).json({ error: "An account with this email already exists. Please log in instead." });
   }
 
+  // "Were you referred by someone?" is optional, but if it is filled in it must be complete (checked before the account is made).
+  const wantsReferral = b.referredBy && typeof b.referredBy === "object" && (b.referredBy.name || b.referredBy.phone);
+  let referral = null;
+  if (wantsReferral) {
+    referral = referrals.parseReferredBy(b.referredBy);
+    if (referral.error) return res.status(400).json({ error: referral.error });
+  }
+
   const passwordHash = await bcrypt.hash(b.password, 10);
   const member = await prisma.member.create({
     data: {
@@ -58,6 +67,11 @@ router.post("/register", async (req, res) => {
       marketingOptIn: !!b.marketingOptIn, agreedToTerms: !!b.agreedToTerms,
     },
   });
+  // Record the referral (matched to an existing client by phone number). Never blocks or fails registration.
+  if (referral) {
+    try { await referrals.recordReferral(member.id, referral); }
+    catch (err) { console.error("[referral] could not record:", describeError(err)); }
+  }
   res.status(201).json({ id: member.id, email: member.email, token: issueToken(member.id) });
 });
 
@@ -89,7 +103,11 @@ async function loadSelf(memberId) {
     }),
   ]);
   const status = await questionnaire.formStatuses(bookings); // COMPLETED | PENDING | null, no answers
-  return selfView(member, memberships, bookings.map((b) => ({ ...b, formStatus: status.get(b.id) || null })));
+  const view = selfView(member, memberships, bookings.map((b) => ({ ...b, formStatus: status.get(b.id) || null })));
+  // Only whether a referral is on file and whether one can still be added (before the first appointment): never who.
+  const recorded = !!(await prisma.clientReferral.findUnique({ where: { refereeId: memberId } }));
+  view.referral = { recorded, canAdd: !recorded && !(await referrals.hasConfirmedBooking(memberId)) };
+  return view;
 }
 
 // GET /api/account/me — profile, membership status and bookings, whitelisted.

@@ -141,6 +141,8 @@
     set("last_name", loggedInMember.lastName);
     set("email_address", loggedInMember.email);
     set("phone_number", loggedInMember.mobile);
+    // Only clients with no referral on file, before their first appointment, are asked who referred them.
+    if (loggedInMember.referral && loggedInMember.referral.canAdd) document.getElementById("referralBox").style.display = "block";
     return true;
   }
 
@@ -193,6 +195,16 @@
         questionnaire = { answers, consent: QuestionnaireUI.consented(box) };
       }
 
+      // "Were you referred by someone?": both the name and the phone number, or neither.
+      const refName = document.getElementById("referred_name").value.trim();
+      const refPhone = document.getElementById("referred_phone").value.trim();
+      const refShown = document.getElementById("referralBox").style.display !== "none";
+      if (refShown && (refName || refPhone) && !(refName && refPhone)) {
+        errorBanner.textContent = "Please give both the name and the phone number of the person who referred you, or leave both empty.";
+        errorBanner.style.display = "block";
+        return;
+      }
+
       const submitBtn = document.getElementById("submitBtn");
       submitBtn.disabled = true;
       submitBtn.textContent = "Sending Request...";
@@ -207,7 +219,7 @@
             requestedTime: time,
             notificationChannel: document.getElementById("notification_channel").value,
             notes: document.getElementById("clinical_notes").value,
-            referredByCode: document.getElementById("referral_code").value.trim().toUpperCase() || undefined,
+            referredBy: refShown && refName && refPhone ? { name: refName, phone: refPhone } : undefined,
             questionnaire,
           }),
         });
@@ -215,25 +227,15 @@
         successBanner.innerHTML = `
           Your appointment request has been received. Our team will review it and
           confirm your slot via the channel you selected.
-          ${result.myReferralCode ? `
-            <br><br>
-            <div style="background:#faf5e6; border:1px solid #d4af37; border-radius:8px; padding:1rem; margin-top:0.5rem;">
-              <strong>Know someone who'd love AuraMed?</strong><br>
-              Share your code and you'll get 10% off your next visit once their
-              first appointment is confirmed:
-              <div style="font-size:1.3rem; font-weight:600; letter-spacing:1px; margin-top:0.5rem; color:#1c2b24;">
-                ${result.myReferralCode}
-              </div>
-            </div>
-          ` : ""}
         `;
         successBanner.style.display = "block";
-        ["booking_date", "booking_time", "clinical_notes", "referral_code"].forEach((id) => { document.getElementById(id).value = ""; });
+        ["booking_date", "booking_time", "clinical_notes", "referred_name", "referred_phone"].forEach((id) => { document.getElementById(id).value = ""; });
         // Clear the questionnaire from the page once it has been sent.
         Object.keys(answerCache).forEach((k) => delete answerCache[k]);
         document.getElementById("questionnaireBox").textContent = "";
         document.getElementById("questionnaireSection").style.display = "none";
         currentForm = null;
+        if (refName && refPhone) document.getElementById("referralBox").style.display = "none"; // on file now
         submitBtn.textContent = "Request Sent";
       } catch (err) {
         if (err.sessionEnded) return MemberAuth.goToLogin();

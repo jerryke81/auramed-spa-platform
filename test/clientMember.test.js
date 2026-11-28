@@ -101,10 +101,9 @@ test("logged-in booking is linked to the account and ignores body identity field
   assert.equal(b.guestName, "Amina Otieno");
   assert.equal(b.guestEmail, "amina@example.test");
   assert.equal(b.guestPhone, "555-0101");
-  // response is whitelisted, and a referral code is still issued for the booker (referrals unchanged)
-  assert.deepEqual(Object.keys(r.json).sort(), ["id", "myReferralCode", "requestedDatetime", "status"]);
-  assert.ok(r.json.myReferralCode);
-  assert.equal(db.referralCode[0].ownerEmail, "amina@example.test");
+  // response is whitelisted, and referral codes are gone (referrals are by name and phone now)
+  assert.deepEqual(Object.keys(r.json).sort(), ["id", "requestedDatetime", "status"]);
+  assert.equal(db.referralCode.length, 0);
 });
 
 test("booking with an unknown treatment is a clear 400, not a server error", async () => {
@@ -311,9 +310,9 @@ test("Members panel: staff see limited fields, super admin sees contact details 
   assert.equal((await call("GET", "/api/memberships/members")).status, 401);
 });
 
-test("Clients panel: super admin only, whitelisted; delete refuses clients with history", async () => {
+test("Clients panel: full list and delete for the super admin only; delete refuses clients with history", async () => {
   reset();
-  assert.equal((await call("GET", "/api/clients", { token: STAFF() })).status, 403);
+  assert.equal((await call("GET", "/api/clients", { token: STAFF() })).status, 200); // read-only, limited fields (see clientsReferralsReviews.test.js)
   assert.equal((await call("GET", "/api/clients", { token: CLIENT() })).status, 403);
   const r = await call("GET", "/api/clients", { token: SUPER() });
   assert.equal(r.status, 200);
