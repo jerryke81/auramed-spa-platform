@@ -63,6 +63,7 @@ function clientAdminRow(member, memberships) {
     email: member.email, mobile: member.mobile,
     createdAt: member.createdAt,
     membershipState: sum.state, membershipTier: sum.tier, membershipExpiresAt: sum.expiresAt,
+    marketingUnsubscribedAt: member.emailUnsubscribedAt || null, // unsubscribed from campaign (marketing) email
   };
 }
 
@@ -77,6 +78,7 @@ function clientLimitedRow(member, memberships) {
     email: member.email, phone: member.mobile,
     status: isMember ? "MEMBER" : "CLIENT",
     tier: isMember ? sum.tier : null,
+    marketingUnsubscribed: !!member.emailUnsubscribedAt,
   };
 }
 

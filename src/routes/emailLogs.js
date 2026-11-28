@@ -4,7 +4,10 @@ const { requireAuth, requireRole } = require("../middleware/auth");
 
 const router = express.Router();
 
-const TYPES = ["CONFIRMATION", "DECLINE", "REMINDER", "TEST", "NEW_REQUEST_STAFF", "BOOKING_ASSIGNED_SPECIALIST"];
+const TYPES = [
+  "CONFIRMATION", "DECLINE", "REMINDER", "TEST", "NEW_REQUEST_STAFF", "BOOKING_ASSIGNED_SPECIALIST",
+  "PASSWORD_RESET", "RESCHEDULED", "REVIEW_REQUEST", "CAMPAIGN", "CAMPAIGN_TEST",
+];
 const STATUSES = ["SENT", "FAILED", "SKIPPED"];
 
 // GET /api/email-logs?bookingId=&type=&status=&page=&pageSize=

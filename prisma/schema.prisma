@@ -140,6 +140,9 @@ model Member {
   membershipAudits    MembershipAudit[]
   referredBy          ClientReferral?  @relation("ReferredClient")
   referralsMade       ClientReferral[] @relation("ReferrerClient")
+  emailUnsubscribedAt DateTime?        // set when the client unsubscribes from marketing email (campaigns). Transactional email is unaffected.
+  unsubscribeToken    String?          @unique @db.VarChar(64) // random, made the first time a campaign is sent to them
+  campaignSends       CampaignSend[]
 }
 
 // Booking = request-and-confirm model (see spec §4.9)
@@ -537,4 +540,52 @@ model ClientReferral {
 
   @@index([referrerId])
   @@index([status])
+}
+
+// ---- Inactive-client email campaign ----
+
+// The ONE campaign email and its settings (a single row, id "main"). The body and signature use the same plain-text
+// marks as the blog plus images, see src/lib/campaignFormat.js. `enabled` starts OFF.
+model EmailCampaign {
+  id             String    @id
+  subject        String    @default("") @db.VarChar(200)
+  body           String    @db.MediumText
+  signature      String    @db.Text
+  enabled        Boolean   @default(false) // the weekly automatic send. Send now works whatever this says.
+  dailyLimit     Int       @default(250)   // most campaign emails sent per day (Brevo's free plan allows 300 a day in all)
+  historyResetAt DateTime? // "Reset sent history": sends before this moment no longer count towards the 90-day rule
+  lockedUntil    DateTime? // a run holds this while it works, so two runs can never overlap
+  updatedById    String?
+  updatedAt      DateTime  @default(now()) @updatedAt
+}
+
+// One row per run. weekKey (the Monday of that week, Central Time) is unique, so the weekly job can never start
+// twice for the same week. A run that hit the daily limit stays RUNNING and carries on the next day.
+model CampaignRun {
+  id         String    @id @default(cuid())
+  weekKey    String?   @unique @db.VarChar(16) // null for a manual run
+  trigger    String    @db.VarChar(16)         // WEEKLY | MANUAL
+  status     String    @default("RUNNING") @db.VarChar(16) // RUNNING | DONE
+  startedAt  DateTime  @default(now())
+  lastPassAt DateTime?
+  finishedAt DateTime?
+  sentCount  Int       @default(0)
+  failedCount Int      @default(0)
+  note       String?   @db.VarChar(191)
+
+  sends CampaignSend[]
+}
+
+// A campaign email that was really sent to a client. This is what the "once per 90 days" rule and the daily limit use.
+model CampaignSend {
+  id       String   @id @default(cuid())
+  memberId String
+  runId    String?
+  sentAt   DateTime @default(now())
+
+  member Member       @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  run    CampaignRun? @relation(fields: [runId], references: [id], onDelete: SetNull)
+
+  @@index([memberId, sentAt])
+  @@index([sentAt])
 }

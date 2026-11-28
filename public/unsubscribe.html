@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Unsubscribe | AuraMed Spa & Wellness</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;0,500&display=swap" rel="stylesheet">
+  <style>
+    :root { --primary:#1c2b24; --accent:#d4af37; --bg-sand:#faf8f5; --text-muted:#666; --border:rgba(28,43,36,0.12); }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Inter',sans-serif; background:var(--bg-sand); display:flex; align-items:center; justify-content:center; min-height:100vh; padding:2rem; color:var(--primary); }
+    .card { background:#fff; border:1px solid var(--border); border-radius:14px; padding:2.5rem; max-width:460px; width:100%; text-align:center; }
+    .brand { font-family:'Playfair Display',serif; font-size:1.4rem; letter-spacing:2px; margin-bottom:1.5rem; }
+    h1 { font-family:'Playfair Display',serif; font-weight:400; font-size:1.5rem; margin-bottom:0.8rem; }
+    p { color:var(--text-muted); font-size:0.95rem; line-height:1.6; margin-bottom:1.4rem; }
+    button { background:var(--primary); color:#fff; border:none; border-radius:8px; padding:0.85rem 1.8rem; font-size:0.95rem; cursor:pointer; font-family:inherit; }
+    button[disabled] { opacity:0.6; cursor:default; }
+    a { color:var(--primary); }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">AURAMED</div>
+    <h1 id="title">One moment</h1>
+    <p id="text">Checking your link...</p>
+    <button id="btn" style="display:none;">Unsubscribe</button>
+  </div>
+  <script>
+    const token = new URLSearchParams(location.search).get("t") || "";
+    // Take the link out of the address bar so it is not left in history.
+    if (token) history.replaceState(null, "", location.pathname);
+    const $ = (id) => document.getElementById(id);
+    const say = (t, p) => { $("title").textContent = t; $("text").textContent = p; };
+    (async () => {
+      try {
+        const res = await fetch("/api/campaign/unsubscribe/" + encodeURIComponent(token));
+        const d = await res.json();
+        if (!res.ok) return say("This link does not work", "It may be incomplete. If you would like to stop receiving our emails about visits and offers, please contact us and we will do it for you.");
+        if (d.preview) return say("This is a preview", "In the real email this link lets a client unsubscribe. Nothing has been changed.");
+        if (d.already) return say("You are unsubscribed", "You will not receive our emails about visits and offers. You will still receive emails about your appointments.");
+        say("Unsubscribe from our emails?", "We will stop sending you emails about visits and offers. You will still receive emails about your appointments, such as confirmations and reminders.");
+        $("btn").style.display = "inline-block";
+      } catch (e) { say("Something went wrong", "Please try again in a moment."); }
+    })();
+    $("btn").addEventListener("click", async () => {
+      $("btn").disabled = true;
+      try {
+        const res = await fetch("/api/campaign/unsubscribe/" + encodeURIComponent(token), { method: "POST" });
+        if (!res.ok) throw new Error("failed");
+        $("btn").style.display = "none";
+        say("You are unsubscribed", "We will not send you emails about visits and offers any more. You will still receive emails about your appointments, such as confirmations and reminders.");
+      } catch (e) { $("btn").disabled = false; say("Something went wrong", "Please try again in a moment."); }
+    });
+  </script>
+</body>
+</html>

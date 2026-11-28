@@ -260,6 +260,23 @@ function reviewRequestEmail(d) {
   };
 }
 
+// The inactive-client campaign. d: { subject, bodyHtml, signatureHtml, unsubscribeUrl }. The clinic's address block is
+// added by layout() (required in marketing email) and every copy carries an unsubscribe link.
+function campaignEmail(d) {
+  return {
+    subject: d.subject,
+    html: layout({
+      preheader: d.subject,
+      heading: d.subject,
+      bodyHtml: `${d.bodyHtml}
+      ${d.signatureHtml ? `<div style="margin-top:22px;">${d.signatureHtml}</div>` : ""}
+      <p style="margin:26px 0 0;color:#6b7a72;font-size:12px;line-height:1.6;">You are receiving this email because you have an account with ${esc(CLINIC.brand)}.
+      If you would rather not hear from us about visits and offers, you can <a href="${esc(d.unsubscribeUrl)}" style="color:#6b7a72;text-decoration:underline;">unsubscribe here</a>.
+      You will still receive emails about your appointments.</p>`,
+    }),
+  };
+}
+
 // Customer email when an appointment moves. d: { name, treatmentName, specialistName, oldDatetime, newDatetime }
 function rescheduledEmail(d) {
   const oldW = formatWhen(d.oldDatetime);
@@ -298,4 +315,5 @@ module.exports = {
   confirmationEmail, declineEmail, reminderEmail, testEmail,
   newRequestStaffEmail, bookingAssignedSpecialistEmail,
   passwordResetEmail, rescheduledEmail, rescheduledStaffEmail, reviewRequestEmail,
+  campaignEmail,
 };

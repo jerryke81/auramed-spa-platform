@@ -30,7 +30,7 @@ async function writeLog({ bookingId, to, type, subject, status, providerMessageI
   }
 }
 
-async function sendEmail({ to, toName, subject, html, type, bookingId, sentById, skipReason }) {
+async function sendEmail({ to, toName, subject, html, type, bookingId, sentById, skipReason, headers }) {
   const log = (status, extra = {}) =>
     writeLog({ bookingId, to, type, subject, status, sentById, ...extra });
 
@@ -68,6 +68,8 @@ async function sendEmail({ to, toName, subject, html, type, bookingId, sentById,
       htmlContent: html,
     };
     if (process.env.MAIL_REPLY_TO) payload.replyTo = { email: process.env.MAIL_REPLY_TO };
+    // Extra mail headers (campaign emails carry List-Unsubscribe so mail apps can show an unsubscribe button).
+    if (headers && Object.keys(headers).length) payload.headers = headers;
 
     let res;
     try {

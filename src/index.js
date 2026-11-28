@@ -35,6 +35,7 @@ app.use("/api/email-logs", require("./routes/emailLogs"));
 app.use("/api/dashboard", require("./routes/dashboard"));
 app.use("/api/sessions", require("./routes/sessions"));
 app.use("/api/blog", require("./routes/blog"));
+app.use("/api/campaign", require("./routes/campaign"));
 app.use("/api/pretreatment", require("./routes/pretreatment"));
 app.use("/api/specialist-portal", require("./routes/specialistPortal"));
 
@@ -44,4 +45,7 @@ app.use("/api/specialist-portal", require("./routes/specialistPortal"));
 app.use(require("./lib/errorHandler").errorHandler);
 
 const port = process.env.PORT || 4000;
-app.listen(port, () => console.log(`Spa platform API running on http://localhost:${port}`));
+app.listen(port, () => {
+  console.log(`Spa platform API running on http://localhost:${port}`);
+  require("./lib/campaignJob").start(); // the weekly email campaign (does nothing while its switch is off)
+});

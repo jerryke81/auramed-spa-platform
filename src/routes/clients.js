@@ -20,7 +20,7 @@ const viewers = [
 router.get("/", ...viewers, async (req, res) => {
   const isSuper = req.user.role === "SUPER_ADMIN";
   const members = await prisma.member.findMany({
-    select: { id: true, firstName: true, lastName: true, email: true, mobile: true, createdAt: true },
+    select: { id: true, firstName: true, lastName: true, email: true, mobile: true, createdAt: true, emailUnsubscribedAt: true },
     orderBy: isSuper ? { createdAt: "desc" } : undefined,
   });
   const memberships = await prisma.membership.findMany({ where: { status: { in: ["PENDING", "ACTIVE"] } } });

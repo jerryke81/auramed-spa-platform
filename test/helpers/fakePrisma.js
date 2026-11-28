@@ -3,7 +3,7 @@
 const path = require("node:path");
 
 // Column defaults the real schema applies.
-const DEFAULTS = { clientReferral: { status: "UNMATCHED" }, blogPost: { isPublished: false, updatedAt: new Date() }, booking: { status: "PENDING", rescheduleCount: 0 }, adminUser: { isActive: true, mustChangePassword: false }, passwordResetToken: { usedAt: null }, order: { status: "pending" }, membership: { status: "PENDING", paymentMethod: "MANUAL" } };
+const DEFAULTS = { campaignRun: { status: "RUNNING", sentCount: 0, failedCount: 0 }, clientReferral: { status: "UNMATCHED" }, blogPost: { isPublished: false, updatedAt: new Date() }, booking: { status: "PENDING", rescheduleCount: 0 }, adminUser: { isActive: true, mustChangePassword: false }, passwordResetToken: { usedAt: null }, order: { status: "pending" }, membership: { status: "PENDING", paymentMethod: "MANUAL" } };
 
 let seq = 0;
 const newId = (p) => `${p}_${++seq}`;
@@ -13,17 +13,19 @@ function cmp(value, cond) {
     if ("in" in cond) return cond.in.includes(value);
     if ("notIn" in cond) return !cond.notIn.includes(value);
     if ("lte" in cond) return value != null && new Date(value) <= new Date(cond.lte);
-    if ("not" in cond) return value !== cond.not;
+    if ("not" in cond) return cond.not === null ? value != null : value !== cond.not;
     if ("gt" in cond) return value != null && new Date(value) > new Date(cond.gt);
     if ("gte" in cond) return value != null && new Date(value) >= new Date(cond.gte);
     if ("lt" in cond) return value != null && new Date(value) < new Date(cond.lt);
   }
   if (cond instanceof Date) return value != null && new Date(value).getTime() === cond.getTime();
+  if (cond === null) return value == null; // a missing field counts as null, like the database
   return value === cond;
 }
 function matches(row, where = {}) {
   return Object.entries(where).every(([k, v]) => {
     if (k === "NOT") return !matches(row, v);
+    if (k === "OR") return v.some((w) => matches(row, w));
     if (k === "tier_months") return row.tier === v.tier && row.months === v.months;
     return cmp(row[k], v);
   });
@@ -127,6 +129,7 @@ function createFake(db) {
     questionnaireAccessLog: model("questionnaireAccessLog"), setting: model("setting"),
     review: model("review"), loyaltyTransaction: model("loyaltyTransaction"),
     blogPost: model("blogPost"), staff: model("staff"), clientReferral: model("clientReferral"),
+    emailCampaign: model("emailCampaign"), campaignRun: model("campaignRun"), campaignSend: model("campaignSend"),
     // Interactive transactions roll back: if the callback throws, every table is restored.
     $transaction: async (arg) => {
       if (typeof arg !== "function") return Promise.all(arg);
@@ -147,7 +150,7 @@ function emptyDb() {
     referralCode: [], referral: [], emailLog: [], adminUser: [], passwordResetToken: [], bookingRescheduleLog: [],
     treatmentSpecialist: [],
     preTreatmentQuestion: [], bookingQuestionnaire: [], questionnaireAccessLog: [], setting: [],
-    review: [], loyaltyTransaction: [], blogPost: [], staff: [], clientReferral: [],
+    review: [], loyaltyTransaction: [], blogPost: [], staff: [], clientReferral: [], emailCampaign: [], campaignRun: [], campaignSend: [],
   };
 }
 

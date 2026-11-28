@@ -675,3 +675,45 @@ Source: the client's spec. Logic in `src/lib/autoAssign.js` (`pickSpecialist`), 
   rating, comment, date and treatment name. Contact details and notes were never needed there.
 - Migration `20261203090000_client_referrals_review_expiry`: one new column (`Review.expiresAt`) and one new table
   (`ClientReferral`). Tests: `test/clientsReferralsReviews.test.js`.
+
+## Inactive-client email campaign (added 2026-12-04)
+- **What it is.** ONE campaign email (`EmailCampaign`, a single row with id `main`): subject, body, signature, the weekly
+  switch (`enabled`, **default OFF**), `dailyLimit` (default 250), `historyResetAt` and a run lock. Admin > Email
+  Campaign (Super Admin only, `public/admin/email-campaign.html`, `src/routes/campaign.js`): write and edit it, Preview,
+  "Send test to me", the on/off switch, Send now, Reset sent history, and the recent runs. Body and signature use the
+  blog's plain-text marks plus an image line `![alt](/uploads/x.jpg)` (`src/lib/campaignFormat.js`): everything is
+  escaped first; links may be http(s) or a /site/path (made a full address); images only from /uploads or https.
+  Email styles are written into the tags. The clinic address block (required in marketing mail) comes from the
+  shared layout, and the footer line with the unsubscribe link is added to every copy by `campaignEmail()`.
+- **Audience** (`src/lib/campaign.js`, `eligibleClients`): registered clients with no booking in the last 90 days or
+  more, using their LATEST booking date (PENDING, CONFIRMED and COMPLETED count; DECLINED and CANCELLED do not). A
+  client with an upcoming booking is left out; a client with no booking counts from the day they registered; a client
+  who unsubscribed is left out. The registration form's old `marketingOptIn` tick is NOT used as a filter (decision for
+  the client to confirm: the spec asks for an opt-out model).
+- **Once per 90 days.** A real send writes a `CampaignSend` row; a client with one in the last 90 days is skipped. Rows
+  are never deleted: "Reset sent history" just sets `historyResetAt`, and sends before it stop counting. Failed or
+  skipped attempts write no `CampaignSend`, so they are tried again.
+- **Schedule.** `src/lib/campaignJob.js` (started from `src/index.js`, disable with `CAMPAIGN_JOB=off`) calls
+  `campaign.tick()` every 30 minutes. It does something only when the switch is on and either an earlier run is
+  unfinished, or it is Monday 10:00 Central or later and this week (keyed by that Monday) has no run yet. So a Monday
+  the app was down on is made up later in the week. `CampaignRun.weekKey` is UNIQUE and the run row is created
+  before any email, so a week can only start once; `EmailCampaign.lockedUntil` (20 minutes, released in a `finally`)
+  stops two passes overlapping, even across two app instances. Send now (`POST /api/campaign/send-now`) works whether
+  the switch is on or off, takes the same lock, and runs in the background.
+- **Daily limit.** At most `dailyLimit` campaign emails a Central day (counted from `CampaignSend`). A run that hits it
+  stays RUNNING and the next day's tick carries on with whoever is still due. Brevo's free plan allows 300 emails a day
+  in ALL (the appointment emails count too), hence 250 by default. One client's failure never stops the others; five
+  failures in a row end that pass (Brevo down or over its own limit) and it is retried later.
+- **EMAIL_ENABLED** is respected: when it is not "true", Send now and the job do nothing and record nothing as sent.
+- **Logging.** Every campaign send is an `EmailLog` row of type `CAMPAIGN`; test sends are `CAMPAIGN_TEST`. The Email
+  Log filter now also knows `PASSWORD_RESET`, `RESCHEDULED`, `REVIEW_REQUEST` (it did not before).
+- **Unsubscribe.** Every campaign email has a link to `/unsubscribe.html?t=<token>` and the mail headers
+  `List-Unsubscribe` (https) and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (`sendEmail` now accepts
+  `headers`). The token is random, made the first time a client is mailed (`Member.unsubscribeToken`). Opening the page
+  changes nothing (mail scanners open links); the button, or the mail app's one-click POST, sets
+  `Member.emailUnsubscribedAt`. It is honoured from then on, even after a history reset. Transactional email
+  (confirmations, reminders, review requests and so on) is not touched. The Clients panel shows it: Super Admin sees
+  the date, Staff and Specialists a Subscribed/Unsubscribed column (`marketingUnsubscribed` joins the limited row).
+  There is no re-subscribe button yet.
+- Migration `20261204090000_email_campaign`: two columns on `Member`, and the tables `EmailCampaign`, `CampaignRun`,
+  `CampaignSend`. Tests: `test/emailCampaign.test.js` (mocked Brevo, no real mail).

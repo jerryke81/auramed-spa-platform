@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Email Campaign | AuraMed Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <link rel="stylesheet" href="/admin/admin-shell.css">
+  <style>
+    .panel { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 1.5rem; margin-bottom: 1.25rem; }
+    .panel h2 { font-size: 1.05rem; margin-bottom: 0.9rem; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; }
+    .stat { background: #faf8f5; border-radius: 8px; padding: 0.9rem 1rem; }
+    .stat b { display: block; font-size: 1.5rem; font-family: 'Playfair Display', serif; font-weight: 500; }
+    .stat span { font-size: 0.78rem; color: var(--text-muted); }
+    .toolbar { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
+    textarea.big { width: 100%; min-height: 260px; font-family: inherit; line-height: 1.5; }
+    .hint { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.35rem; }
+    .row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
+    .switch { display: flex; gap: 0.6rem; align-items: center; font-size: 0.95rem; }
+    .switch input { width: 1.2rem; height: 1.2rem; }
+    .msg { padding: 0.7rem 1rem; border-radius: 8px; font-size: 0.88rem; margin-bottom: 1rem; display: none; }
+    .msg.ok { display: block; background: rgba(60,122,79,0.1); color: var(--success); }
+    .msg.err { display: block; background: rgba(168,60,60,0.08); color: var(--danger); }
+    iframe#preview { width: 100%; height: 560px; border: 1px solid var(--border); border-radius: 8px; background: #ecebe4; }
+  </style>
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+    <main class="admin-main">
+      <div class="admin-header">
+        <div>
+          <h1>Email Campaign</h1>
+          <p>One email for clients who have not booked in 90 days or more. Each client gets it at most once every 90 days, and every copy has an unsubscribe link.</p>
+        </div>
+      </div>
+
+      <div class="msg" id="msg"></div>
+
+      <div class="panel">
+        <div class="stats">
+          <div class="stat"><b id="sAudience">-</b><span>clients who would receive it now</span></div>
+          <div class="stat"><b id="sToday">-</b><span>sent today, of <span id="sLimit">-</span> allowed</span></div>
+          <div class="stat"><b id="sUnsub">-</b><span>clients who unsubscribed</span></div>
+          <div class="stat"><b id="sWeek">-</b><span>weekly send: Mondays at 10:00 Central</span></div>
+        </div>
+        <p class="hint" id="emailOffNote" style="display:none; color:var(--danger);">Email is switched off on the server (EMAIL_ENABLED), so nothing will be sent until it is switched on.</p>
+      </div>
+
+      <div class="panel">
+        <h2>Weekly send</h2>
+        <label class="switch"><input type="checkbox" id="enabled"> <span id="enabledLabel">Off</span></label>
+        <p class="hint">When this is on, the email goes out automatically every Monday morning (Central Time) to everyone it is due for, up to the daily limit. It starts off.</p>
+        <div class="row" style="margin-top:1rem;">
+          <button class="btn" id="sendNow">Send now</button>
+          <button class="btn btn-outline" id="reset">Reset sent history</button>
+          <span class="hint" style="margin:0;">Send now works even when the weekly send is off. Reset sent history lets everyone receive the email again.</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>The email</h2>
+        <div class="form-group"><label>Subject</label><input type="text" id="subject" maxlength="200"></div>
+        <div class="form-group">
+          <label>Text</label>
+          <div class="toolbar">
+            <button type="button" class="btn btn-outline btn-small" data-fmt="bold"><strong>B</strong> Bold</button>
+            <button type="button" class="btn btn-outline btn-small" data-fmt="italic"><em>I</em> Italic</button>
+            <button type="button" class="btn btn-outline btn-small" data-fmt="h2">Heading</button>
+            <button type="button" class="btn btn-outline btn-small" data-fmt="list">&bull; List</button>
+            <button type="button" class="btn btn-outline btn-small" data-fmt="link">Link</button>
+            <button type="button" class="btn btn-outline btn-small" id="addImage">Add image</button>
+            <input type="file" id="imageFile" accept="image/jpeg,image/png,image/webp" style="display:none;">
+          </div>
+          <textarea class="big" id="body" maxlength="50000"></textarea>
+          <p class="hint">A blank line starts a new paragraph. Marks: ## Heading, - list item, **bold**, *italic*, [text](https://link). An image goes on a line of its own: ![what it shows](/uploads/photo.jpg). The clinic address and the unsubscribe link are added for you.</p>
+        </div>
+        <div class="form-group">
+          <label>Signature</label>
+          <textarea id="signature" rows="4" maxlength="2000" placeholder="For example: Warm regards, the AuraMed team"></textarea>
+        </div>
+        <div class="form-group" style="max-width:260px;">
+          <label>Most emails to send in a day</label>
+          <input type="number" id="dailyLimit" min="1" max="1000">
+          <p class="hint">Brevo's free plan allows 300 emails a day in all, including appointment emails. Anything left over goes out the next day.</p>
+        </div>
+        <div class="row">
+          <button class="btn" id="save">Save</button>
+          <button class="btn btn-outline" id="previewBtn">Preview</button>
+          <button class="btn btn-outline" id="testBtn">Send test to me</button>
+        </div>
+      </div>
+
+      <div class="panel" id="previewPanel" style="display:none;">
+        <h2>Preview</h2>
+        <p class="hint" style="margin:-0.4rem 0 0.8rem;">Subject: <strong id="previewSubject"></strong></p>
+        <iframe id="preview" sandbox title="Email preview"></iframe>
+      </div>
+
+      <div class="panel">
+        <h2>Recent sends</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Started</th><th>How</th><th>Status</th><th>Sent</th><th>Failed</th><th>Note</th></tr></thead>
+            <tbody id="runs"></tbody>
+          </table>
+        </div>
+        <div class="empty-state" id="noRuns" style="display:none">Nothing has been sent yet.</div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/admin/admin.js"></script>
+  <script>
+    AdminAuth.requireAuth(["SUPER_ADMIN"]);
+    AdminAuth.renderSidebar("email-campaign.html");
+    const $ = (id) => document.getElementById(id);
+    const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    let timer = null;
+
+    function say(kind, text) { const m = $("msg"); m.className = "msg " + kind; m.textContent = text; window.scrollTo({ top: 0, behavior: "smooth" }); }
+    const content = () => ({ subject: $("subject").value, body: $("body").value, signature: $("signature").value });
+
+    function paint(s, fillForm) {
+      $("sAudience").textContent = s.audienceNow; $("sToday").textContent = s.sentToday; $("sLimit").textContent = s.dailyLimit; $("sUnsub").textContent = s.unsubscribedCount;
+      $("sWeek").textContent = s.thisWeek.weekStart.slice(5).replace("-", "/");
+      $("emailOffNote").style.display = s.emailEnabled ? "none" : "block";
+      $("enabled").checked = s.enabled; $("enabledLabel").textContent = s.enabled ? "On: sends automatically every Monday" : "Off";
+      $("sendNow").disabled = s.running;
+      if (fillForm) { $("subject").value = s.subject; $("body").value = s.body; $("signature").value = s.signature; $("dailyLimit").value = s.dailyLimit; }
+      $("noRuns").style.display = s.runs.length ? "none" : "block";
+      $("runs").innerHTML = s.runs.map((r) => `<tr><td>${AdminAuth.formatDateTime(r.startedAt)}</td><td>${r.trigger === "WEEKLY" ? "Weekly" : "Send now"}</td>
+        <td>${r.status === "DONE" ? '<span class="badge badge-confirmed">Done</span>' : '<span class="badge badge-pending">Carrying on</span>'}</td>
+        <td>${r.sentCount}</td><td>${r.failedCount}</td><td>${esc(r.note) || ""}</td></tr>`).join("");
+      clearTimeout(timer);
+      if (s.running) timer = setTimeout(load, 4000); // a send is in progress: keep the numbers fresh
+    }
+    async function load(fillForm) { paint(await AdminAuth.authFetch("/api/campaign"), fillForm === true); }
+    const act = async (fn) => { try { await fn(); } catch (e) { say("err", e.message); } };
+
+    $("save").addEventListener("click", () => act(async () => {
+      paint(await AdminAuth.authFetch("/api/campaign", { method: "PUT", body: JSON.stringify({ ...content(), dailyLimit: Number($("dailyLimit").value) }) }), false);
+      say("ok", "Saved.");
+    }));
+    $("enabled").addEventListener("change", () => act(async () => {
+      const on = $("enabled").checked;
+      if (on && !confirm("Switch the weekly send on? From next Monday morning it will email every client who has not booked in 90 days or more, up to the daily limit.")) { $("enabled").checked = false; return; }
+      try { await AdminAuth.authFetch("/api/campaign/enabled", { method: "PATCH", body: JSON.stringify({ enabled: on }) }); say("ok", on ? "The weekly send is on." : "The weekly send is off."); }
+      catch (e) { $("enabled").checked = !on; throw e; }
+      load();
+    }));
+    $("previewBtn").addEventListener("click", () => act(async () => {
+      const r = await AdminAuth.authFetch("/api/campaign/preview", { method: "POST", body: JSON.stringify(content()) });
+      $("previewSubject").textContent = r.subject; $("preview").srcdoc = r.html; $("previewPanel").style.display = "block";
+      $("previewPanel").scrollIntoView({ behavior: "smooth" });
+    }));
+    $("testBtn").addEventListener("click", () => act(async () => {
+      const r = await AdminAuth.authFetch("/api/campaign/test-send", { method: "POST", body: JSON.stringify(content()) });
+      say(r.status === "SKIPPED" ? "err" : "ok", r.message);
+    }));
+    $("sendNow").addEventListener("click", () => act(async () => {
+      const s = await AdminAuth.authFetch("/api/campaign");
+      if (!confirm(`Send the email now to the ${s.audienceNow} client${s.audienceNow === 1 ? "" : "s"} it is due for? Today's limit allows ${s.remainingToday} more. Anyone left goes out tomorrow.`)) return;
+      const r = await AdminAuth.authFetch("/api/campaign/send-now", { method: "POST" });
+      say("ok", "Sending has started. It is running in the background and the numbers below will update.");
+      load();
+    }));
+    $("reset").addEventListener("click", () => act(async () => {
+      if (!confirm("Reset the sent history? Everyone who has not booked in 90 days will be due the email again, even if they already received it.")) return;
+      const r = await AdminAuth.authFetch("/api/campaign/reset-history", { method: "POST" });
+      say("ok", `Done. ${r.audienceNow} client${r.audienceNow === 1 ? "" : "s"} would receive it now.`); load();
+    }));
+
+    // formatting buttons put the marks around the selected text
+    document.querySelector(".toolbar").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-fmt]"); if (!b) return;
+      const ta = $("body"); const s = ta.selectionStart, en = ta.selectionEnd; const sel = ta.value.slice(s, en);
+      const wrap = (l, r, ph) => ta.setRangeText(l + (sel || ph) + r, s, en, "select");
+      const prefix = (pre, ph) => { const start = ta.value.lastIndexOf("\n", s - 1) + 1; ta.setRangeText((sel || ph).split("\n").map((x) => pre + x).join("\n"), sel ? s : start, en, "end"); };
+      switch (b.dataset.fmt) {
+        case "bold": wrap("**", "**", "bold text"); break;
+        case "italic": wrap("*", "*", "italic text"); break;
+        case "h2": prefix("## ", "Heading"); break;
+        case "list": prefix("- ", "List item"); break;
+        case "link": { const url = prompt("Link address (starting with https://)", "https://"); if (url) wrap("[", "](" + url.trim() + ")", "link text"); break; }
+      }
+      ta.focus();
+    });
+    // an image is uploaded first, then added on a line of its own
+    $("addImage").addEventListener("click", () => $("imageFile").click());
+    $("imageFile").addEventListener("change", () => act(async () => {
+      const f = $("imageFile").files[0]; if (!f) return;
+      const alt = prompt("Describe the picture in a few words (for people who cannot see it)", "") || "";
+      const url = await AdminAuth.uploadImage(f);
+      const ta = $("body"); const at = ta.selectionStart;
+      const line = `![${alt.replace(/[\]\n]/g, " ")}](${url})`;
+      ta.setRangeText((at > 0 && ta.value[at - 1] !== "\n" ? "\n" : "") + line + "\n", at, at, "end");
+      $("imageFile").value = "";
+    }));
+
+    load(true);
+  </script>
+</body>
+</html>

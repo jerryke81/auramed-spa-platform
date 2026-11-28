@@ -39,8 +39,8 @@
     const isSuper = AdminAuth.getRole() === "SUPER_ADMIN";
     if (!isSuper) document.getElementById("intro").textContent = "Everyone who has registered. This list is read-only. Clients with an active package are members.";
     document.getElementById("head").innerHTML = isSuper
-      ? "<th>Name</th><th>Email</th><th>Phone</th><th>Membership</th><th>Joined</th><th></th>"
-      : "<th>Name</th><th>Email</th><th>Phone</th><th>Status</th><th>Member tier</th>";
+      ? "<th>Name</th><th>Email</th><th>Phone</th><th>Membership</th><th>Marketing email</th><th>Joined</th><th></th>"
+      : "<th>Name</th><th>Email</th><th>Phone</th><th>Status</th><th>Member tier</th><th>Marketing email</th>";
 
     const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     function label(m) {
@@ -55,7 +55,8 @@
       if (!isSuper) {
         document.getElementById("rows").innerHTML = members.map((m) => `
         <tr><td>${esc(m.name)}</td><td>${esc(m.email)}</td><td>${esc(m.phone)}</td>
-          <td>${m.status === "MEMBER" ? '<span class="badge badge-confirmed">Member</span>' : "Client"}</td><td>${esc(m.tier) || "&mdash;"}</td></tr>`).join("");
+          <td>${m.status === "MEMBER" ? '<span class="badge badge-confirmed">Member</span>' : "Client"}</td><td>${esc(m.tier) || "&mdash;"}</td>
+          <td>${m.marketingUnsubscribed ? '<span class="badge badge-declined">Unsubscribed</span>' : "Subscribed"}</td></tr>`).join("");
         return;
       }
       document.getElementById("rows").innerHTML = members.map((m) => `
@@ -64,6 +65,7 @@
           <td>${esc(m.email)}</td>
           <td>${m.mobile || ""}</td>
           <td>${label(m)}</td>
+          <td>${m.marketingUnsubscribedAt ? `<span class="badge badge-declined">Unsubscribed</span> <span style="color:var(--text-muted); font-size:0.78rem;">${AdminAuth.formatDate(m.marketingUnsubscribedAt)}</span>` : "Subscribed"}</td>
           <td>${AdminAuth.formatDate(m.createdAt)}</td>
           <td><button class="btn btn-danger btn-small" onclick="deleteClient('${m.id}')">Delete</button></td>
         </tr>

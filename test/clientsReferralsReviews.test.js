@@ -110,7 +110,7 @@ test("Clients panel: Super Admin full view and delete; Staff and Specialists rea
     const r = await call("GET", "/api/clients", { token: t });
     assert.equal(r.status, 200, who);
     assert.equal(r.json.length, 3);
-    for (const row of r.json) assert.deepEqual(Object.keys(row).sort(), ["email", "id", "name", "phone", "status", "tier"], who);
+    for (const row of r.json) assert.deepEqual(Object.keys(row).sort(), ["email", "id", "marketingUnsubscribed", "name", "phone", "status", "tier"], who);
     const byName = Object.fromEntries(r.json.map((x) => [x.name, x]));
     assert.deepEqual([byName["Amina Otieno"].status, byName["Amina Otieno"].tier], ["MEMBER", "VIP"]);
     assert.deepEqual([byName["Ben Kamau"].status, byName["Ben Kamau"].tier], ["CLIENT", null]); // a pending purchase is not a member yet

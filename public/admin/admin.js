@@ -181,6 +181,7 @@ const AdminAuth = (function () {
       { href: "loyalty.html", label: "Loyalty Points", icon: "award", roles: BOTH },
       { href: "blog.html", label: "Blog", icon: "chat", roles: BOTH },
       { href: "email-log.html", label: "Email Log", icon: "mail", roles: BOTH },
+      { href: "email-campaign.html", label: "Email Campaign", icon: "mail", roles: SUPER },
     ] },
   ];
 
