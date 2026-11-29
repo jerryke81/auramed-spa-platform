@@ -54,7 +54,8 @@
       info.appendChild(el("div", "volume", p.weightValue + " " + String(p.weightUnit).toLowerCase()));
       info.appendChild(el("p", "description", p.description));
       const actions = el("div", "actions");
-      const add = el("button", "cta-btn", "Add to Cart"); add.type = "button"; add.id = "addToCartBtn";
+      const soldOut = p.stock === 0;
+      const add = el("button", "cta-btn", soldOut ? "Out of stock" : "Add to Cart"); add.type = "button"; add.id = "addToCartBtn"; add.disabled = soldOut;
       actions.appendChild(add);
       info.appendChild(actions);
       const msg = el("div", "added"); msg.style.display = "none"; info.appendChild(msg);
@@ -74,7 +75,7 @@
           msg.style.display = "block";
         } catch (e) {
           if (e.sessionEnded) return MemberAuth.goToLogin();
-          err.textContent = "We could not add that to your cart. Please try again."; err.style.display = "block";
+          err.textContent = /out of stock/i.test(e.message || "") ? e.message : "We could not add that to your cart. Please try again."; err.style.display = "block";
         }
         add.disabled = false; add.textContent = "Add to Cart";
       });

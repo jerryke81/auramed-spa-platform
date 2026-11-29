@@ -1,6 +1,7 @@
 const express = require("express");
 const prisma = require("../lib/prisma");
 const { requireAuth, requireRole } = require("../middleware/auth");
+const { issueOf } = require("../lib/shopCheckout");
 
 const router = express.Router();
 
@@ -48,6 +49,16 @@ function parseProduct(b, partial) {
     if (json.length > IMAGES_MAX) return { error: "The photo address is too long. Please upload the photo again." };
     data.images = json;
   }
+  // Optional stock: a whole number of units left, or blank when stock is not counted. 0 shows as out of stock.
+  if (want("stock")) {
+    const raw = b.stock;
+    if (raw === undefined || raw === null || (typeof raw === "string" && raw.trim() === "")) data.stock = null;
+    else {
+      const n = typeof raw === "number" ? raw : typeof raw === "string" && /^\d{1,7}$/.test(raw.trim()) ? Number(raw.trim()) : NaN;
+      if (!Number.isInteger(n) || n < 0 || n > 1000000) return { error: "Please enter the stock as a whole number, or leave it blank if you do not count it." };
+      data.stock = n;
+    }
+  }
   return { data };
 }
 
@@ -82,9 +93,11 @@ async function findOrAdoptCart(memberId, cartToken) {
 function cartView(order) {
   const items = (order ? order.items : []).map((i) => {
     const cents = i.product ? Math.round(Number(i.product.priceUsd) * 100) * i.quantity : 0;
+    const problem = issueOf(i); // REMOVED, OUT_OF_STOCK or LOW_STOCK, with a clear message (or null)
     return {
       id: i.id, quantity: i.quantity, lineUsd: cents / 100, _cents: cents,
       product: i.product ? { id: i.product.id, name: i.product.name, priceUsd: i.product.priceUsd, images: i.product.images } : null,
+      issue: problem ? problem.issue : null, message: problem ? problem.message : null, available: problem && problem.available != null ? problem.available : null,
     };
   });
   const subtotal = items.reduce((s, i) => s + i._cents, 0);
@@ -112,9 +125,10 @@ router.post("/cart/add", ...asClient, async (req, res) => {
   const { productId } = req.body || {};
   const quantity = Number.isInteger(req.body && req.body.quantity) && req.body.quantity > 0 ? req.body.quantity : 1;
   const product = typeof productId === "string"
-    ? await prisma.product.findUnique({ where: { id: productId }, select: { id: true } })
+    ? await prisma.product.findUnique({ where: { id: productId }, select: { id: true, name: true, stock: true } })
     : null;
   if (!product) return res.status(400).json({ error: "We could not find that product." });
+  if (product.stock != null && product.stock <= 0) return res.status(409).json({ error: `We are sorry, ${product.name} is out of stock.`, code: "OUT_OF_STOCK" });
 
   let order = await findOrAdoptCart(req.user.sub, req.cookies && req.cookies.cartToken);
   if (!order) order = await prisma.order.create({ data: { memberId: req.user.sub, status: "pending" } });

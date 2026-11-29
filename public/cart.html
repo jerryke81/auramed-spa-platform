@@ -9,7 +9,7 @@
   <script src="/js/site-images.js"></script>
   <link rel="stylesheet" href="/css/site-chrome.css">
   <style>
-    .cart-line { display: grid; grid-template-columns: 90px 1fr auto auto auto; gap: 1.5rem; align-items: center; padding: 1.2rem 0; border-bottom: 1px solid rgba(28,43,36,0.1); }
+    .cart-line { display: grid; grid-template-columns: 90px 1fr auto auto auto; gap: 1.5rem; align-items: center; padding: 1.2rem 0; border-bottom: 1px solid rgba(28,43,36,0.12); }
     .cart-line img { width: 90px; height: 90px; object-fit: cover; background: #ece8e0; display: block; }
     .cart-line .name { font-family: 'Playfair Display', serif; font-size: 1.2rem; color: var(--primary); }
     .cart-line .unit { color: var(--text-muted); font-size: 0.85rem; }
@@ -19,11 +19,32 @@
     .qty span { min-width: 2.4rem; text-align: center; font-size: 0.95rem; }
     .cart-line .line-total { min-width: 5.5rem; text-align: right; font-size: 1.05rem; }
     .remove { background: none; border: 0; color: var(--text-muted); text-decoration: underline; cursor: pointer; font-size: 0.82rem; }
+    .issue { grid-column: 1 / -1; background: #fbf0f0; border: 1px solid #a83c3c; color: #7a2a2a; padding: 0.7rem 1rem; font-size: 0.9rem; }
     .totals { margin-top: 2rem; display: flex; justify-content: flex-end; align-items: baseline; gap: 2rem; font-size: 1.2rem; }
     .totals strong { font-family: 'Playfair Display', serif; font-size: 1.8rem; font-weight: 400; color: var(--primary); }
     .notice { margin-top: 2rem; background: #faf5e6; border: 1px solid var(--accent); padding: 1rem 1.2rem; font-size: 0.92rem; }
     .err { color: #a83c3c; margin-top: 1rem; font-size: 0.9rem; }
-    @media (max-width: 700px) { .cart-line { grid-template-columns: 70px 1fr; } .cart-line img { width: 70px; height: 70px; } .cart-line .line-total { text-align: left; } }
+    .banner { padding: 1rem 1.2rem; margin: 0 0 1.5rem; font-size: 0.95rem; border: 1px solid; }
+    .banner.ok { background: #eef5ee; border-color: #3c7a4f; color: #1c4d2f; }
+    .banner.warn { background: #faf5e6; border-color: var(--accent); }
+    .banner.bad { background: #fbf0f0; border-color: #a83c3c; color: #7a2a2a; }
+    .checkout { margin-top: 2.5rem; border-top: 1px solid rgba(28,43,36,0.15); padding-top: 2rem; max-width: 640px; margin-left: auto; }
+    .checkout h2 { font-family: 'Playfair Display', serif; font-weight: 400; font-size: 1.6rem; color: var(--primary); margin: 0 0 1rem; }
+    .choice { display: flex; gap: 1.5rem; margin-bottom: 1.2rem; flex-wrap: wrap; }
+    .choice label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-size: 0.95rem; }
+    .checkout .field { margin-bottom: 1rem; }
+    .checkout .field label { display: block; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--text-muted); margin-bottom: 0.3rem; }
+    .checkout input[type=text], .checkout input[type=tel], .checkout select { width: 100%; box-sizing: border-box; padding: 0.75rem 0.85rem; border: 1px solid rgba(28,43,36,0.25); font: inherit; background: #fff; }
+    .coupon-row { display: flex; gap: 0.6rem; }
+    .coupon-row input { flex: 1 1 0; min-width: 0; }
+    .coupon-row button, .pay-btn { background: var(--primary); color: #fff; border: 0; padding: 0.75rem 1.4rem; font: inherit; cursor: pointer; letter-spacing: 1.5px; text-transform: uppercase; font-size: 0.8rem; }
+    .pay-btn { width: 100%; padding: 1.05rem; font-size: 0.85rem; margin-top: 1.2rem; }
+    .pay-btn:disabled { opacity: 0.45; cursor: default; }
+    .sum { list-style: none; margin: 1.2rem 0 0; padding: 0; }
+    .sum li { display: flex; justify-content: space-between; padding: 0.45rem 0; border-bottom: 1px solid rgba(28,43,36,0.1); font-size: 0.95rem; }
+    .sum li.total { font-weight: 600; font-size: 1.1rem; border-bottom: 0; }
+    .hint { font-size: 0.85rem; color: var(--text-muted); margin-top: 0.4rem; }
+    @media (max-width: 700px) { .cart-line { grid-template-columns: 70px 1fr; } .cart-line img { width: 70px; height: 70px; } .cart-line .line-total { text-align: left; } .checkout { margin-left: 0; } }
   </style>
   <link rel="stylesheet" href="/css/site-frame.css">
 </head>
@@ -33,6 +54,7 @@
   <main class="chrome-main">
     <h1>Your Cart</h1>
     <p class="chrome-lead"><a href="shop.html" style="text-decoration: underline;">Continue shopping</a></p>
+    <div id="flash" role="status" aria-live="polite"></div>
     <div id="cart"><p class="chrome-note">Loading your cart...</p></div>
     <p class="err" id="err" style="display:none;"></p>
   </main>
@@ -47,6 +69,24 @@
       const err = document.getElementById("err");
       const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
       const usd = (n) => "$" + Number(n).toFixed(2);
+      const state = { checkoutOn: false, regions: [], form: { fulfilment: "DELIVERY", regionId: "", street: "", town: "", phone: "", coupon: "" }, quote: null, quoteError: "", couponMsg: null, seq: 0 };
+
+      const FLASH = {
+        paid: ["ok", "Thank you. Your order is confirmed and we have emailed you the details."],
+        cancelled: ["warn", "Your payment was not completed, so no order was placed. Your cart is just as you left it."],
+        failed: ["bad", "We could not confirm your payment, so no order was placed. If money left your account, please call us and we will put it right."],
+        refunded: ["warn", "One of the items sold out while you were paying, so we have refunded your payment in full. Please check your cart and try again."],
+      };
+      (function flash() {
+        const f = FLASH[new URLSearchParams(location.search).get("order")];
+        if (f) { const b = el("div", "banner " + f[0], f[1]); document.getElementById("flash").appendChild(b); }
+      })();
+
+      function field(labelText, id, value, attrs) {
+        const wrap = el("div", "field"); const l = el("label", null, labelText); l.htmlFor = id;
+        const i = el("input"); i.type = "text"; i.id = id; i.value = value; Object.assign(i, attrs || {});
+        wrap.appendChild(l); wrap.appendChild(i); return { wrap, input: i };
+      }
 
       function render(cart) {
         root.textContent = "";
@@ -58,31 +98,141 @@
         }
         cart.items.forEach((i) => {
           const row = el("div", "cart-line");
-          const img = document.createElement("img"); img.src = SiteImages.first(i.product.images); img.alt = "";
-          const info = el("div"); info.appendChild(el("div", "name", i.product.name)); info.appendChild(el("div", "unit", usd(i.product.priceUsd) + " each"));
+          const gone = !i.product;
+          const img = document.createElement("img"); img.src = gone ? "/images/placeholder.svg" : SiteImages.first(i.product.images); img.alt = "";
+          const info = el("div");
+          info.appendChild(el("div", "name", gone ? "No longer available" : i.product.name));
+          if (!gone) info.appendChild(el("div", "unit", usd(i.product.priceUsd) + " each"));
           const qty = el("div", "qty");
-          const minus = el("button", null, "−"); minus.type = "button"; minus.setAttribute("aria-label", "One fewer"); minus.disabled = i.quantity <= 1;
-          const plus = el("button", null, "+"); plus.type = "button"; plus.setAttribute("aria-label", "One more"); plus.disabled = i.quantity >= 99;
+          const minus = el("button", null, "−"); minus.type = "button"; minus.setAttribute("aria-label", "One fewer"); minus.disabled = i.quantity <= 1 || gone;
+          const plus = el("button", null, "+"); plus.type = "button"; plus.setAttribute("aria-label", "One more"); plus.disabled = i.quantity >= 99 || gone;
           minus.addEventListener("click", () => change(i.id, i.quantity - 1)); plus.addEventListener("click", () => change(i.id, i.quantity + 1));
           qty.appendChild(minus); qty.appendChild(el("span", null, String(i.quantity))); qty.appendChild(plus);
-          const total = el("div", "line-total", usd(i.lineUsd));
-          const rm = el("button", "remove", "Remove"); rm.type = "button"; rm.addEventListener("click", () => remove(i.id, i.product.name));
+          const total = el("div", "line-total", gone ? "" : usd(i.lineUsd));
+          const rm = el("button", "remove", "Remove"); rm.type = "button"; rm.addEventListener("click", () => remove(i.id, gone ? "this item" : i.product.name));
           [img, info, qty, total, rm].forEach((n) => row.appendChild(n));
+          if (i.issue) row.appendChild(el("div", "issue", i.message)); // out of stock, low stock or removed: said clearly
           root.appendChild(row);
         });
         const totals = el("div", "totals"); totals.appendChild(el("span", null, "Subtotal")); totals.appendChild(el("strong", null, usd(cart.subtotalUsd)));
         root.appendChild(totals);
-        root.appendChild(el("div", "notice", "Online checkout is coming soon. Your items are saved here, and our team will be in touch about how to complete your order."));
+        if (state.checkoutOn) renderCheckout(cart);
+        else root.appendChild(el("div", "notice", "Online checkout is coming soon. Your items are saved here, and our team will be in touch about how to complete your order."));
+      }
+
+      function renderCheckout(cart) {
+        const f = state.form;
+        const blocked = cart.items.some((i) => i.issue);
+        const box = el("section", "checkout"); box.setAttribute("aria-labelledby", "coTitle");
+        const h = el("h2", null, "Checkout"); h.id = "coTitle"; box.appendChild(h);
+
+        const choice = el("div", "choice");
+        [["DELIVERY", "Delivery"], ["PICKUP", "Pickup at the spa"]].forEach(([v, label]) => {
+          const l = el("label"); const r = el("input"); r.type = "radio"; r.name = "fulfilment"; r.value = v; r.checked = f.fulfilment === v;
+          r.addEventListener("change", () => { f.fulfilment = v; renderCheckout2(); });
+          l.appendChild(r); l.appendChild(document.createTextNode(label)); choice.appendChild(l);
+        });
+        box.appendChild(choice);
+
+        if (f.fulfilment === "DELIVERY") {
+          const wrap = el("div", "field"); const l = el("label", null, "Delivery region"); l.htmlFor = "region";
+          const sel = el("select"); sel.id = "region";
+          const first = el("option", null, "Choose your region"); first.value = ""; sel.appendChild(first);
+          state.regions.forEach((r) => { const o = el("option", null, r.name + " (" + usd(r.rateUsd) + ")"); o.value = r.id; if (r.id === f.regionId) o.selected = true; sel.appendChild(o); });
+          sel.addEventListener("change", () => { f.regionId = sel.value; refreshQuote(); });
+          wrap.appendChild(l); wrap.appendChild(sel); box.appendChild(wrap);
+          if (!state.regions.length) box.appendChild(el("p", "hint", "We are not delivering anywhere online just now. Please choose pickup, or call us."));
+          const s = field("Street address", "street", f.street, { maxLength: 200, autocomplete: "street-address" }); s.input.addEventListener("input", () => { f.street = s.input.value; });
+          const t = field("Town", "town", f.town, { maxLength: 120, autocomplete: "address-level2" }); t.input.addEventListener("input", () => { f.town = t.input.value; });
+          const p = field("Phone", "phone", f.phone, { maxLength: 40, type: "tel", autocomplete: "tel" }); p.input.addEventListener("input", () => { f.phone = p.input.value; });
+          [s, t, p].forEach((x) => box.appendChild(x.wrap));
+        } else {
+          box.appendChild(el("p", "hint", "There is no shipping charge. We will let you know when your order is ready to collect."));
+        }
+
+        const cw = el("div", "field"); const cl = el("label", null, "Coupon code (optional)"); cl.htmlFor = "coupon"; cw.appendChild(cl);
+        const row = el("div", "coupon-row"); const ci = el("input"); ci.type = "text"; ci.id = "coupon"; ci.value = f.coupon; ci.maxLength = 40; ci.autocomplete = "off"; ci.style.textTransform = "uppercase";
+        const cb = el("button", null, "Apply"); cb.type = "button";
+        cb.addEventListener("click", () => { f.coupon = ci.value.trim(); state.couponMsg = null; refreshQuote(true); });
+        ci.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); cb.click(); } });
+        row.appendChild(ci); row.appendChild(cb); cw.appendChild(row);
+        const cm = el("p", "hint"); cm.id = "couponMsg"; cm.setAttribute("aria-live", "polite"); cw.appendChild(cm); box.appendChild(cw);
+
+        const sum = el("ul", "sum"); sum.id = "sum"; box.appendChild(sum);
+        const msg = el("p", "err"); msg.id = "coErr"; msg.style.display = "none"; box.appendChild(msg);
+        const pay = el("button", "pay-btn", "Pay with PayPal"); pay.type = "button"; pay.id = "payBtn"; pay.disabled = blocked;
+        pay.addEventListener("click", startPayment);
+        box.appendChild(pay);
+        if (blocked) box.appendChild(el("p", "hint", "Please fix the items marked above, and then you can pay."));
+        box.appendChild(el("p", "hint", "You pay securely on PayPal with PayPal, a debit card or a credit card."));
+        root.appendChild(box);
+        paintSummary();
+        if (!blocked) refreshQuote();
+      }
+      const renderCheckout2 = () => { if (window._cart) render(window._cart); };
+
+      function paintSummary() {
+        const sum = document.getElementById("sum"); if (!sum) return;
+        sum.textContent = "";
+        const q = state.quote;
+        const li = (label, value, cls) => { const x = el("li", cls); x.appendChild(el("span", null, label)); x.appendChild(el("span", null, value)); sum.appendChild(x); };
+        if (!q) return;
+        li("Items", usd(q.subtotalUsd));
+        if (q.coupon && Number(q.discountUsd) > 0) li("Coupon " + q.coupon.code + " (" + q.coupon.percent + "% off)", "-" + usd(q.discountUsd));
+        li(q.fulfilment === "DELIVERY" ? "Delivery" + (q.region ? " (" + q.region.name + ")" : "") : "Pickup", q.fulfilment === "DELIVERY" ? usd(q.shippingUsd) : "No charge");
+        li("Total", usd(q.totalUsd), "total");
+      }
+
+      async function refreshQuote(fromApply) {
+        const f = state.form; const mine = ++state.seq;
+        const cm = document.getElementById("couponMsg");
+        if (f.fulfilment === "DELIVERY" && !f.regionId) { state.quote = null; paintSummary(); if (cm) cm.textContent = ""; return; }
+        try {
+          const q = await MemberAuth.authFetch("/api/shop/checkout/quote", { method: "POST", body: JSON.stringify({ fulfilment: f.fulfilment, regionId: f.regionId || undefined, couponCode: f.coupon || undefined }) });
+          if (mine !== state.seq) return;
+          state.quote = q; paintSummary();
+          if (cm) { cm.style.color = ""; cm.textContent = q.coupon ? "Coupon applied." : ""; }
+        } catch (e) {
+          if (mine !== state.seq) return;
+          if (e.sessionEnded) return MemberAuth.goToLogin();
+          if (f.coupon) { f.coupon = ""; await refreshQuote(); if (cm) { cm.style.color = "#a83c3c"; cm.textContent = e.message; } return; } // a code that cannot be used is dropped
+          state.quote = null; paintSummary();
+        }
+      }
+
+      async function startPayment() {
+        const f = state.form; const pay = document.getElementById("payBtn"); const msg = document.getElementById("coErr");
+        msg.style.display = "none";
+        const body = { fulfilment: f.fulfilment, couponCode: f.coupon || undefined };
+        if (f.fulfilment === "DELIVERY") { body.regionId = f.regionId; body.address = { street: f.street, town: f.town, phone: f.phone }; }
+        pay.disabled = true; pay.textContent = "Taking you to PayPal...";
+        try {
+          const r = await MemberAuth.authFetch("/api/shop/checkout/start", { method: "POST", body: JSON.stringify(body) });
+          if (r.approvalUrl) { window.location.href = r.approvalUrl; return; }
+          location.href = "/cart.html?order=paid"; // nothing to pay (for example a full coupon): the order is already placed
+        } catch (e) {
+          if (e.sessionEnded) return MemberAuth.goToLogin();
+          msg.textContent = e.message; msg.style.display = "block";
+          pay.disabled = false; pay.textContent = "Pay with PayPal";
+          call("GET", "/api/products/cart"); // the cart may have changed (an item sold out): show it as it is now
+        }
       }
 
       async function call(method, path, body) {
         err.style.display = "none";
-        try { render(await MemberAuth.authFetch(path, { method, body: body ? JSON.stringify(body) : undefined })); }
+        try { const cart = await MemberAuth.authFetch(path, { method, body: body ? JSON.stringify(body) : undefined }); window._cart = cart; render(cart); }
         catch (e) { if (e.sessionEnded) return MemberAuth.goToLogin(); err.textContent = e.message; err.style.display = "block"; }
       }
       const change = (id, quantity) => call("PATCH", "/api/products/cart/items/" + encodeURIComponent(id), { quantity });
       const remove = (id, name) => { if (confirm("Remove " + name + " from your cart?")) call("DELETE", "/api/products/cart/items/" + encodeURIComponent(id)); };
-      call("GET", "/api/products/cart");
+
+      (async () => {
+        try {
+          state.checkoutOn = !!(await fetch("/api/shop/config").then((r) => r.json())).checkout;
+          if (state.checkoutOn) state.regions = (await MemberAuth.authFetch("/api/shop/regions")).regions;
+        } catch (e) { state.checkoutOn = false; }
+        call("GET", "/api/products/cart");
+      })();
     }
   </script>
 </body>
