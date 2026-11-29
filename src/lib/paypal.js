@@ -54,7 +54,9 @@ async function createOrder({ amountCents, description, customId, returnUrl, canc
       description: String(description || "AuraMed").slice(0, 120),
       amount: { currency_code: "USD", value: usd(amountCents) },
     }],
-    application_context: { return_url: returnUrl, cancel_url: cancelUrl, user_action: "PAY_NOW", shipping_preference: "NO_SHIPPING" },
+    // landing_page GUEST_CHECKOUT puts PayPal's card form first, so a buyer with no PayPal account sees
+    // "Pay with Debit or Credit Card" rather than the login box. user_action PAY_NOW keeps the final button "Pay Now".
+    application_context: { return_url: returnUrl, cancel_url: cancelUrl, landing_page: "GUEST_CHECKOUT", user_action: "PAY_NOW", shipping_preference: "NO_SHIPPING" },
   }, requestId);
   const link = (r.data.links || []).find((l) => l.rel === "approve" || l.rel === "payer-action");
   if (!r.ok || !r.data.id || !link) throw new Error("PayPal could not start the payment");
