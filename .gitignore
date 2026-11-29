@@ -10,3 +10,4 @@ public/images/team/*
 !public/images/team/.gitkeep
 .DS_Store
 npm-debug.log*
+design/
