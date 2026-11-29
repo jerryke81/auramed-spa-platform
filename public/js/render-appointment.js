@@ -91,6 +91,7 @@
   }
 
   function updateSummary() {
+    if (window.BookingPayments) BookingPayments.refresh(selectedTreatment ? selectedTreatment.id : null);
     document.getElementById("summaryTreatment").textContent = selectedTreatment
       ? selectedTreatment.name : "Not yet selected";
     document.getElementById("summaryPrice").textContent = selectedTreatment
@@ -210,7 +211,9 @@
       submitBtn.textContent = "Sending Request...";
 
       try {
-        const result = await MemberAuth.authFetch("/api/bookings", {
+        // With payments on, the request is made by paying the deposit: the server works out the amount and sends us to PayPal.
+        const paying = !!(window.BookingPayments && BookingPayments.enabled);
+        const result = await MemberAuth.authFetch(paying ? "/api/payments/deposit/start" : "/api/bookings", {
           method: "POST",
           body: JSON.stringify({
             treatmentId: selectedTreatment.id,
@@ -221,8 +224,15 @@
             notes: document.getElementById("clinical_notes").value,
             referredBy: refShown && refName && refPhone ? { name: refName, phone: refPhone } : undefined,
             questionnaire,
+            couponCode: paying ? BookingPayments.coupon() : undefined,
           }),
         });
+
+        if (paying && result.approvalUrl) {
+          submitBtn.textContent = "Taking you to PayPal...";
+          window.location.href = result.approvalUrl;
+          return;
+        }
 
         successBanner.innerHTML = `
           Your appointment request has been received. Our team will review it and

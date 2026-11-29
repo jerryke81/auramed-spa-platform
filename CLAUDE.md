@@ -795,3 +795,78 @@ Source: the client's spec. Logic in `src/lib/autoAssign.js` (`pickSpecialist`), 
   each chart, empty states). Everything already on the dashboard is unchanged. The chart load has its own error handling.
 - Migration `20261206090000_enquiry_replies` (additive: table `EnquiryReply`, index on `Enquiry.email`).
   Tests: `test/enquiries.test.js`, `test/dashboardCharts.test.js` (`fakePrisma` gained `enquiry` and `enquiryReply`).
+
+## Payments: deposits, refunds, coupons, membership auto-activation (added 2026-11-29, branch `payments-core`)
+Source: the client's answers. **PayPal Checkout (Orders v2) only** (PayPal account, debit or credit card, paid on PayPal's own page, so card
+data never reaches this server). USD. No Stripe. No tax lines anywhere (the client does tax in their own books).
+- **The switch.** `PAYMENTS_ENABLED` is OFF unless it is exactly `true` (`paymentsEnabled()` in `src/lib/paymentRules.js`). Off means the site
+  behaves as before payments existed: no deposit, `POST /api/bookings` works as it did, no online cancelling, coupons are not applied,
+  memberships are bought as pending requests and activated by hand with "Mark paid and activate". It also needs `PAYPAL_CLIENT_ID`,
+  `PAYPAL_CLIENT_SECRET`, `PAYPAL_ENV` (`sandbox` or `live`; the old `PAYPAL_MODE` is still read) and, for webhooks, `PAYPAL_WEBHOOK_ID`
+  (documented in `.env.example`; real values only in the server `.env`). `GET /api/payments/config` (public) says whether deposits are on.
+  **Behaviour change to know about:** the membership PayPal adapter used to switch on whenever the credentials were set; it now also
+  needs `PAYMENTS_ENABLED=true`. (`test/clientMember.test.js` was updated for that.)
+- **Money is integer cents** (`src/lib/paymentRules.js`; percentages round half up; `Payment.amountCents` is authoritative and `amountUsd`
+  is kept in step for the old page). Every amount is worked out on the server from the treatment price and the coupon; amounts sent by the
+  browser are ignored (tested). Deposit = 25% of the price after any coupon. The balance is shown on the booking page and paid at the clinic
+  (it is not collected or recorded by the system).
+- **Deposit flow** (`src/lib/deposits.js`, routes in `src/routes/payments.js`). `POST /api/payments/quote` shows the amounts.
+  `POST /api/payments/deposit/start` validates the whole request exactly as before (`src/lib/bookingRequest.js`: `prepareBookingRequest`),
+  stores the request body as a draft on a PENDING `Payment`, creates the PayPal order and returns its approval address. **No booking exists
+  until the deposit is captured**; with payments on, `POST /api/bookings` answers 402 `DEPOSIT_REQUIRED`. PayPal then returns the browser
+  to `GET /api/payments/deposit/return` and/or sends a webhook; `captureDeposit()` captures, checks currency, amount and `custom_id`, and
+  only then calls `createBookingRequest` (auto-assign, staff and specialist emails, request-received email, referral: all as before).
+  The draft holds health answers, so it is dropped as soon as the request is created, cancelled, failed, or not paid within 60 minutes.
+  A zero deposit (free treatment, or a 100% coupon) creates the request at once with no PayPal step.
+- **Idempotency.** The first caller to flip the Payment PENDING to PAID wins and is the only one that creates the request; the booking is
+  linked to its payment inside the same transaction (`Payment.bookingId` is unique), and a short lock stops a retry running at the same time.
+  PayPal calls carry `PayPal-Request-Id` (`order-<id>`, `capture-<id>`, and the refund key). Webhook events are recorded in `PaymentEvent`
+  and a repeated event id is skipped. Refunds carry a unique `requestKey` (`decline:<booking>`, `cancel:<request>`, `autofail:<payment>`)
+  stored in `PaymentRefund`, so repeating an action never pays out twice. Tested with the return and the webhooks arriving together.
+- **Webhook** `POST /api/payments/paypal/webhook`: every event is verified with PayPal's verify-webhook-signature API (needs
+  `PAYPAL_WEBHOOK_ID`; without it nothing is trusted). Events handled (`src/lib/paypalWebhook.js`): `CHECKOUT.ORDER.APPROVED` (captures, so a
+  client who closes the tab after paying is still booked), `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.DENIED`,
+  `PAYMENT.CAPTURE.REFUNDED` (records a refund made in the PayPal dashboard; refunds this system made carry their own key as `custom_id`
+  and are ignored here). Everything else is acknowledged and ignored.
+- **Payment statuses:** PENDING, PAID, FAILED, EXPIRED (not paid in time or closed on PayPal), REVIEW (PayPal captured an unexpected amount:
+  nothing is created and the Super Admin gets a notice), PARTIALLY_REFUNDED, REFUNDED. If a deposit is paid but the request cannot be created
+  (for example the treatment was removed meanwhile) it is refunded in full automatically (`failAndRefund`) and the Super Admin is told; a
+  temporary database failure keeps the payment and the draft and is retried by the next return or webhook.
+- **Decline = full refund.** `PATCH /api/bookings/:id/decline` refunds the whole deposit (`refundDepositOnDecline`), whoever declines. The
+  response carries `refund`: the amount only for the Super Admin, never for Staff. A failed refund is shown (admin page alert, `PAYMENT_ATTENTION`
+  notice), the booking stays declined, and declining again retries it. The decline email gains a refund sentence when a refund was made.
+- **Cancellation** (`src/lib/cancellations.js`, `src/routes/cancellations.js`, Super Admin only). A client can ASK to cancel a PENDING or
+  CONFIRMED booking only while it starts at least 48 hours from now (`cancellationEligibility`: 48 elapsed hours, so it is the same instant in
+  every time zone; exactly 48 hours is allowed). Inside 48 hours there is no option (the account page says so and points to reschedule once).
+  A request (`POST /api/account/bookings/:id/cancel-request`, one open request per booking via `openKey`) cancels nothing: it creates a
+  Super-Admin-only notice and an email to the Super Admin. The admin page shows each pending request with the exact refund. **Confirm** refunds
+  the deposit less 10% of the deposit (the 10% rounds half up; `cancellationRefund`) through PayPal, then in one transaction sets the request
+  CONFIRMED (who and when) and the booking CANCELLED, and emails the client. **If PayPal refuses, the admin sees PayPal's reason, the booking stays
+  uncancelled and the request stays pending** (`lastError`); trying again is safe. **Reject** keeps the booking and tells the client.
+  A cancelled booking is gone from the schedule, the specialist portal and, for Staff and specialists, the Sessions panel
+  (`hideCancelled`); the Super Admin still sees it. A booking with no deposit is cancelled with nothing to refund.
+- **Coupons** (`src/lib/coupons.js`, `src/routes/coupons.js`, Super Admin only): code (3 to 40 of A-Z, 0-9, `_`, `-`, stored upper case),
+  whole percent 1 to 100, active flag. Code and percent can be edited only until the coupon is used. **Reading of "cannot be used more
+  than once": a code is redeemable once in total, by anyone; after that it is spent.** (If the client meant once per client, add a
+  `CouponRedemption` table keyed by client and coupon and check it in `peek`/`reserve`; the rest stays.) Redemption records who and where
+  (`redeemedById`, `redeemedForType` BOOKING, `redeemedForId`). While a client is on PayPal the coupon is held for 60 minutes (atomic
+  `reserve`), freed if the payment fails or is closed, spent when the request is created. A declined or cancelled booking does not give the
+  coupon back. Unknown, inactive, used and held codes all give the same answer. It applies to treatment prices at booking only (shop orders
+  later reuse `peek`/`reserve`/`redeem`); it does not apply to gift cards (none exist).
+- **Membership auto-activation** (`src/lib/membershipPay.js`). A membership paid through PayPal (return or webhook) is captured, its amount
+  checked against the membership's own price, recorded in `Payment` (kind MEMBERSHIP) and activated by the same `svc.activate` as "Mark paid
+  and activate" (same-tier renewal starts at the current expiry; a different tier is refused while one is running, in which case the payment is
+  kept on record, nothing is activated and the Super Admin is told). The winner of the activation creates an in-app notice and emails Super
+  Admin and Staff (no amounts in either). Manual Mark paid is unchanged and creates no notice.
+- **Notices** (`Notice`, `NoticeRead`, `src/lib/notices.js`, `GET /api/notices`, `POST /api/notices/:id/read`, Super Admin and Staff): a card
+  on the admin dashboard, newest first, read state per admin. Audience `ADMINS` (membership purchases) or `SUPER_ADMIN` (cancellation requests,
+  payment problems). Notices never contain money amounts because Staff read them.
+- **Payments page** (`GET /api/payments`, Super Admin only) is now built field by field (it used to return raw booking rows). It shows
+  deposits, memberships and manual rows with refunds, status and notes; the stored draft is never returned. Dashboard revenue counts paid
+  payments net of refunds (a cancellation keeps its 10%); unfinished online checkouts are not "pending payments".
+- **Not built (by design):** inbound reconciliation jobs, partial-refund tools, a screen to record the clinic balance, tax, gift cards, shop
+  checkout. A paid deposit has no admin "refund" button other than decline and cancellation (any other refund is made in PayPal and picked up by
+  the `PAYMENT.CAPTURE.REFUNDED` webhook).
+- Migration `20261207090000_payments_core` is additive (new columns on `Payment`, new tables `PaymentRefund`, `PaymentEvent`,
+  `CancellationRequest`, `Coupon`, `Notice`, `NoticeRead`). Tests (PayPal and Brevo mocked, `test/helpers/payHarness.js`): `payments`,
+  `cancellations`, `coupons`, `membershipPaid` test files. The in-memory database now enforces unique columns like the real one.

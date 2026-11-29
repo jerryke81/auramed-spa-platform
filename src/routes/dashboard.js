@@ -3,13 +3,17 @@ const prisma = require("../lib/prisma");
 const { requireAuth, requireRole } = require("../middleware/auth");
 const { TZ, ranges, weekStarts } = require("../lib/clinicTime");
 const { buildCharts } = require("../lib/dashboardCharts");
+const { netCents } = require("../lib/paymentRules");
 
 const router = express.Router();
 
 const LIVE = { notIn: ["DECLINED", "CANCELLED"] }; // bookings that still count as real demand
+const PAID_LIKE = ["PAID", "PARTIALLY_REFUNDED", "REFUNDED"]; // money was taken; refunds are taken off below
 
 // Whole-dollar money stays in integer cents until the very end.
 const cents = (usd) => Math.round((Number(usd) || 0) * 100);
+// What was kept from a payment: the amount less anything refunded (older rows have no amountCents).
+const net = netCents;
 
 function trend(thisWeek, lastWeek) {
   if (!lastWeek) return null; // never show a percentage when the previous period is 0
@@ -165,14 +169,14 @@ router.get("/", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), async (req, re
     // Revenue is bucketed by Payment.createdAt for PAID payments because Payment has no paid-at
     // date yet. When PayPal checkout is built, add a paidAt column and switch to it here.
     const [paidThisWeek, paidLastWeek, pendingPayments] = await Promise.all([
-      prisma.payment.findMany({ where: { status: "PAID", createdAt: thisWeek }, select: { amountUsd: true, createdAt: true } }),
-      prisma.payment.findMany({ where: { status: "PAID", createdAt: lastWeek }, select: { amountUsd: true } }),
-      prisma.payment.findMany({ where: { status: "PENDING" }, select: { amountUsd: true, createdAt: true } }),
+      prisma.payment.findMany({ where: { status: { in: PAID_LIKE }, createdAt: thisWeek }, select: { amountUsd: true, amountCents: true, refundedCents: true, createdAt: true } }),
+      prisma.payment.findMany({ where: { status: { in: PAID_LIKE }, createdAt: lastWeek }, select: { amountUsd: true, amountCents: true, refundedCents: true } }),
+      prisma.payment.findMany({ where: { status: "PENDING", kind: null }, select: { amountUsd: true, createdAt: true } }),
     ]);
     const dayCents = r.days.map((d) =>
-      paidThisWeek.filter((p) => p.createdAt >= d.start && p.createdAt < d.end).reduce((s, p) => s + cents(p.amountUsd), 0));
+      paidThisWeek.filter((p) => p.createdAt >= d.start && p.createdAt < d.end).reduce((s, p) => s + net(p), 0));
     const total = dayCents.reduce((s, c) => s + c, 0);
-    const last = paidLastWeek.reduce((s, p) => s + cents(p.amountUsd), 0);
+    const last = paidLastWeek.reduce((s, p) => s + net(p), 0);
     const pendThis = pendingPayments.filter((p) => p.createdAt >= r.weekStart && p.createdAt < r.weekEnd).reduce((s, p) => s + cents(p.amountUsd), 0);
     const pendLast = pendingPayments.filter((p) => p.createdAt >= r.lastWeekStart && p.createdAt < r.weekStart).reduce((s, p) => s + cents(p.amountUsd), 0);
     stats.paymentsPending = {

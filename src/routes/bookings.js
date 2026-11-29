@@ -12,6 +12,9 @@ const referrals = require("../lib/referrals");
 const questionnaire = require("../lib/questionnaire");
 const { pickSpecialist } = require("../lib/autoAssign");
 const { describeError } = require("../lib/safeLog");
+const { prepareBookingRequest, createBookingRequest } = require("../lib/bookingRequest");
+const { paymentsEnabled, usd } = require("../lib/paymentRules");
+const { refundDepositOnDecline } = require("../lib/deposits");
 
 const { sendEmail } = require("../lib/email");
 const { notifyNewRequest, notifySpecialistAssigned } = require("../lib/staffNotify");
@@ -47,107 +50,17 @@ async function emailCustomer(bookingOrId, type, template, sentById) {
 // POST /api/bookings — a logged-in client submits a request (no specialist chosen yet).
 // There is no guest booking: the booking always belongs to the client's account, and
 // the contact details stored on it come from that account, never from the request body.
+// With PAYMENTS_ENABLED on, a request is created only by a paid deposit (POST /api/payments/deposit/start),
+// so this route refuses direct requests then. With it off, nothing changes.
 router.post("/", requireAuth, requireRole("CLIENT"), async (req, res) => {
-  const {
-    treatmentId, requestedDatetime, requestedDate, requestedTime, notificationChannel, notes,
-    referredBy, // optional { name, phone }: who referred this client (only until their first appointment)
-  } = req.body;
-
-  // The visitor's date (YYYY-MM-DD) and time (HH:mm) mean Central Time (the clinic's
-  // clock), whatever time zone the visitor is in. The old ISO timestamp is still
-  // accepted for compatibility and is used as-is.
-  let when;
-  if (requestedDate || requestedTime) {
-    const r = clinicLocalToUtc(requestedDate, requestedTime);
-    if (r.error === "nonexistent") {
-      return res.status(400).json({ error: "That time does not exist on the date you chose, because the clocks move forward in Central Time. Please choose a different time." });
-    }
-    if (r.error) return res.status(400).json({ error: "Please choose a valid preferred date and time." });
-    when = r.date;
-  } else {
-    when = new Date(requestedDatetime);
-    if (!requestedDatetime || Number.isNaN(when.getTime())) {
-      return res.status(400).json({ error: "Please choose a valid preferred date and time." });
-    }
+  if (paymentsEnabled()) {
+    return res.status(402).json({ error: "To request an appointment, please pay the deposit on the booking page.", code: "DEPOSIT_REQUIRED" });
   }
-  if (when.getTime() <= Date.now()) {
-    return res.status(400).json({ error: "That time has already passed. Please choose a date and time in the future." });
-  }
-
-  const client = await prisma.member.findUnique({
-    where: { id: req.user.sub },
-    select: { id: true, firstName: true, lastName: true, email: true, mobile: true },
-  });
-  if (!client) return res.status(401).json({ error: "Please log in again to book." });
-  const treatment = typeof treatmentId === "string"
-    ? await prisma.treatment.findUnique({ where: { id: treatmentId }, select: { id: true, name: true } })
-    : null;
-  if (!treatment) return res.status(400).json({ error: "Please choose a treatment." });
-  const guestName = `${client.firstName} ${client.lastName}`.trim();
-  const guestEmail = client.email;
-  const guestPhone = client.mobile;
-
-  // "Were you referred by someone?" (optional). Checked before anything is saved; recorded after the booking.
-  const hasReferral = referredBy && typeof referredBy === "object" && (referredBy.name || referredBy.phone);
-  let referral = null;
-  if (hasReferral) {
-    referral = referrals.parseReferredBy(referredBy);
-    if (referral.error) return res.status(400).json({ error: referral.error });
-    if (await referrals.hasConfirmedBooking(client.id)) {
-      return res.status(400).json({ error: "A referral can only be added before your first appointment." });
-    }
-  }
-
-  // Pre-treatment questionnaire (health data). If the treatment has a form, required answers and the
-  // consent tick are validated here too, not only on the page. Nothing from it is logged or echoed.
-  const form = await questionnaire.loadForm(treatmentId);
-  let cleanAnswers = null;
-  if (form && form.questions.length) {
-    const checked = questionnaire.checkSubmission(form.questions, req.body.questionnaire);
-    if (checked.error) return res.status(400).json({ error: checked.error, code: "QUESTIONNAIRE", problems: checked.problems });
-    cleanAnswers = checked.clean;
-  }
-
-  // Pick the specialist automatically (linked to the treatment, on duty, free, fair rotation). If nobody
-  // fits, or anything goes wrong, the booking stays unassigned and PENDING for staff, as before.
-  // The booking is never confirmed here: confirming stays manual.
-  let autoSpecialistId = null;
-  try {
-    autoSpecialistId = (await pickSpecialist({ treatmentId, memberId: client.id, start: when })).specialistId;
-  } catch (err) {
-    console.error("[auto-assign] could not pick a specialist:", describeError(err));
-  }
-
-  let booking;
-  try {
-    booking = await prisma.$transaction(async (tx) => {
-      const created = await tx.booking.create({
-        data: {
-          memberId: client.id, guestName, guestEmail, guestPhone,
-          treatmentId, requestedDatetime: when, specialistId: autoSpecialistId,
-          notificationChannel, notes,
-        },
-      });
-      if (cleanAnswers) await questionnaire.createAnswers(tx, created.id, form, cleanAnswers);
-      return created;
-    });
-  } catch (err) {
-    console.error("[booking] could not save the request:", describeError(err));
-    return res.status(500).json({ error: "We could not save your request. Please try again." });
-  }
-
-  // Tell the Booking Queue team. Not awaited: the lead is already saved, and
-  // email delays or failures must never slow or break the visitor's request.
-  notifyNewRequest(booking).catch((err) => console.error("[email] NEW_REQUEST_STAFF:", err.message));
-
-  // Tell the client we have their request (treatment and time only, no health information). Not awaited either.
-  notifyRequestReceived(booking, client, treatment.name).catch((err) => console.error("[email] REQUEST_RECEIVED:", err.message));
-
-  // Record who referred them, if they said and none is on file yet. Never blocks or fails the booking.
-  if (referral) {
-    try { await referrals.recordReferral(client.id, referral); }
-    catch (err) { console.error("[referral] could not record:", describeError(err)); }
-  }
+  const prep = await prepareBookingRequest(req.user.sub, req.body);
+  if (prep.error) return res.status(prep.error.status).json(prep.error.body);
+  const made = await createBookingRequest(prep.prepared);
+  if (made.error) return res.status(made.error.status).json(made.error.body);
+  const booking = made.booking;
 
   // Whitelisted response: the client gets back only what they need.
   res.status(201).json({ id: booking.id, status: booking.status, requestedDatetime: booking.requestedDatetime });
@@ -258,7 +171,8 @@ router.patch("/:id/confirm", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), a
   res.json(booking);
 });
 
-// PATCH /api/bookings/:id/decline — staff declines
+// PATCH /api/bookings/:id/decline — staff declines. If a deposit was paid it is refunded in full (see lib/deposits.js);
+// declining again retries a refund that failed. The refund amount is shown to the Super Admin only.
 router.patch("/:id/decline", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), async (req, res) => {
   // Atomic: only the request that really flips PENDING -> DECLINED emails the customer.
   const { count } = await prisma.booking.updateMany({
@@ -273,11 +187,22 @@ router.patch("/:id/decline", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), a
     if (existing.status !== "DECLINED") {
       await prisma.booking.update({ where: { id: existing.id }, data: { status: "DECLINED" } });
     }
-  } else {
-    await emailCustomer(req.params.id, "DECLINE", declineEmail, req.user.sub);
+  }
+  const refund = await refundDepositOnDecline(req.params.id, req.user.sub);
+  if (count > 0) {
+    const refundUsd = refund.status === "REFUNDED" && !refund.already ? usd(refund.cents) : null;
+    await emailCustomer(req.params.id, "DECLINE", (d) => declineEmail({ ...d, refundUsd }), req.user.sub);
   }
   const booking = await prisma.booking.findUnique({ where: { id: req.params.id } });
-  res.json(booking);
+  const isSuper = req.user.role === "SUPER_ADMIN";
+  res.json({
+    ...booking,
+    refund: {
+      status: refund.status, // NONE | REFUNDED | FAILED
+      ...(isSuper && refund.status !== "NONE" ? { amountUsd: usd(refund.cents) } : {}),
+      ...(refund.status === "FAILED" ? { message: isSuper ? `The request was declined but the deposit refund failed: ${refund.error} Decline it again to retry, or refund it in PayPal.` : "The request was declined, but the deposit refund did not go through. The Super Admin has been told." } : {}),
+    },
+  });
 });
 
 // POST /api/bookings/:id/complete { notes } — Super Admin or Staff mark a confirmed booking complete

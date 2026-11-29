@@ -9,7 +9,9 @@ const { requireAuth, requireRole } = require("../middleware/auth");
 const { selfView, membershipView, money } = require("../lib/clientFields");
 const { summarize, TIERS, DURATIONS } = require("../lib/membership");
 const svc = require("../lib/membershipService");
-const { getAdapter, paypal } = require("../lib/membershipPayment");
+const { getAdapter } = require("../lib/membershipPayment");
+const { completeMembershipPayment } = require("../lib/membershipPay");
+const cancellations = require("../lib/cancellations");
 const { rescheduleBooking, sendFailure } = require("../lib/bookingActions");
 const { notifyRescheduled } = require("../lib/rescheduleNotify");
 const questionnaire = require("../lib/questionnaire");
@@ -118,6 +120,8 @@ async function loadSelf(memberId) {
   // Only whether a referral is on file and whether one can still be added (before the first appointment): never who.
   const recorded = !!(await prisma.clientReferral.findUnique({ where: { refereeId: memberId } }));
   view.referral = { recorded, canAdd: !recorded && !(await referrals.hasConfirmedBooking(memberId)) };
+  // Whether each appointment can be cancelled online (only with payments on): the 48-hour rule and the refund shown.
+  for (const b of view.bookings) b.cancel = await cancellations.clientCancelInfo({ id: b.id, status: b.status, requestedDatetime: b.requestedDatetime });
   return view;
 }
 
@@ -232,6 +236,14 @@ router.put("/bookings/:id/questionnaire", ...asClient, async (req, res) => {
   res.json({ ok: true, status: "COMPLETED" });
 });
 
+// POST /api/account/bookings/:id/cancel-request — the client ASKS to cancel (payments on, appointment at least 48 hours away).
+// Nothing is cancelled: the Super Admin is told and decides. Another client's booking is reported as not found.
+router.post("/bookings/:id/cancel-request", ...asClient, async (req, res) => {
+  const r = await cancellations.requestCancellation(req.user.sub, req.params.id);
+  if (r.error) return res.status(r.error.status).json(r.error.body);
+  res.status(201).json({ ok: true, refundUsd: r.refundUsd });
+});
+
 // POST /api/account/bookings/:id/reschedule { date, time } — the client moves their own appointment, once.
 // Another client's booking is reported as not found.
 router.post("/bookings/:id/reschedule", ...asClient, async (req, res) => {
@@ -298,22 +310,12 @@ router.post("/membership/purchase", ...asClient, async (req, res) => {
 });
 
 // GET /api/account/membership/paypal/return?token=<PayPal order id> — PayPal sends the
-// browser here after approval. We capture, check the amount, then activate.
+// browser here after approval. We capture, check the amount, record the payment and activate (all in
+// completeMembershipPayment, which the PayPal webhook uses too, so repeating it is safe).
 router.get("/membership/paypal/return", async (req, res) => {
   const ref = typeof req.query.token === "string" ? req.query.token : "";
-  const m = ref ? await prisma.membership.findUnique({ where: { paymentRef: ref } }) : null;
-  if (!m) return res.redirect("/account/membership.html?paid=0");
-  if (m.status === "ACTIVE") return res.redirect("/account/membership.html?paid=1");
-  if (m.status !== "PENDING") return res.redirect("/account/membership.html?paid=0");
-  let paid = false;
-  try {
-    paid = (await paypal.capture(ref, Number(m.priceUsd).toFixed(2))).paid;
-  } catch (err) {
-    console.error("[membership] PayPal capture failed:", err.message);
-  }
-  if (!paid) return res.redirect("/account/membership.html?paid=0");
-  await svc.activate(m.id, { type: "SYSTEM", id: null }, { action: "PAID_ONLINE", note: "PayPal order " + ref });
-  res.redirect("/account/membership.html?paid=1");
+  const out = ref ? await completeMembershipPayment(ref) : { state: "UNKNOWN" };
+  res.redirect(`/account/membership.html?paid=${out.state === "ACTIVE" ? 1 : 0}`);
 });
 
 module.exports = router;

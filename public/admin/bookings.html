@@ -246,7 +246,10 @@
 
     window.declineBooking = async (id) => {
       if (!confirm("Decline this booking request?")) return;
-      await AdminAuth.authFetch(`/api/bookings/${id}/decline`, { method: "PATCH" });
+      const res = await AdminAuth.authFetch(`/api/bookings/${id}/decline`, { method: "PATCH" });
+      // If a deposit was paid it is refunded in full; a failed refund is shown here and never hidden.
+      if (res && res.refund && res.refund.status === "FAILED") alert(res.refund.message);
+      else if (res && res.refund && res.refund.status === "REFUNDED") alert(res.refund.amountUsd ? `Declined. The deposit of $${res.refund.amountUsd} was refunded in full.` : "Declined. The deposit was refunded in full.");
       loadPending();
       loadAll();
     };

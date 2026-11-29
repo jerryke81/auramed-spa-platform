@@ -132,6 +132,7 @@ function declineEmail(b) {
       heading: "About your appointment request",
       bodyHtml: `<p style="margin:0 0 8px;">Hello ${esc(firstName(b.name))},</p>
       <p style="margin:0 0 10px;">Thank you for asking to book ${esc(b.treatmentName || "a treatment")} with us for ${esc(when.full)}. We are sorry, but we are not able to offer that time.</p>
+      ${refundLine(b.refundUsd)}
       <p style="margin:0;">We would be glad to find another time that suits you. You can send us a new request whenever you like, or call us and we will help you choose.</p>
       ${button(link, "Request another time")}`,
     }),
@@ -299,6 +300,79 @@ function enquiryReplyEmail(d) {
   };
 }
 
+// ---- Payments (deposits, cancellations, memberships) ----
+
+// "Your deposit of $30.00 has been refunded in full." Used by the decline email when a deposit was paid.
+function refundLine(refundUsd) {
+  return refundUsd
+    ? `<p style="margin:0 0 10px;">We have refunded your deposit of $${esc(refundUsd)} in full. PayPal will return it to the account or card you paid with, and it can take a few days to appear.</p>`
+    : "";
+}
+
+// A client's cancellation has been confirmed. d: { name, treatmentName, requestedDatetime, refundUsd (string or null), feeUsd }
+function cancellationConfirmedEmail(d) {
+  const when = formatWhen(d.requestedDatetime);
+  const money = d.refundUsd
+    ? `<p style="margin:0 0 10px;">We have refunded $${esc(d.refundUsd)} to the account or card you paid your deposit with. That is your deposit less our ${esc(d.feePercent || 10)} percent cancellation fee of $${esc(d.feeUsd)}. PayPal can take a few days to show it.</p>`
+    : `<p style="margin:0 0 10px;">No deposit was paid for this appointment, so there is nothing to refund.</p>`;
+  return {
+    subject: "Your appointment has been cancelled",
+    html: layout({
+      preheader: "We have cancelled your appointment.",
+      heading: "Your appointment has been cancelled",
+      bodyHtml: `<p style="margin:0 0 8px;">Hello ${esc(firstName(d.name))},</p>
+      <p style="margin:0 0 10px;">As you asked, we have cancelled your ${esc(d.treatmentName || "appointment")} on ${esc(when.full)}.</p>
+      ${money}
+      <p style="margin:0;">We would be glad to see you another time. You can send us a new request whenever you like.</p>
+      ${button(`${siteBase()}/appointment.html`, "Request a new time")}`,
+    }),
+  };
+}
+
+// We could not cancel it. d: { name, treatmentName, requestedDatetime }
+function cancellationRejectedEmail(d) {
+  const when = formatWhen(d.requestedDatetime);
+  return {
+    subject: "About your cancellation request",
+    html: layout({
+      preheader: "Your appointment is still booked.",
+      heading: "About your cancellation request",
+      bodyHtml: `<p style="margin:0 0 8px;">Hello ${esc(firstName(d.name))},</p>
+      <p style="margin:0 0 10px;">Thank you for letting us know. We are not able to cancel your ${esc(d.treatmentName || "appointment")} on ${esc(when.full)}, so it is still booked.</p>
+      <p style="margin:0;">If you would like to talk it through, please call us and we will gladly help.</p>`,
+    }),
+  };
+}
+
+// To the Super Admin when a client asks to cancel. d: { name, treatmentName, requestedDatetime, refundUsd, adminUrl }
+function cancellationRequestAdminEmail(d) {
+  return {
+    subject: "A client has asked to cancel an appointment",
+    html: layout({
+      preheader: "A cancellation request is waiting for you.",
+      heading: "Cancellation request",
+      bodyHtml: `<p style="margin:0 0 8px;">A client has asked to cancel an appointment. Nothing has been cancelled yet.</p>
+      ${staffDetails([["Client", d.name], ["Treatment", d.treatmentName || "Not set"], ["Appointment", centralStamp(d.requestedDatetime)], ["Refund if you confirm", d.refundUsd ? "$" + d.refundUsd : "No deposit was paid"]])}
+      ${button(d.adminUrl, "Review the request")}`,
+    }),
+  };
+}
+
+// To Super Admin and Staff when a membership is paid online. No amounts: Staff do not see finance figures.
+// d: { name, tier, months, renewal, untilStamp, adminUrl }
+function membershipPaidStaffEmail(d) {
+  return {
+    subject: d.renewal ? "A membership has been renewed" : "A new membership has been purchased",
+    html: layout({
+      preheader: "A membership was paid online and is now active.",
+      heading: d.renewal ? "Membership renewed" : "New membership",
+      bodyHtml: `<p style="margin:0 0 8px;">A client paid for a membership online, and it has been activated automatically.</p>
+      ${staffDetails([["Client", d.name], ["Package", `${d.tier}, ${d.months} ${d.months === 1 ? "month" : "months"}`], ["Active until", d.untilStamp || "Not set"]])}
+      ${button(d.adminUrl, "Open Members")}`,
+    }),
+  };
+}
+
 function welcomeEmail(d) {
   return {
     subject: "Welcome to AuraMed",
@@ -368,4 +442,5 @@ module.exports = {
   newRequestStaffEmail, bookingAssignedSpecialistEmail,
   passwordResetEmail, rescheduledEmail, rescheduledStaffEmail, reviewRequestEmail,
   campaignEmail, welcomeEmail, requestReceivedEmail, enquiryReplyEmail,
+  cancellationConfirmedEmail, cancellationRejectedEmail, cancellationRequestAdminEmail, membershipPaidStaffEmail,
 };

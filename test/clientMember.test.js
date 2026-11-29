@@ -7,7 +7,7 @@ process.env.JWT_SECRET = "test-secret";
 process.env.JWT_EXPIRES_IN = "1h";
 delete process.env.EMAIL_ENABLED;
 delete process.env.PAYPAL_CLIENT_ID;
-delete process.env.PAYPAL_CLIENT_SECRET;
+delete process.env.PAYPAL_CLIENT_SECRET; delete process.env.PAYMENTS_ENABLED;
 
 const { emptyDb, install } = require("./helpers/fakePrisma");
 const db = emptyDb();
@@ -347,7 +347,7 @@ test("Membership Fees: super admin edits prices and privileges; bad prices rejec
 
 test("with PayPal configured the purchase returns an approval link, and capture activates only for the right amount", async () => {
   reset();
-  process.env.PAYPAL_CLIENT_ID = "id"; process.env.PAYPAL_CLIENT_SECRET = "secret"; process.env.PAYPAL_MODE = "sandbox";
+  process.env.PAYPAL_CLIENT_ID = "id"; process.env.PAYPAL_CLIENT_SECRET = "secret"; process.env.PAYPAL_MODE = "sandbox"; process.env.PAYMENTS_ENABLED = "true";
   const realFetch = global.fetch;
   let captureAmount = "60.00";
   global.fetch = async (url, opts) => {
@@ -384,7 +384,7 @@ test("with PayPal configured the purchase returns an approval link, and capture 
     assert.match((await call("GET", "/api/account/membership/paypal/return?token=nope")).location, /paid=0/);
   } finally {
     global.fetch = realFetch;
-    delete process.env.PAYPAL_CLIENT_ID; delete process.env.PAYPAL_CLIENT_SECRET;
+    delete process.env.PAYPAL_CLIENT_ID; delete process.env.PAYPAL_CLIENT_SECRET; delete process.env.PAYMENTS_ENABLED;
   }
 });
 

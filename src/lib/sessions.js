@@ -67,6 +67,7 @@ async function listSessions(opts = {}, now = new Date()) {
   const q = opts.q && String(opts.q).trim();
   const status = SESSION_STATUSES.includes(opts.status) ? opts.status : null;
   let items = rows.filter((b) => {
+    if (opts.hideCancelled && b.status === "CANCELLED") return false; // Staff and specialists: a cancelled appointment is gone from their views
     if (status && sessionStatus(b) !== status) return false;
     if (opts.clientName && !has(clientNameOf(b), opts.clientName)) return false;
     if (opts.clientEmail && !has(clientEmailOf(b), opts.clientEmail)) return false;

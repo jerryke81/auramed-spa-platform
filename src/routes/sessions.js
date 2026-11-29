@@ -8,7 +8,7 @@ const VIEW = requireRole("SUPER_ADMIN", "STAFF");
 
 router.get("/", requireAuth, VIEW, async (req, res) => {
   const { q, clientName, clientEmail, specialist, status, page, pageSize } = req.query;
-  res.json(await listSessions({ q, clientName, clientEmail, specialist, status, page, pageSize }));
+  res.json(await listSessions({ q, clientName, clientEmail, specialist, status, page, pageSize, hideCancelled: req.user.role !== "SUPER_ADMIN" }));
 });
 
 router.get("/:id", requireAuth, VIEW, async (req, res) => {

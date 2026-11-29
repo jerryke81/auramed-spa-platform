@@ -16,13 +16,13 @@
       <div class="admin-header">
         <div>
           <h1>Payments</h1>
-          <p>PayPal only — status across bookings and orders</p>
+          <p>PayPal only: deposits, memberships and other payments, with refunds</p>
         </div>
       </div>
 
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Type</th><th>Related To</th><th>Amount</th><th>Status</th><th>Provider</th><th>Date</th></tr></thead>
+          <thead><tr><th>Type</th><th>Client</th><th>Related to</th><th>Amount</th><th>Refunded</th><th>Status</th><th>Date</th><th>Note</th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
@@ -35,19 +35,26 @@
     AdminAuth.requireAuth(["SUPER_ADMIN"]);
     AdminAuth.renderSidebar("payments.html");
 
+    const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    const STATUS = { PAID: ["confirmed", "Paid"], PENDING: ["pending", "Pending"], FAILED: ["declined", "Failed"], EXPIRED: ["draft", "Not paid"], REVIEW: ["declined", "Needs checking"], PARTIALLY_REFUNDED: ["pending", "Part refunded"], REFUNDED: ["draft", "Refunded"] };
     async function loadPayments() {
       const payments = await AdminAuth.authFetch("/api/payments");
       document.getElementById("emptyState").style.display = payments.length ? "none" : "block";
-      document.getElementById("rows").innerHTML = payments.map((p) => `
-        <tr>
-          <td>${p.bookingId ? "Booking" : "Order"}</td>
-          <td>${p.bookingId || p.orderId || "—"}</td>
-          <td>$${p.amountUsd}</td>
-          <td><span class="badge badge-${p.status.toLowerCase()}">${p.status}</span></td>
-          <td>${p.provider}</td>
+      document.getElementById("rows").innerHTML = payments.map((p) => {
+        const [cls, label] = STATUS[p.status] || ["pending", p.status];
+        const related = p.bookingId ? "Booking " + p.bookingId.slice(-6) : p.orderId ? "Order " + p.orderId.slice(-6) : p.membershipId ? "Membership" : "—";
+        const noRequest = p.type === "Deposit" && p.status === "PAID" && !p.requestCreated ? '<br><span class="badge badge-declined">Paid, no request created</span>' : "";
+        return `<tr>
+          <td>${esc(p.type)}</td>
+          <td>${esc(p.client || "—")}</td>
+          <td>${esc(related)}</td>
+          <td>$${esc(p.amountUsd)}${p.discountUsd ? "<br><small>coupon -$" + esc(p.discountUsd) + "</small>" : ""}</td>
+          <td>${p.refundedUsd && p.refundedUsd !== "0.00" ? "$" + esc(p.refundedUsd) : "—"}</td>
+          <td><span class="badge badge-${cls}">${esc(label)}</span>${noRequest}</td>
           <td>${AdminAuth.formatDate(p.createdAt)}</td>
-        </tr>
-      `).join("");
+          <td style="max-width:260px;font-size:0.8rem">${esc(p.note || "")}</td>
+        </tr>`;
+      }).join("");
     }
     loadPayments();
   </script>

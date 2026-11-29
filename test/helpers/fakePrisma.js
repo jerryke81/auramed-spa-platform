@@ -3,7 +3,13 @@
 const path = require("node:path");
 
 // Column defaults the real schema applies.
-const DEFAULTS = { enquiry: { status: "NEW" }, campaignRun: { status: "RUNNING", sentCount: 0, failedCount: 0 }, clientReferral: { status: "UNMATCHED" }, blogPost: { isPublished: false, updatedAt: new Date() }, booking: { status: "PENDING", rescheduleCount: 0 }, adminUser: { isActive: true, mustChangePassword: false }, passwordResetToken: { usedAt: null }, order: { status: "pending" }, membership: { status: "PENDING", paymentMethod: "MANUAL" } };
+const DEFAULTS = { payment: { status: "PENDING", refundedCents: 0, currency: "USD", provider: "paypal" }, coupon: { isActive: true }, cancellationRequest: { status: "PENDING", refundCents: 0, depositCents: 0 }, notice: { audience: "ADMINS" }, enquiry: { status: "NEW" }, campaignRun: { status: "RUNNING", sentCount: 0, failedCount: 0 }, clientReferral: { status: "UNMATCHED" }, blogPost: { isPublished: false, updatedAt: new Date() }, booking: { status: "PENDING", rescheduleCount: 0 }, adminUser: { isActive: true, mustChangePassword: false }, passwordResetToken: { usedAt: null }, order: { status: "pending" }, membership: { status: "PENDING", paymentMethod: "MANUAL" } };
+
+// Columns the real schema declares unique (a duplicate create fails with P2002, like the database).
+const UNIQUE = {
+  cancellationRequest: ["openKey"], paymentRefund: ["requestKey", "paypalRefundId"], paymentEvent: ["eventId"],
+  payment: ["bookingId", "membershipId", "captureId"], coupon: ["code"],
+};
 
 let seq = 0;
 const newId = (p) => `${p}_${++seq}`;
@@ -60,6 +66,12 @@ function createFake(db) {
     count: async ({ where } = {}) => db[name].filter((x) => matches(x, where)).length,
     create: async ({ data }) => {
       const row = { id: newId(name), createdAt: new Date(), ...(DEFAULTS[name] || {}), ...data };
+      if (name === "cancellationRequest" && !row.requestedAt) row.requestedAt = new Date(); // @default(now())
+      for (const col of UNIQUE[name] || []) {
+        if (row[col] != null && db[name].some((x) => x[col] === row[col])) {
+          throw Object.assign(new Error("Unique constraint failed on " + col), { code: "P2002" });
+        }
+      }
       db[name].push(row);
       return { ...row };
     },
@@ -130,6 +142,8 @@ function createFake(db) {
     review: model("review"), loyaltyTransaction: model("loyaltyTransaction"),
     blogPost: model("blogPost"), staff: model("staff"), clientReferral: model("clientReferral"),
     enquiry: model("enquiry"), enquiryReply: model("enquiryReply"),
+    payment: model("payment"), paymentRefund: model("paymentRefund"), paymentEvent: model("paymentEvent"),
+    coupon: model("coupon"), cancellationRequest: model("cancellationRequest"), notice: model("notice"), noticeRead: model("noticeRead"),
     emailCampaign: model("emailCampaign"), campaignRun: model("campaignRun"), campaignSend: model("campaignSend"),
     // Interactive transactions roll back: if the callback throws, every table is restored.
     $transaction: async (arg) => {
@@ -151,7 +165,7 @@ function emptyDb() {
     referralCode: [], referral: [], emailLog: [], adminUser: [], passwordResetToken: [], bookingRescheduleLog: [],
     treatmentSpecialist: [],
     preTreatmentQuestion: [], bookingQuestionnaire: [], questionnaireAccessLog: [], setting: [],
-    review: [], loyaltyTransaction: [], blogPost: [], staff: [], clientReferral: [], emailCampaign: [], campaignRun: [], campaignSend: [], enquiry: [], enquiryReply: [],
+    review: [], loyaltyTransaction: [], blogPost: [], staff: [], clientReferral: [], emailCampaign: [], campaignRun: [], campaignSend: [], enquiry: [], enquiryReply: [], payment: [], paymentRefund: [], paymentEvent: [], coupon: [], cancellationRequest: [], notice: [], noticeRead: [],
   };
 }
 

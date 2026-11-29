@@ -102,7 +102,7 @@ router.get("/clients", async (req, res) => {
 // GET /api/specialist-portal/sessions and /sessions/:id — their own sessions only.
 router.get("/sessions", async (req, res) => {
   const { q, clientName, clientEmail, status, page, pageSize } = req.query;
-  res.json(await listSessions({ scope: own(req), q, clientName, clientEmail, status, page, pageSize }));
+  res.json(await listSessions({ scope: own(req), q, clientName, clientEmail, status, page, pageSize, hideCancelled: true }));
 });
 router.get("/sessions/:id", async (req, res) => {
   const s = await getSession(req.params.id, own(req));

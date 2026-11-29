@@ -143,6 +143,7 @@ model Member {
   emailUnsubscribedAt DateTime?        // set when the client unsubscribes from marketing email (campaigns). Transactional email is unaffected.
   unsubscribeToken    String?          @unique @db.VarChar(64) // random, made the first time a campaign is sent to them
   campaignSends       CampaignSend[]
+  payments                      Payment[]
 }
 
 // Booking = request-and-confirm model (see spec §4.9)
@@ -182,6 +183,7 @@ model Booking {
   questionnaire BookingQuestionnaire?
   completedBy AdminUser? @relation("BookingCompletedBy", fields: [completedById], references: [id], onDelete: SetNull)
   rescheduleLogs BookingRescheduleLog[]
+  cancellationRequests CancellationRequest[]
 
   @@index([specialistId, requestedDatetime])
   @@index([status, requestedDatetime])
@@ -214,13 +216,36 @@ model Payment {
   bookingId   String?       @unique
   orderId     String?       @unique
   amountUsd   Float
-  status      String        @default("PENDING") // PENDING | PAID
+  status      String        @default("PENDING") // PENDING | PAID | FAILED | EXPIRED | REVIEW | PARTIALLY_REFUNDED | REFUNDED
   provider    String        @default("paypal")
   providerRef String?
   createdAt   DateTime      @default(now())
 
   booking Booking? @relation(fields: [bookingId], references: [id])
   order   Order?   @relation(fields: [orderId], references: [id])
+  // Online payments (PayPal). amountCents is the authoritative amount; amountUsd is kept in step for the older page.
+  kind          String?   @db.VarChar(16) // DEPOSIT | MEMBERSHIP (empty on older rows)
+  memberId      String?
+  membershipId  String?   @unique
+  amountCents   Int?
+  currency      String    @default("USD") @db.VarChar(3)
+  refundedCents Int       @default(0)
+  captureId     String?   @unique @db.VarChar(64)
+  capturedAt    DateTime?
+  priceCents    Int?      // deposit: the treatment price before any coupon
+  discountCents Int?
+  couponId      String?
+  draft         String?   @db.MediumText // the booking request, kept only until the deposit is paid or abandoned; never listed
+  draftExpiresAt DateTime?
+  note          String?   @db.Text
+  updatedAt     DateTime  @default(now()) @updatedAt
+
+  member  Member?         @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  refunds PaymentRefund[]
+
+  @@index([providerRef])
+  @@index([memberId])
+  @@index([status, createdAt])
 }
 
 model AdminUser {
@@ -614,3 +639,95 @@ model CampaignSend {
   @@index([memberId, sentAt])
   @@index([sentAt])
 }
+
+
+// A refund made through PayPal. requestKey makes a refund idempotent (for example "cancel:<request id>"), so repeating
+// the action never pays out twice. Only successful refunds are stored.
+model PaymentRefund {
+  id             String   @id @default(cuid())
+  paymentId      String
+  amountCents    Int
+  requestKey     String   @unique @db.VarChar(100)
+  paypalRefundId String?  @unique @db.VarChar(64)
+  status         String   @db.VarChar(16) // COMPLETED | PENDING
+  reason         String   @db.VarChar(24) // DECLINED | CANCELLATION | REQUEST_FAILED | PAYPAL_DASHBOARD
+  createdById    String?
+  createdAt      DateTime @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id])
+
+  @@index([paymentId])
+}
+
+// PayPal webhook events already handled (PayPal can deliver the same event more than once).
+model PaymentEvent {
+  id        String   @id @default(cuid())
+  eventId   String   @unique @db.VarChar(64)
+  type      String   @db.VarChar(64)
+  createdAt DateTime @default(now())
+}
+
+// A client's request to cancel a booking. Nothing is cancelled until the Super Admin confirms.
+// openKey holds the booking id while the request is PENDING (null after), so a booking can have only one open request.
+model CancellationRequest {
+  id          String    @id @default(cuid())
+  bookingId   String
+  memberId    String
+  status      String    @default("PENDING") @db.VarChar(12) // PENDING | CONFIRMED | REJECTED
+  openKey     String?   @unique
+  depositCents Int      @default(0)
+  refundCents Int       @default(0) // set when the Super Admin confirms
+  requestedAt DateTime  @default(now())
+  decidedById String?
+  decidedAt   DateTime?
+  decisionNote String?  @db.Text
+  lastError   String?   @db.Text // why the last refund attempt failed, if it did
+
+  booking Booking @relation(fields: [bookingId], references: [id])
+
+  @@index([status, requestedAt])
+}
+
+// Percentage coupons. A code can be redeemed once in total. reservedUntil holds it while its owner is paying.
+model Coupon {
+  id               String    @id @default(cuid())
+  code             String    @unique @db.VarChar(40)
+  percent          Int
+  isActive         Boolean   @default(true)
+  createdById      String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @default(now()) @updatedAt
+  reservedByPaymentId String?
+  reservedUntil    DateTime?
+  redeemedAt       DateTime?
+  redeemedById     String?   // the client who used it
+  redeemedForType  String?   @db.VarChar(12) // BOOKING (shop orders later)
+  redeemedForId    String?
+}
+
+// In-app notices for the admin dashboard. audience: ADMINS (Super Admin and Staff) or SUPER_ADMIN.
+// A notice never carries money amounts, because Staff can read it.
+model Notice {
+  id        String   @id @default(cuid())
+  kind      String   @db.VarChar(24) // MEMBERSHIP_PAID | CANCELLATION_REQUEST | PAYMENT_ATTENTION
+  title     String   @db.VarChar(160)
+  body      String   @db.Text
+  link      String?  @db.VarChar(200)
+  audience  String   @default("ADMINS") @db.VarChar(12)
+  createdAt DateTime @default(now())
+
+  reads NoticeRead[]
+
+  @@index([createdAt])
+}
+
+model NoticeRead {
+  noticeId String
+  adminId  String
+  readAt   DateTime @default(now())
+
+  notice Notice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+
+  @@id([noticeId, adminId])
+}
+

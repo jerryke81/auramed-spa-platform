@@ -173,6 +173,8 @@ const AdminAuth = (function () {
     ] },
     { section: "Finance", items: [
       { href: "payments.html", label: "Payments", icon: "card", roles: SUPER },
+      { href: "cancellations.html", label: "Cancellations", icon: "clock", roles: SUPER },
+      { href: "coupons.html", label: "Coupons", icon: "award", roles: SUPER },
       { href: "membership-fees.html", label: "Membership Fees", icon: "card", roles: SUPER },
     ] },
     { section: "Growth", items: [

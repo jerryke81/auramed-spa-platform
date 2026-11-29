@@ -103,6 +103,47 @@
       }
     });
 
+    // Cancelling online (only when payments are on): the client ASKS, and our team decides. Inside 48 hours there is no option.
+    function cancelAction(b) {
+      return b.cancel && b.cancel.canRequest
+        ? `<button type="button" class="btn small ghost" data-cancel="${esc(b.id)}" data-refund="${esc(b.cancel.refundUsd || "")}" data-fee="${esc(b.cancel.feeUsd || "")}">Request cancellation</button>` : "";
+    }
+    function cancelNote(b) {
+      const c = b.cancel;
+      if (!c || !c.available || !["PENDING", "CONFIRMED"].includes(b.status)) return "";
+      if (c.requested) return `<p class="muted appt-note">You have asked us to cancel this appointment. We will be in touch soon.</p>`;
+      if (c.reason === "TOO_LATE" && new Date(b.requestedDatetime) > new Date()) return `<p class="muted appt-note">This appointment is less than 48 hours away, so it cannot be cancelled online. You can still reschedule it once, or call us and we will gladly help.</p>`;
+      return "";
+    }
+    document.addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-cancel]");
+      if (!btn) return;
+      const refund = btn.dataset.refund;
+      const text = "Ask us to cancel this appointment? Nothing is cancelled until our team confirms it."
+        + (refund ? " If we confirm, we will refund $" + refund + ", which is your deposit less our 10 percent cancellation fee of $" + btn.dataset.fee + "." : "");
+      if (!confirm(text)) return;
+      btn.disabled = true;
+      try {
+        await MemberAuth.authFetch("/api/account/bookings/" + encodeURIComponent(btn.dataset.cancel) + "/cancel-request", { method: "POST" });
+        location.reload();
+      } catch (err) {
+        if (err.sessionEnded) return MemberAuth.goToLogin("/account/dashboard.html");
+        alert(err.message);
+        btn.disabled = false;
+      }
+    });
+
+    // After PayPal: the deposit was paid and the request is with our team.
+    (function flash() {
+      const kind = new URLSearchParams(location.search).get("deposit");
+      const text = { paid: "Thank you. We have received your deposit and your request is with our team. We will confirm your appointment soon.", processing: "Thank you. We have received your deposit and we are finishing your request. We will email you shortly." }[kind];
+      if (!text) return;
+      const note = document.createElement("div");
+      note.className = "msg ok"; note.setAttribute("role", "status"); note.style.cssText = "display:block;margin-bottom:1rem;";
+      note.textContent = text;
+      const main = document.querySelector("main"); if (main) main.prepend(note);
+    })();
+
     function appointmentHtml(b) {
       return `<article class="appt">
         <div class="appt-top">
@@ -113,8 +154,9 @@
           </div>
           <span class="status ${esc(b.status)}">${esc(b.status)}</span>
         </div>
-        <div class="appt-actions">${rescheduleAction(b)}${questionnaireAction(b)}</div>
+        <div class="appt-actions">${rescheduleAction(b)}${questionnaireAction(b)}${cancelAction(b)}</div>
         ${rescheduleBox(b)}
+        ${cancelNote(b)}
       </article>`;
     }
 

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cancellations | AuraMed Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <link rel="stylesheet" href="/admin/admin-shell.css">
+  <style>
+    .req { border: 1px solid var(--border); border-radius: 10px; background: #fff; padding: 1rem; margin-bottom: 1rem; }
+    .req-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.4rem 1.5rem; margin-bottom: 0.75rem; font-size: 0.9rem; }
+    .req-grid span { display: block; color: var(--text-muted); font-size: 0.75rem; }
+    .money { font-variant-numeric: tabular-nums; }
+    .refund-line { background: #faf8f4; border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem 0.8rem; font-size: 0.9rem; margin-bottom: 0.75rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .notice { padding: 0.7rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.9rem; }
+    .notice.ok { background: rgba(60,122,79,0.12); color: var(--success); }
+    .notice.err { background: rgba(168,60,60,0.12); color: var(--danger); }
+    .failed { color: var(--danger); font-size: 0.85rem; margin-bottom: 0.6rem; }
+  </style>
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+    <main class="admin-main">
+      <div class="admin-header">
+        <div>
+          <h1>Cancellations</h1>
+          <p>Clients can ask to cancel an appointment that is at least 48 hours away. Nothing is cancelled until you confirm. A confirmed cancellation refunds the deposit less 10% of the deposit.</p>
+        </div>
+      </div>
+      <div id="notice" role="status" aria-live="polite"></div>
+      <h2 style="font-size:1.1rem;margin:1rem 0 0.5rem">Waiting for you</h2>
+      <div id="pending"></div>
+      <h2 style="font-size:1.1rem;margin:1.5rem 0 0.5rem">Decided</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Client</th><th>Appointment</th><th>Result</th><th>Refunded</th><th>Decided by</th></tr></thead>
+        <tbody id="history"></tbody>
+      </table></div>
+      <div class="empty-state" id="emptyHistory" style="display:none">Nothing decided yet.</div>
+    </main>
+  </div>
+
+  <script src="/admin/admin.js"></script>
+  <script>
+    AdminAuth.requireAuth(["SUPER_ADMIN"]);
+    AdminAuth.renderSidebar("cancellations.html");
+
+    const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const notice = (kind, text) => { document.getElementById("notice").innerHTML = text ? `<div class="notice ${kind}">${esc(text)}</div>` : ""; };
+
+    function card(r) {
+      const refundLine = r.hasDeposit
+        ? `Deposit paid <strong class="money">$${esc(r.depositUsd)}</strong>, cancellation fee (${r.feePercent}%) <strong class="money">$${esc(r.feeUsd)}</strong>. <strong>If you confirm, the client is refunded $${esc(r.refundUsd)}.</strong>`
+        : "No deposit was paid for this appointment, so there is nothing to refund.";
+      return `<section class="req">
+        <div class="req-grid">
+          <div><span>Client</span>${esc(r.client ? r.client.name : "Unknown")}<br><small>${esc(r.client ? r.client.email : "")}</small></div>
+          <div><span>Treatment</span>${esc(r.booking ? r.booking.treatment : "")}</div>
+          <div><span>Appointment</span>${esc(r.booking ? AdminAuth.formatDateTime(r.booking.requestedDatetime) : "")} &middot; ${esc(r.booking ? r.booking.status : "")}</div>
+          <div><span>Asked</span>${esc(AdminAuth.formatDateTime(r.requestedAt))}</div>
+        </div>
+        <div class="refund-line">${refundLine}</div>
+        ${r.lastError ? `<div class="failed">The last refund attempt failed: ${esc(r.lastError)} The appointment has not been cancelled.</div>` : ""}
+        <div class="actions">
+          <button class="btn btn-danger btn-small" data-confirm="${esc(r.id)}" data-refund="${esc(r.hasDeposit ? r.refundUsd : "")}">Confirm cancellation${r.hasDeposit ? " and refund $" + esc(r.refundUsd) : ""}</button>
+          <button class="btn btn-small btn-outline" data-reject="${esc(r.id)}">Reject</button>
+        </div>
+      </section>`;
+    }
+
+    async function load() {
+      try {
+        const all = await AdminAuth.authFetch("/api/cancellations");
+        const pending = all.filter((r) => r.status === "PENDING");
+        const done = all.filter((r) => r.status !== "PENDING");
+        document.getElementById("pending").innerHTML = pending.length ? pending.map(card).join("") : '<div class="empty-state">No requests are waiting.</div>';
+        document.getElementById("emptyHistory").style.display = done.length ? "none" : "block";
+        document.getElementById("history").innerHTML = done.map((r) => `<tr>
+          <td>${esc(r.client ? r.client.name : "")}</td>
+          <td>${esc(r.booking ? r.booking.treatment : "")}<br><small>${esc(r.booking ? AdminAuth.formatDateTime(r.booking.requestedDatetime) : "")}</small></td>
+          <td>${r.status === "CONFIRMED" ? '<span class="badge badge-declined">Cancelled</span>' : '<span class="badge badge-confirmed">Kept (rejected)</span>'}</td>
+          <td class="money">${r.status === "CONFIRMED" && r.hasDeposit ? "$" + esc(r.refundUsd) : "&mdash;"}</td>
+          <td>${esc(r.decidedBy || "")}<br><small>${r.decidedAt ? esc(AdminAuth.formatDateTime(r.decidedAt)) : ""}</small></td></tr>`).join("");
+      } catch (e) { notice("err", "We could not load the requests. " + e.message); }
+    }
+
+    document.addEventListener("click", async (ev) => {
+      const b = ev.target.closest("button");
+      if (!b) return;
+      if (b.dataset.confirm) {
+        const refund = b.dataset.refund;
+        const text = refund ? `Cancel this appointment and refund $${refund} to the client through PayPal? This cannot be undone.` : "Cancel this appointment? No deposit was paid, so there is nothing to refund.";
+        if (!confirm(text)) return;
+        b.disabled = true;
+        try {
+          const r = await AdminAuth.authFetch(`/api/cancellations/${encodeURIComponent(b.dataset.confirm)}/confirm`, { method: "POST" });
+          notice("ok", `The appointment was cancelled.${r.refundUsd && r.refundUsd !== "0.00" ? " $" + r.refundUsd + " was refunded." : ""} The client has been emailed.`);
+        } catch (e) { notice("err", e.message); }
+        load();
+      } else if (b.dataset.reject) {
+        if (!confirm("Reject this request? The appointment stays booked and the client is told.")) return;
+        b.disabled = true;
+        try {
+          await AdminAuth.authFetch(`/api/cancellations/${encodeURIComponent(b.dataset.reject)}/reject`, { method: "POST", body: JSON.stringify({}) });
+          notice("ok", "The request was rejected and the client has been told.");
+        } catch (e) { notice("err", e.message); }
+        load();
+      }
+    });
+
+    load();
+  </script>
+</body>
+</html>

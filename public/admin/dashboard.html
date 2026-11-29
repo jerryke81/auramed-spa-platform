@@ -26,6 +26,7 @@
 
     <!-- Stat cards -->
     <div class="stats-row" id="statsRow"></div>
+    <div id="notices"></div>
 
     <!-- Quick actions -->
     <div class="card" style="margin-bottom:20px">
@@ -107,6 +108,7 @@
 
   <script src="/admin/admin.js"></script>
   <script src="/admin/dashboard-charts.js"></script>
+  <script src="/admin/notices-widget.js"></script>
   <script>
     if (!AdminAuth.requireAuth(["SUPER_ADMIN", "STAFF"])) throw new Error("not authorised");
     AdminAuth.renderSidebar("dashboard.html", { skipBadges: true });
@@ -308,6 +310,7 @@
         renderStats(d); renderChart(d); renderSchedule(d); renderRecent(d);
         renderPopular(d); renderStaff(d); renderReviews(d);
         DashboardCharts.load(AdminAuth.authFetch, $("insights"));
+        NoticesWidget.load(AdminAuth.authFetch, $("notices"));
       } catch (e) {
         const msg = `<div class="err-note">We could not load this just now. ${esc(e.message)}</div>`;
         ["chartBody", "scheduleBody", "recentBody", "popularBody", "staffBody", "reviewsBody"].forEach((id) => { $(id).innerHTML = msg; });
