@@ -9,8 +9,8 @@
   <style>
     :root { --primary:#1c2b24; --accent:#d4af37; --bg-sand:#faf8f5; --text-dark:#222; --text-muted:#666; --border:rgba(28,43,36,0.12); }
     * { margin:0; padding:0; box-sizing:border-box; }
-    body { font-family:'Inter',sans-serif; background:var(--bg-sand); color:var(--text-dark); padding:3rem 1.5rem; }
-    .wrap { max-width:640px; margin:0 auto; background:#fff; border:1px solid var(--border); border-radius:14px; padding:2.5rem; }
+    body { font-family:'Inter',sans-serif; background:var(--bg-sand); color:var(--text-dark); }
+    .wrap { max-width:640px; width:calc(100% - 3rem); margin:10.5rem auto 4rem; background:#fff; border:1px solid var(--border); border-radius:14px; padding:2.5rem; }
     h1 { font-family:'Playfair Display',serif; font-weight:400; color:var(--primary); margin-bottom:0.4rem; }
     .subtitle { color:var(--text-muted); font-size:0.9rem; margin-bottom:2rem; }
     h2 { font-family:'Playfair Display',serif; font-weight:400; font-size:1.1rem; color:var(--primary); margin:2rem 0 1rem; border-top:1px solid var(--border); padding-top:1.5rem; }
@@ -30,8 +30,11 @@
     .login-link { text-align:center; margin-top:1.5rem; font-size:0.85rem; color:var(--text-muted); }
     .login-link a { color:var(--primary); }
   </style>
+  <link rel="stylesheet" href="/css/site-frame.css">
 </head>
 <body>
+<div id="siteHeader"></div>
+<script src="/js/site-chrome.js"></script>
   <div class="wrap">
     <h1>Create Your Account</h1>
     <p class="subtitle">Members book faster, keep a visit history, and earn loyalty points on every confirmed appointment.</p>
@@ -124,6 +127,8 @@
     </form>
     <p class="login-link">Already have an account? <a href="/account/login.html" id="loginLink">Log in</a></p>
   </div>
+
+  <div id="siteFooter"></div>
 
   <script src="/account/account.js"></script>
   <script>

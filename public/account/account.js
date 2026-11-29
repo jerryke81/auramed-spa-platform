@@ -69,32 +69,10 @@ const MemberAuth = (function () {
     return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
-  // Top bar for every /account page: who is signed in, where to go, and Log out.
-  function renderNav(active) {
-    const host = document.getElementById("accountNav");
-    if (!host) return;
-    const links = [
-      ["dashboard", "/account/dashboard.html", "My account"],
-      ["profile", "/account/profile.html", "Profile"],
-      ["membership", "/account/membership.html", "Membership"],
-      ["book", "/appointment.html", "Book"],
-      ["shop", "/shop.html", "Shop"],
-    ];
-    host.innerHTML =
-      '<div class="acct-nav">' +
-        '<a class="acct-brand" href="/">AuraMed</a>' +
-        '<nav class="acct-links">' +
-          links.map((l) => '<a href="' + l[1] + '"' + (l[0] === active ? ' class="on"' : "") + ">" + l[2] + "</a>").join("") +
-        "</nav>" +
-        '<div class="acct-who"><span id="acctWho">' + esc(getName() ? "Signed in as " + getName() : "Signed in") + "</span>" +
-        '<button type="button" class="logout" id="acctLogout">Log out</button></div>' +
-      "</div>";
-    document.getElementById("acctLogout").addEventListener("click", logout);
-  }
+  // The site header (site-chrome.js) shows who is signed in. Pages tell it when the name is learned or changed.
   function showName(name) {
     setName(name);
-    const el = document.getElementById("acctWho");
-    if (el) el.textContent = "Signed in as " + name;
+    try { window.dispatchEvent(new Event("client-name-changed")); } catch (e) {}
   }
 
   // Booking times are always shown in the clinic's Central Time, with a CT label.
@@ -118,6 +96,6 @@ const MemberAuth = (function () {
   return {
     getToken, setSession, clearSession, isLoggedIn, logout, requireAuth, authFetch,
     safeRedirect, currentRedirectParam, loginUrl, registerUrl, goToLogin,
-    renderNav, showName, setName, getName, esc, formatDateTime, formatDate,
+    showName, setName, getName, esc, formatDateTime, formatDate,
   };
 })();

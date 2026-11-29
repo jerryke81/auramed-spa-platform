@@ -7,9 +7,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;0,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/account/account.css">
+  <link rel="stylesheet" href="/css/site-frame.css">
 </head>
 <body>
-  <div id="accountNav"></div>
+<div id="siteHeader"></div>
+<script src="/js/site-chrome.js"></script>
   <div class="wrap">
     <h1>Membership</h1>
     <div id="banner"></div>
@@ -27,9 +29,11 @@
     </div>
   </div>
 
+  <div id="siteFooter"></div>
+
   <script src="/account/account.js"></script>
   <script>
-    if (MemberAuth.requireAuth()) MemberAuth.renderNav("membership");
+    MemberAuth.requireAuth();
     const $ = (id) => document.getElementById(id);
     const esc = MemberAuth.esc;
     let data = null, pick = null; // pick = { tier, months, price }

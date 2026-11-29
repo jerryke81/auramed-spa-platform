@@ -13,9 +13,9 @@
     }
     * { margin:0; padding:0; box-sizing:border-box; }
     body { font-family:'Inter',sans-serif; background:var(--bg-sand); color:var(--text-dark); }
-    .top-nav { padding:1.5rem 4rem; display:flex; justify-content:space-between; align-items:center; }
+    .top-nav { padding:9.5rem 4rem 0; }
+    @media (max-width:1060px) { .top-nav { padding:6.5rem 1.5rem 0; } }
     .top-nav a.back { color:var(--primary); text-decoration:none; font-size:0.9rem; }
-    .top-nav .brand { font-family:'Playfair Display',serif; font-size:1.3rem; letter-spacing:1px; color:var(--primary); }
     .hero-image { width:100%; height:360px; object-fit:cover; }
     .content { max-width:820px; margin:0 auto; padding:3rem 2rem 5rem; }
     .tag { color:var(--accent); text-transform:uppercase; letter-spacing:2px; font-size:0.75rem; font-weight:500; }
@@ -34,16 +34,20 @@
     .msg { text-align:center; padding:5rem 2rem; color:var(--text-muted); }
   </style>
     <script src="/js/site-images.js"></script>
+  <link rel="stylesheet" href="/css/site-frame.css">
 </head>
 <body>
+<div id="siteHeader"></div>
+<script src="/js/site-chrome.js"></script>
   <div class="top-nav">
     <a href="treatments.html" class="back">← All Treatments</a>
-    <span class="brand">AURAMED</span>
   </div>
 
   <div id="container">
     <div class="msg">Loading...</div>
   </div>
+
+  <div id="siteFooter"></div>
 
   <script>
     const treatmentId = new URLSearchParams(window.location.search).get("id");
@@ -118,6 +122,5 @@
       }
     })();
   </script>
-<script src="/js/client-session.js"></script>
 </body>
 </html>

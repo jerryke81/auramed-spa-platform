@@ -22,9 +22,10 @@
     @media (max-width: 1000px) { .blog-grid { grid-template-columns: repeat(2, 1fr); } }
     @media (max-width: 640px) { .blog-grid { grid-template-columns: 1fr; } }
   </style>
+  <link rel="stylesheet" href="/css/site-frame.css">
 </head>
 <body>
-  <div id="siteHeader" data-active="blog"></div>
+  <div id="siteHeader" data-active="matrix"></div>
 
   <main class="chrome-main">
     <h1>Blog</h1>
@@ -62,6 +63,5 @@
       } catch (e) { document.getElementById("error").style.display = "block"; }
     })();
   </script>
-  <script src="/js/client-session.js"></script>
 </body>
 </html>

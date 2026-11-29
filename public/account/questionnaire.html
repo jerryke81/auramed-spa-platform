@@ -8,9 +8,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;0,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/account/account.css">
+  <link rel="stylesheet" href="/css/site-frame.css">
 </head>
 <body>
-  <div id="accountNav"></div>
+<div id="siteHeader"></div>
+<script src="/js/site-chrome.js"></script>
   <div class="wrap">
     <h1>Pre-Treatment Questionnaire</h1>
     <p class="muted" id="about" style="margin-bottom:1rem;"></p>
@@ -22,11 +24,12 @@
     <p><a href="/account/dashboard.html" style="color:var(--primary);">Back to My Account</a></p>
   </div>
 
+  <div id="siteFooter"></div>
+
   <script src="/account/account.js"></script>
   <script src="/js/questionnaire-ui.js"></script>
   <script>
     if (MemberAuth.requireAuth()) {
-      MemberAuth.renderNav("dashboard");
       const id = new URLSearchParams(location.search).get("booking") || "";
       const $ = (x) => document.getElementById(x);
       let data = null;

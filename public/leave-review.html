@@ -13,7 +13,8 @@
     }
     * { margin:0; padding:0; box-sizing:border-box; }
     body { font-family:'Inter',sans-serif; background:var(--bg-sand); color:var(--text-dark);
-           display:flex; align-items:center; justify-content:center; min-height:100vh; padding:2rem; }
+           }
+    .page-center { display:flex; align-items:center; justify-content:center; min-height:70vh; padding:9rem 1.25rem 4rem; }
     .card { background:#fff; border:1px solid var(--border); border-radius:14px; padding:3rem;
             max-width:480px; width:100%; }
     h1 { font-family:'Playfair Display',serif; font-weight:400; font-size:1.6rem; margin-bottom:0.5rem; color:var(--primary); }
@@ -30,11 +31,17 @@
     .error { color:#a83c3c; font-size:0.85rem; margin-top:0.5rem; display:none; }
   </style>
     <script src="/js/site-images.js"></script>
+  <link rel="stylesheet" href="/css/site-frame.css">
 </head>
 <body>
+<div id="siteHeader"></div>
+<script src="/js/site-chrome.js"></script>
+  <main class="page-center">
   <div class="card" id="card">
     <div class="msg">Loading...</div>
   </div>
+  </main>
+  <div id="siteFooter"></div>
 
   <script>
     const params = new URLSearchParams(window.location.search);
@@ -112,6 +119,5 @@
       }
     })();
   </script>
-<script src="/js/client-session.js"></script>
 </body>
 </html>

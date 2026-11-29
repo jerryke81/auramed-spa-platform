@@ -603,14 +603,14 @@ Source: the client's spec. Logic in `src/lib/autoAssign.js` (`pickSpecialist`), 
   (`src/lib/blogFormat.js`) so preview, public page and excerpts agree. Links allow only http(s) and /site paths.
   The menu and footer "Blog" links on every page point to `blog.html` (they were `#`).
 - **Shared site chrome.** New pages (blog, cart, product detail) use `public/css/site-chrome.css` (copied from the shop
-  page) and `public/js/site-chrome.js` (header and footer injected). The older pages still carry their own copy.
+  page) and `public/js/site-chrome.js` (header and footer injected). **Superseded 2026-11-29: every page now uses the one shared header and footer, see "Site consistency".**
 - **Products.** `PUT /api/products/:id` used to save the raw request body: a blank or non-numeric weight/price (null),
   an unchecked unit, an over-long image address (the `images` column is 191 characters), or a missing product all
   surfaced as a bare 500. It now validates like create (`parseProduct`), changes only the fields sent, ignores unknown
   ones, and answers 400 with a clear message. Descriptions: the column is `TEXT` (65,535 bytes, about 10,000 words) on
   the live database; a larger one is refused with a message. The product page has the site menu, an Add to Cart button,
   and sends logged-out visitors to log in and back to the same product.
-- **Cart.** `/cart.html` and an indicator ("Cart (n)") in the signed-in pill on every page (`client-session.js`; pages
+- **Cart.** `/cart.html` and an indicator ("Cart (n)") in the site header on every page (it was a pill from `client-session.js`, now removed; pages
   announce changes with a `cart-changed` event). `GET /api/products/cart` returns `items`, `count`, `subtotalUsd`
   (added up in whole cents); `POST /cart/add` merges an item already in the cart; `PATCH /cart/items/:itemId`
   `{quantity 1..99}`; `DELETE /cart/items/:itemId`; another client's line is a 404. No payment yet: the page says so.
@@ -729,3 +729,35 @@ Source: the client's spec. Logic in `src/lib/autoAssign.js` (`pickSpecialist`), 
 - Both go only to the client's own email, are logged in `EmailLog`, respect `EMAIL_ENABLED` (SKIPPED when off), are not
   awaited and never throw, so registration and booking cannot be slowed or failed by email. Both types are in the Email Log
   filter. No migration (`EmailLog.type` is a plain string). Tests: `test/customerEmails.test.js` (mocked Brevo, no real mail).
+
+## Site consistency (added 2026-11-29)
+- **One header and footer.** `public/js/site-chrome.js` builds them and `public/css/site-frame.css` styles them (rules scoped to
+  `.site-header` / `.site-footer`, so old per-page copies cannot override them). Every public page and every `/account` page has
+  `<div id="siteHeader"></div>` + `<script src="/js/site-chrome.js">` where the header was, `<div id="siteFooter"></div>` where
+  the footer was, and links `site-frame.css`. To change the menu or footer, edit `site-chrome.js` only. The footer is the home
+  page's (including its "Stay Informed" box, which like the home page's does nothing yet). `site-chrome.css` is now only the base look
+  for pages with no styles of their own (blog, cart, product); `account/account.css` is the base for `/account` pages.
+  Menu links are absolute (`/shop.html`), and the current item is worked out from the address (or `data-active` on `#siteHeader`).
+- **Signed-in state is in the header**, not a pill and not an account nav bar (both removed; `client-session.js` and
+  `MemberAuth.renderNav` are gone). Signed in: "Signed in as <first name>", My Account, Cart (n), Log out. Signed out: Log in,
+  Create account (they carry `?redirect=` back to the page). The header checks `/api/account/me` once (drops a stale token,
+  learns the first name) and `/api/products/cart`. Pages tell it things changed with `cart-changed` (`detail.count`) and
+  `client-name-changed` events (`MemberAuth.showName` fires the latter).
+- **Phone menu.** At 1060px and below the menu folds behind a hamburger button (`#navToggle`, `aria-expanded`, `aria-controls`).
+  The panel holds all links, the Matrix links, the sign-in links and Book Appointment. Escape and a click outside close it,
+  focus returns to the button, and it closes on a link click or when the window grows. The Matrix drop-down on wide screens
+  also opens on keyboard focus. Keep `BREAKPOINT` in `site-chrome.js` equal to the media query in `site-frame.css`.
+- **My Account** (`account/dashboard.html`): welcome, quick actions (Book, Shop, Cart, Profile), Upcoming appointments (Reschedule,
+  Questionnaire actions, as before), Membership (privileges shown for active members, from `/api/account/membership/plans`),
+  Loyalty points. Data and rules are unchanged. Reschedule-once wording is still the server's.
+- **Profile and password.** `PATCH /api/account/profile` (name, email, phone) now also turns a unique-constraint race on email into
+  a 409. New `POST /api/account/password` `{currentPassword, newPassword}` (page: `account/password.html`, linked from the profile
+  page): current password required, new password at least 8 characters (the registration minimum, `MIN_PASSWORD_LENGTH` in
+  `src/routes/account.js`; staff passwords are 10, a separate rule). A wrong current password is a **400**, not a 401, because
+  `MemberAuth.authFetch` treats 401 as "session ended". Other sessions are not revoked (tokens are stateless).
+  Tests: `test/clientProfilePassword.test.js`.
+- No migration.
+- `design/dashboard-reference.html` is a static dashboard mock-up kept for reference. No page uses it.
+- Checked 2026-11-29 in headless Chrome at 1366px and 390px: no sideways scrolling on any page tested, hamburger opens and closes,
+  signed-in and signed-out headers both render. The home page scrolls sideways by 21px on desktop because of `.ceo-info`
+  (older home-page markup, not part of the shared header or footer); not fixed here.

@@ -7,14 +7,17 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;0,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/account/account.css">
+  <link rel="stylesheet" href="/css/site-frame.css">
 </head>
 <body>
-  <div id="accountNav"></div>
+<div id="siteHeader"></div>
+<script src="/js/site-chrome.js"></script>
   <div class="wrap">
+    <a class="back-link" href="/account/dashboard.html">&larr; My Account</a>
     <h1>Your Details</h1>
     <div class="card">
       <div class="msg ok" id="ok" style="display:none;"></div>
-      <div class="msg err" id="err" style="display:none;"></div>
+      <div class="msg err" id="err" role="alert" style="display:none;"></div>
       <form id="form">
         <div class="field"><label for="firstName">First name</label><input id="firstName" required></div>
         <div class="field"><label for="lastName">Last name</label><input id="lastName" required></div>
@@ -24,11 +27,18 @@
         <button class="btn" type="submit" id="save">Save changes</button>
       </form>
     </div>
+    <div class="card">
+      <h2>Password</h2>
+      <p class="muted" style="margin-bottom:1rem;">Choose a new password whenever you like. You will need your current one.</p>
+      <a class="btn ghost" href="/account/password.html">Change password</a>
+    </div>
   </div>
+
+  <div id="siteFooter"></div>
 
   <script src="/account/account.js"></script>
   <script>
-    if (MemberAuth.requireAuth()) MemberAuth.renderNav("profile");
+    MemberAuth.requireAuth();
     const $ = (id) => document.getElementById(id);
     function fill(me) {
       $("firstName").value = me.firstName; $("lastName").value = me.lastName;

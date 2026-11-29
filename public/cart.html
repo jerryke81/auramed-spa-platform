@@ -25,6 +25,7 @@
     .err { color: #a83c3c; margin-top: 1rem; font-size: 0.9rem; }
     @media (max-width: 700px) { .cart-line { grid-template-columns: 70px 1fr; } .cart-line img { width: 70px; height: 70px; } .cart-line .line-total { text-align: left; } }
   </style>
+  <link rel="stylesheet" href="/css/site-frame.css">
 </head>
 <body>
   <div id="siteHeader" data-active="shop"></div>
@@ -84,6 +85,5 @@
       call("GET", "/api/products/cart");
     }
   </script>
-  <script src="/js/client-session.js"></script>
 </body>
 </html>

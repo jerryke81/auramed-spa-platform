@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AuraMed Dashboard — Redesigned</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f8f7f4;--card:#fff;--sidebar:#1a2e2a;--sidebar-hover:#253d38;
+  --accent:#b8976a;--accent-light:#d4bc96;--accent-bg:rgba(184,151,106,.08);
+  --text:#1a1a1a;--text-mid:#555;--text-light:#888;
+  --green:#2a9d5c;--green-bg:rgba(42,157,92,.08);
+  --red:#d44;--red-bg:rgba(221,68,68,.08);
+  --blue:#3b82f6;--blue-bg:rgba(59,130,246,.08);
+  --purple:#8b5cf6;--purple-bg:rgba(139,92,246,.08);
+  --border:#e8e5e0;--radius:12px;--shadow:0 1px 3px rgba(0,0,0,.06);
+}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);display:flex;min-height:100vh;line-height:1.5}
+
+/* Sidebar */
+.sidebar{width:240px;background:var(--sidebar);color:#fff;padding:0;display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;z-index:10}
+.sidebar-brand{padding:24px 20px 20px;border-bottom:1px solid rgba(255,255,255,.08)}
+.sidebar-brand h1{font-size:18px;font-weight:700;letter-spacing:1.5px}
+.sidebar-brand p{font-size:11px;color:rgba(255,255,255,.5);letter-spacing:.5px;margin-top:2px}
+.sidebar-nav{flex:1;padding:12px 10px;overflow-y:auto}
+.nav-section{margin-bottom:16px}
+.nav-section-label{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.35);padding:8px 12px 4px;font-weight:600}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;color:rgba(255,255,255,.7);text-decoration:none;font-size:13.5px;font-weight:500;transition:.15s}
+.nav-item:hover{background:var(--sidebar-hover);color:#fff}
+.nav-item.active{background:var(--accent);color:#fff}
+.nav-item svg{width:18px;height:18px;opacity:.7;flex-shrink:0}
+.nav-item.active svg{opacity:1}
+.nav-badge{margin-left:auto;background:rgba(255,255,255,.15);font-size:11px;padding:1px 7px;border-radius:10px;font-weight:600}
+.nav-item.active .nav-badge{background:rgba(255,255,255,.25)}
+.sidebar-footer{padding:16px 20px;border-top:1px solid rgba(255,255,255,.08);font-size:12px;color:rgba(255,255,255,.4)}
+.sidebar-footer strong{color:rgba(255,255,255,.8);font-weight:600;display:block}
+
+/* Main */
+.main{margin-left:240px;flex:1;padding:28px 32px 40px}
+.top-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px}
+.top-bar h2{font-size:24px;font-weight:700}
+.top-bar-right{display:flex;align-items:center;gap:12px}
+.date-label{font-size:13px;color:var(--text-mid);background:var(--card);border:1px solid var(--border);padding:7px 14px;border-radius:8px}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:8px;font-size:13px;font-weight:600;border:none;cursor:pointer;transition:.15s}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:#a68558}
+.btn-outline{background:var(--card);color:var(--text);border:1px solid var(--border)}
+.btn-outline:hover{border-color:var(--accent)}
+
+/* Stat Cards */
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+.stat-card{background:var(--card);border-radius:var(--radius);padding:20px;border:1px solid var(--border);box-shadow:var(--shadow)}
+.stat-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.stat-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center}
+.stat-icon svg{width:20px;height:20px}
+.stat-icon.gold{background:var(--accent-bg);color:var(--accent)}
+.stat-icon.green{background:var(--green-bg);color:var(--green)}
+.stat-icon.blue{background:var(--blue-bg);color:var(--blue)}
+.stat-icon.purple{background:var(--purple-bg);color:var(--purple)}
+.stat-trend{font-size:11.5px;font-weight:600;display:flex;align-items:center;gap:3px;padding:3px 8px;border-radius:20px}
+.stat-trend.up{color:var(--green);background:var(--green-bg)}
+.stat-trend.down{color:var(--red);background:var(--red-bg)}
+.stat-value{font-size:28px;font-weight:700;line-height:1.1}
+.stat-label{font-size:13px;color:var(--text-mid);margin-top:4px}
+
+/* Grid layout */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px}
+.grid-2-1{display:grid;grid-template-columns:2fr 1fr;gap:20px;margin-bottom:20px}
+.grid-1-2{display:grid;grid-template-columns:1fr 2fr;gap:20px;margin-bottom:20px}
+
+/* Cards */
+.card{background:var(--card);border-radius:var(--radius);border:1px solid var(--border);box-shadow:var(--shadow);overflow:hidden}
+.card-header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border)}
+.card-header h3{font-size:15px;font-weight:600}
+.card-header .link{font-size:12.5px;color:var(--accent);text-decoration:none;font-weight:500;cursor:pointer}
+.card-header .link:hover{text-decoration:underline}
+.card-body{padding:20px}
+
+/* Quick Actions */
+.quick-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:20px}
+.qa-btn{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 10px;border-radius:10px;border:1px dashed var(--border);background:transparent;cursor:pointer;transition:.15s;font-size:12px;color:var(--text-mid);font-weight:500}
+.qa-btn:hover{border-color:var(--accent);background:var(--accent-bg);color:var(--accent)}
+.qa-btn svg{width:22px;height:22px}
+
+/* Chart placeholder */
+.chart-area{height:200px;position:relative;padding:0 0 0 36px}
+.chart-bars{display:flex;align-items:flex-end;gap:8px;height:170px;padding-top:10px}
+.chart-bar-group{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
+.chart-bar{width:100%;border-radius:6px 6px 2px 2px;background:var(--accent);min-height:4px;transition:.3s;position:relative}
+.chart-bar:hover{opacity:.85}
+.chart-bar.secondary{background:var(--accent-light);opacity:.5}
+.chart-bar-label{font-size:10.5px;color:var(--text-light);font-weight:500}
+.chart-y-axis{position:absolute;left:0;top:10px;bottom:30px;display:flex;flex-direction:column;justify-content:space-between;font-size:10px;color:var(--text-light)}
+
+/* Schedule */
+.schedule-item{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--border)}
+.schedule-item:last-child{border-bottom:none}
+.schedule-time{font-size:12px;font-weight:600;color:var(--text-mid);width:52px;flex-shrink:0;text-align:center}
+.schedule-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.schedule-dot.confirmed{background:var(--green)}
+.schedule-dot.pending{background:var(--accent)}
+.schedule-dot.break{background:var(--border)}
+.schedule-info{flex:1;min-width:0}
+.schedule-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.schedule-treatment{font-size:12px;color:var(--text-mid)}
+.schedule-status{font-size:11px;font-weight:600;padding:3px 10px;border-radius:20px}
+.schedule-status.confirmed{background:var(--green-bg);color:var(--green)}
+.schedule-status.pending{background:var(--accent-bg);color:var(--accent)}
+
+/* Table */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);font-weight:600;padding:10px 14px;border-bottom:1px solid var(--border)}
+td{padding:12px 14px;font-size:13px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600}
+.badge.confirmed{background:var(--green-bg);color:var(--green)}
+.badge.pending{background:var(--accent-bg);color:var(--accent)}
+.badge.cancelled{background:var(--red-bg);color:var(--red)}
+.badge.completed{background:var(--blue-bg);color:var(--blue)}
+.table-action{color:var(--accent);font-weight:500;cursor:pointer;border:none;background:none;font-size:12px}
+.table-action:hover{text-decoration:underline}
+
+/* Treatment bars */
+.treatment-row{display:flex;align-items:center;gap:12px;padding:8px 0}
+.treatment-name{font-size:12.5px;width:100px;flex-shrink:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.treatment-bar-bg{flex:1;height:8px;background:var(--border);border-radius:4px;overflow:hidden}
+.treatment-bar-fill{height:100%;border-radius:4px;background:var(--accent)}
+.treatment-count{font-size:12px;color:var(--text-mid);width:24px;text-align:right;font-weight:600}
+
+/* Staff row */
+.staff-item{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.staff-item:last-child{border-bottom:none}
+.staff-avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;color:#fff}
+.staff-info{flex:1}
+.staff-name{font-size:13px;font-weight:600}
+.staff-role{font-size:11.5px;color:var(--text-mid)}
+.staff-status{font-size:11px;font-weight:600;display:flex;align-items:center;gap:5px}
+.staff-status .dot{width:7px;height:7px;border-radius:50%}
+.staff-status.available .dot{background:var(--green)}
+.staff-status.busy .dot{background:var(--red)}
+.staff-status.available{color:var(--green)}
+.staff-status.busy{color:var(--red)}
+
+/* Reviews */
+.review-item{padding:12px 0;border-bottom:1px solid var(--border)}
+.review-item:last-child{border-bottom:none}
+.review-top{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.review-stars{color:var(--accent);font-size:13px;letter-spacing:1px}
+.review-date{font-size:11px;color:var(--text-light);margin-left:auto}
+.review-text{font-size:12.5px;color:var(--text-mid);line-height:1.5}
+.review-author{font-size:12px;font-weight:600;margin-top:4px}
+
+/* Ratings summary */
+.rating-summary{display:flex;align-items:center;gap:16px;padding-bottom:16px;border-bottom:1px solid var(--border);margin-bottom:12px}
+.rating-big{font-size:36px;font-weight:700;line-height:1}
+.rating-stars{color:var(--accent);font-size:16px;margin-bottom:2px}
+.rating-count{font-size:12px;color:var(--text-mid)}
+
+/* Scrollable card body */
+.card-body-scroll{padding:16px 20px;max-height:320px;overflow-y:auto}
+.card-body-scroll::-webkit-scrollbar{width:4px}
+.card-body-scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<nav class="sidebar">
+  <div class="sidebar-brand">
+    <h1>AURAMED</h1>
+    <p>SPA &amp; WELLNESS</p>
+  </div>
+  <div class="sidebar-nav">
+    <div class="nav-section">
+      <div class="nav-section-label">Overview</div>
+      <a class="nav-item active" href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        Dashboard
+      </a>
+      <a class="nav-item" href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        Schedule
+        <span class="nav-badge">5</span>
+      </a>
+    </div>
+    <div class="nav-section">
+      <div class="nav-section-label">Bookings</div>
+      <a class="nav-item" href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/></svg>
+        Booking Queue
+        <span class="nav-badge">13</span>
+      </a>
+      <a class="nav-item" href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+        Enquiries
+      </a>
+    </div>
+    <div class="nav-section">
+      <div class="nav-section-label">Manage</div>
+      <a class="nav-item" href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        Members
+      </a>
+      <a class="nav-item" href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+        Staff
+      </a>
+      <a class="nav-item" href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        Treatments
+      </a>
+      <a class="nav-item" href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+        Products
+      </a>
+    </div>
+    <div class="nav-section">
+      <div class="nav-section-label">Finance</div>
+      <a class="nav-item" href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><path d="M1 10h22"/></svg>
+        Payments
+      </a>
+    </div>
+    <div class="nav-section">
+      <div class="nav-section-label">Growth</div>
+      <a class="nav-item" href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        Reviews
+      </a>
+      <a class="nav-item" href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>
+        Referrals
+      </a>
+      <a class="nav-item" href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15a7 7 0 100-14 7 7 0 000 14zM8.21 13.89L7 23l5-3 5 3-1.21-9.12"/></svg>
+        Loyalty Points
+      </a>
+      <a class="nav-item" href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><path d="M22 6l-10 7L2 6"/></svg>
+        Email Log
+      </a>
+    </div>
+  </div>
+  <div class="sidebar-footer">
+    Signed in as<strong>SUPER ADMIN</strong>
+  </div>
+</nav>
+
+<!-- Main Content -->
+<div class="main">
+
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <div>
+      <h2>Dashboard</h2>
+      <p style="font-size:13px;color:var(--text-mid);margin-top:2px">Good afternoon — here's what's happening today</p>
+    </div>
+    <div class="top-bar-right">
+      <span class="date-label">📅 Fri, 27 Nov 2026</span>
+      <button class="btn btn-primary">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+        New Booking
+      </button>
+    </div>
+  </div>
+
+  <!-- Stat Cards -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-header">
+        <div class="stat-icon gold">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/></svg>
+        </div>
+        <span class="stat-trend up">▲ 8%</span>
+      </div>
+      <div class="stat-value">13</div>
+      <div class="stat-label">Pending Bookings</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-header">
+        <div class="stat-icon green">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg>
+        </div>
+        <span class="stat-trend up">▲ 12%</span>
+      </div>
+      <div class="stat-value">6</div>
+      <div class="stat-label">Confirmed Bookings</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-header">
+        <div class="stat-icon blue">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </div>
+        <span class="stat-trend up">▲ 2</span>
+      </div>
+      <div class="stat-value">4</div>
+      <div class="stat-label">Active Members</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-header">
+        <div class="stat-icon purple">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><path d="M1 10h22"/></svg>
+        </div>
+        <span class="stat-trend down">$0</span>
+      </div>
+      <div class="stat-value" style="color:var(--green)">$0</div>
+      <div class="stat-label">Payments Pending</div>
+    </div>
+  </div>
+
+  <!-- Quick Actions -->
+  <div class="card" style="margin-bottom:20px">
+    <div class="quick-actions">
+      <button class="qa-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+        New Booking
+      </button>
+      <button class="qa-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6M23 11h-6"/></svg>
+        Add Member
+      </button>
+      <button class="qa-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><path d="M1 10h22"/></svg>
+        Record Payment
+      </button>
+      <button class="qa-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><path d="M22 6l-10 7L2 6"/></svg>
+        Send Email
+      </button>
+    </div>
+  </div>
+
+  <!-- Revenue Chart + Today's Schedule -->
+  <div class="grid-2-1">
+    <div class="card">
+      <div class="card-header">
+        <h3>Weekly Revenue</h3>
+        <span class="link">View Report →</span>
+      </div>
+      <div class="card-body">
+        <div style="display:flex;align-items:center;gap:16px;margin-bottom:16px">
+          <div>
+            <div style="font-size:22px;font-weight:700">$485</div>
+            <div style="font-size:12px;color:var(--text-mid)">This week</div>
+          </div>
+          <span class="stat-trend up" style="font-size:12px">▲ 15% vs last week</span>
+        </div>
+        <div class="chart-area">
+          <div class="chart-y-axis">
+            <span>15K</span><span>10K</span><span>5K</span><span>0</span>
+          </div>
+          <div class="chart-bars">
+            <div class="chart-bar-group">
+              <div class="chart-bar" style="height:45%"></div>
+              <div class="chart-bar-label">Mon</div>
+            </div>
+            <div class="chart-bar-group">
+              <div class="chart-bar" style="height:68%"></div>
+              <div class="chart-bar-label">Tue</div>
+            </div>
+            <div class="chart-bar-group">
+              <div class="chart-bar" style="height:52%"></div>
+              <div class="chart-bar-label">Wed</div>
+            </div>
+            <div class="chart-bar-group">
+              <div class="chart-bar" style="height:85%"></div>
+              <div class="chart-bar-label">Thu</div>
+            </div>
+            <div class="chart-bar-group">
+              <div class="chart-bar" style="height:72%"></div>
+              <div class="chart-bar-label">Fri</div>
+            </div>
+            <div class="chart-bar-group">
+              <div class="chart-bar secondary" style="height:30%"></div>
+              <div class="chart-bar-label">Sat</div>
+            </div>
+            <div class="chart-bar-group">
+              <div class="chart-bar secondary" style="height:15%"></div>
+              <div class="chart-bar-label">Sun</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <h3>Today's Schedule</h3>
+        <span class="link">Full Calendar →</span>
+      </div>
+      <div class="card-body-scroll">
+        <div class="schedule-item">
+          <div class="schedule-time">9:00</div>
+          <div class="schedule-dot confirmed"></div>
+          <div class="schedule-info">
+            <div class="schedule-name">Grace Muthoni</div>
+            <div class="schedule-treatment">Deep Tissue Massage</div>
+          </div>
+          <span class="schedule-status confirmed">Confirmed</span>
+        </div>
+        <div class="schedule-item">
+          <div class="schedule-time">10:30</div>
+          <div class="schedule-dot confirmed"></div>
+          <div class="schedule-info">
+            <div class="schedule-name">Anne Wanjiru</div>
+            <div class="schedule-treatment">Facial Treatment</div>
+          </div>
+          <span class="schedule-status confirmed">Confirmed</span>
+        </div>
+        <div class="schedule-item">
+          <div class="schedule-time">11:00</div>
+          <div class="schedule-dot pending"></div>
+          <div class="schedule-info">
+            <div class="schedule-name">Peter Kamau</div>
+            <div class="schedule-treatment">Hot Stone Therapy</div>
+          </div>
+          <span class="schedule-status pending">Pending</span>
+        </div>
+        <div class="schedule-item">
+          <div class="schedule-time">13:00</div>
+          <div class="schedule-dot break"></div>
+          <div class="schedule-info">
+            <div class="schedule-name" style="color:var(--text-light)">— Lunch Break —</div>
+            <div class="schedule-treatment"></div>
+          </div>
+        </div>
+        <div class="schedule-item">
+          <div class="schedule-time">14:00</div>
+          <div class="schedule-dot pending"></div>
+          <div class="schedule-info">
+            <div class="schedule-name">Sarah Otieno</div>
+            <div class="schedule-treatment">Aromatherapy + Facial</div>
+          </div>
+          <span class="schedule-status pending">Pending</span>
+        </div>
+        <div class="schedule-item">
+          <div class="schedule-time">15:30</div>
+          <div class="schedule-dot confirmed"></div>
+          <div class="schedule-info">
+            <div class="schedule-name">James Ochieng</div>
+            <div class="schedule-treatment">Swedish Massage</div>
+          </div>
+          <span class="schedule-status confirmed">Confirmed</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Bookings Table -->
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-header">
+      <h3>Recent Bookings</h3>
+      <span class="link">View All →</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Client</th>
+            <th>Treatment</th>
+            <th>Date &amp; Time</th>
+            <th>Specialist</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="font-weight:600">Grace Muthoni</td>
+            <td>Deep Tissue Massage</td>
+            <td>27 Nov, 9:00 AM</td>
+            <td>Dr. Achieng</td>
+            <td>$45</td>
+            <td><span class="badge confirmed">Confirmed</span></td>
+            <td><button class="table-action">View</button></td>
+          </tr>
+          <tr>
+            <td style="font-weight:600">Anne Wanjiru</td>
+            <td>Facial Treatment</td>
+            <td>27 Nov, 10:30 AM</td>
+            <td>Nurse Nyambura</td>
+            <td>$35</td>
+            <td><span class="badge confirmed">Confirmed</span></td>
+            <td><button class="table-action">View</button></td>
+          </tr>
+          <tr>
+            <td style="font-weight:600">Peter Kamau</td>
+            <td>Hot Stone Therapy</td>
+            <td>27 Nov, 11:00 AM</td>
+            <td>Dr. Achieng</td>
+            <td>$50</td>
+            <td><span class="badge pending">Pending</span></td>
+            <td><button class="table-action">View</button></td>
+          </tr>
+          <tr>
+            <td style="font-weight:600">Lucy Wairimu</td>
+            <td>Manicure + Pedicure</td>
+            <td>26 Nov, 2:00 PM</td>
+            <td>Jane Mwangi</td>
+            <td>$28</td>
+            <td><span class="badge completed">Completed</span></td>
+            <td><button class="table-action">View</button></td>
+          </tr>
+          <tr>
+            <td style="font-weight:600">David Njoroge</td>
+            <td>Couple's Massage</td>
+            <td>26 Nov, 4:00 PM</td>
+            <td>Dr. Achieng</td>
+            <td>$80</td>
+            <td><span class="badge cancelled">Cancelled</span></td>
+            <td><button class="table-action">View</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Popular Treatments + Staff + Reviews -->
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px">
+    <!-- Popular Treatments -->
+    <div class="card">
+      <div class="card-header">
+        <h3>Popular Treatments</h3>
+        <span class="link">This Month</span>
+      </div>
+      <div class="card-body">
+        <div class="treatment-row">
+          <div class="treatment-name">Deep Tissue</div>
+          <div class="treatment-bar-bg"><div class="treatment-bar-fill" style="width:85%"></div></div>
+          <div class="treatment-count">34</div>
+        </div>
+        <div class="treatment-row">
+          <div class="treatment-name">Facial</div>
+          <div class="treatment-bar-bg"><div class="treatment-bar-fill" style="width:70%"></div></div>
+          <div class="treatment-count">28</div>
+        </div>
+        <div class="treatment-row">
+          <div class="treatment-name">Hot Stone</div>
+          <div class="treatment-bar-bg"><div class="treatment-bar-fill" style="width:55%"></div></div>
+          <div class="treatment-count">22</div>
+        </div>
+        <div class="treatment-row">
+          <div class="treatment-name">Swedish</div>
+          <div class="treatment-bar-bg"><div class="treatment-bar-fill" style="width:42%"></div></div>
+          <div class="treatment-count">17</div>
+        </div>
+        <div class="treatment-row">
+          <div class="treatment-name">Aromatherapy</div>
+          <div class="treatment-bar-bg"><div class="treatment-bar-fill" style="width:30%"></div></div>
+          <div class="treatment-count">12</div>
+        </div>
+        <div class="treatment-row">
+          <div class="treatment-name">Mani + Pedi</div>
+          <div class="treatment-bar-bg"><div class="treatment-bar-fill" style="width:22%"></div></div>
+          <div class="treatment-count">9</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Staff Today -->
+    <div class="card">
+      <div class="card-header">
+        <h3>Staff Today</h3>
+        <span class="link">Manage →</span>
+      </div>
+      <div class="card-body">
+        <div class="staff-item">
+          <div class="staff-avatar" style="background:#2a9d5c">DA</div>
+          <div class="staff-info">
+            <div class="staff-name">Dr. Achieng</div>
+            <div class="staff-role">Lead Therapist · 3 bookings</div>
+          </div>
+          <div class="staff-status busy"><div class="dot"></div>In Session</div>
+        </div>
+        <div class="staff-item">
+          <div class="staff-avatar" style="background:#3b82f6">NN</div>
+          <div class="staff-info">
+            <div class="staff-name">Nurse Nyambura</div>
+            <div class="staff-role">Aesthetician · 2 bookings</div>
+          </div>
+          <div class="staff-status available"><div class="dot"></div>Available</div>
+        </div>
+        <div class="staff-item">
+          <div class="staff-avatar" style="background:#8b5cf6">JM</div>
+          <div class="staff-info">
+            <div class="staff-name">Jane Mwangi</div>
+            <div class="staff-role">Nail Tech · 1 booking</div>
+          </div>
+          <div class="staff-status available"><div class="dot"></div>Available</div>
+        </div>
+        <div class="staff-item">
+          <div class="staff-avatar" style="background:var(--accent)">FK</div>
+          <div class="staff-info">
+            <div class="staff-name">Faith Kiprop</div>
+            <div class="staff-role">Receptionist</div>
+          </div>
+          <div class="staff-status available"><div class="dot"></div>On Desk</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reviews -->
+    <div class="card">
+      <div class="card-header">
+        <h3>Recent Reviews</h3>
+        <span class="link">All Reviews →</span>
+      </div>
+      <div class="card-body-scroll">
+        <div class="rating-summary">
+          <div class="rating-big">4.8</div>
+          <div>
+            <div class="rating-stars">★★★★★</div>
+            <div class="rating-count">from 24 reviews</div>
+          </div>
+        </div>
+        <div class="review-item">
+          <div class="review-top">
+            <div class="review-stars">★★★★★</div>
+            <div class="review-date">2 days ago</div>
+          </div>
+          <div class="review-text">Amazing deep tissue massage! Dr. Achieng really knows her craft. Will definitely come back.</div>
+          <div class="review-author">— Grace M.</div>
+        </div>
+        <div class="review-item">
+          <div class="review-top">
+            <div class="review-stars">★★★★☆</div>
+            <div class="review-date">5 days ago</div>
+          </div>
+          <div class="review-text">Great facial treatment. The ambience is lovely. Only wish the waiting area was bigger.</div>
+          <div class="review-author">— Lucy W.</div>
+        </div>
+        <div class="review-item">
+          <div class="review-top">
+            <div class="review-stars">★★★★★</div>
+            <div class="review-date">1 week ago</div>
+          </div>
+          <div class="review-text">Best spa experience in Nairobi. Very professional and clean. Highly recommend!</div>
+          <div class="review-author">— Peter K.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>

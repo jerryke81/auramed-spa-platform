@@ -7,129 +7,168 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;0,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/account/account.css">
+  <link rel="stylesheet" href="/css/site-frame.css">
 </head>
 <body>
-  <div id="accountNav"></div>
-  <div class="wrap">
-    <h1>My Account</h1>
+<div id="siteHeader"></div>
+<script src="/js/site-chrome.js"></script>
+  <main class="wrap wide">
+    <section class="welcome" aria-labelledby="welcomeTitle">
+      <p class="eyebrow">My Account</p>
+      <h1 id="welcomeTitle">Welcome</h1>
+      <p id="welcomeSub">Your appointments, membership and points are all here.</p>
+    </section>
 
-    <div class="card" id="memberCard">
-      <h2>Membership</h2>
-      <div id="memberBody"><p class="muted">Loading...</p></div>
+    <nav class="quick" aria-label="Quick actions">
+      <a href="/appointment.html" class="primary"><span class="q-title">Book</span><span class="q-sub">Request an appointment</span></a>
+      <a href="/shop.html"><span class="q-title">Shop</span><span class="q-sub">Our products</span></a>
+      <a href="/cart.html"><span class="q-title">Cart</span><span class="q-sub" id="cartSub">View your cart</span></a>
+      <a href="/account/profile.html"><span class="q-title">Profile</span><span class="q-sub">Details and password</span></a>
+    </nav>
+
+    <div class="portal-grid">
+      <section class="card" aria-labelledby="upTitle">
+        <div class="card-head"><h2 id="upTitle">Upcoming appointments</h2></div>
+        <div id="upcomingBookings"><p class="muted">Loading...</p></div>
+      </section>
+
+      <div class="portal-col">
+        <section class="card" aria-labelledby="memTitle">
+          <div class="card-head"><h2 id="memTitle">Membership</h2></div>
+          <div id="memberBody"><p class="muted">Loading...</p></div>
+        </section>
+
+        <section class="card points-card" aria-labelledby="ptsTitle">
+          <div class="card-head"><h2 id="ptsTitle">Loyalty points</h2></div>
+          <div class="points-number" id="pointsBalance">-</div>
+          <p class="muted" style="text-align:center;">You earn points on every confirmed visit. Ask our team about using them towards your next appointment.</p>
+        </section>
+      </div>
     </div>
+  </main>
 
-    <div class="card">
-      <div class="points-number" id="pointsBalance">-</div>
-      <p class="muted" style="text-align:center;">Loyalty points</p>
-      <p class="muted" style="text-align:center; margin-top:0.5rem;">You earn points on every confirmed visit. Ask our team about using them towards your next appointment.</p>
-    </div>
-
-    <div class="card">
-      <div class="info-row"><span class="info-label">Name</span><span id="fullName">-</span></div>
-      <div class="info-row"><span class="info-label">Email</span><span id="email">-</span></div>
-      <div class="info-row"><span class="info-label">Phone</span><span id="mobile">-</span></div>
-      <p style="margin-top:1rem;"><a href="/account/profile.html" style="color:var(--primary);">Edit your details</a></p>
-    </div>
-
-    <div class="card">
-      <h2>Upcoming Appointments</h2>
-      <div id="upcomingBookings"><p class="muted">Loading...</p></div>
-    </div>
-
-    <a href="/appointment.html" class="cta block">Book an Appointment</a>
-  </div>
+  <div id="siteFooter"></div>
 
   <script src="/account/account.js"></script>
   <script>
-    if (MemberAuth.requireAuth()) MemberAuth.renderNav("dashboard");
-
-    function statusBadge(status) {
-      const colors = { PENDING: "#b8862e", CONFIRMED: "#3c7a4f", DECLINED: "#a83c3c", CANCELLED: "#a83c3c" };
-      return `<span style="color:${colors[status] || "#666"}; font-weight:600; font-size:0.78rem;">${MemberAuth.esc(status)}</span>`;
-    }
+    MemberAuth.requireAuth();
+    const esc = MemberAuth.esc;
 
     // Pre-treatment questionnaire: only its status is shown here, never the answers.
-    function questionnaireLine(b) {
+    function questionnaireAction(b) {
       const href = "/account/questionnaire.html?booking=" + encodeURIComponent(b.id);
-      if (b.questionnaire === "PENDING") return `<br><a href="${href}" style="color:#a83c3c; font-size:0.8rem; font-weight:600;">Questionnaire pending. Answer it now</a>`;
-      if (b.questionnaire === "COMPLETED" && b.canEditQuestionnaire) return `<br><a href="${href}" style="color:var(--primary); font-size:0.8rem;">View or update your questionnaire</a>`;
+      if (b.questionnaire === "PENDING") return `<a class="btn small" href="${href}">Answer your questionnaire</a>`;
+      if (b.questionnaire === "COMPLETED" && b.canEditQuestionnaire) return `<a class="btn small ghost" href="${href}">View or update questionnaire</a>`;
       return "";
     }
 
     // An appointment can be rescheduled once. The server enforces it and returns the exact wording.
     const RESCHEDULED_ONCE = "This client has already rescheduled once and cannot reschedule again.";
-    function rescheduleControl(b) {
-      if (b.rescheduleCount >= 1) return `<br><span class="muted">Rescheduled once. ${RESCHEDULED_ONCE}</span>`;
+    function rescheduleAction(b) {
       if (!b.canReschedule) return "";
-      return `<br><a href="#" data-resched="${MemberAuth.esc(b.id)}" style="color:var(--primary); font-size:0.8rem;">Reschedule</a>
-        <span id="rs-${MemberAuth.esc(b.id)}" style="display:none;">
-          <br><input type="date" style="width:auto; padding:0.35rem;"> <input type="time" style="width:auto; padding:0.35rem;">
-          <button class="btn" style="padding:0.4rem 0.8rem; font-size:0.8rem;" data-save="${MemberAuth.esc(b.id)}">Save</button>
-          <br><span class="muted">Times are Central Time (CT). You can reschedule once.</span>
-          <br><span data-err style="color:var(--bad); font-size:0.8rem;"></span>
-        </span>`;
+      return `<button type="button" class="btn small ghost" data-resched="${esc(b.id)}" aria-expanded="false" aria-controls="rs-${esc(b.id)}">Reschedule</button>`;
+    }
+    function rescheduleBox(b) {
+      if (!b.canReschedule) return b.rescheduleCount >= 1 ? `<p class="muted appt-note">Rescheduled once. ${RESCHEDULED_ONCE}</p>` : "";
+      return `<div class="resched" id="rs-${esc(b.id)}" hidden>
+        <div class="resched-row">
+          <input type="date" aria-label="New date"><input type="time" aria-label="New time">
+          <button type="button" class="btn small" data-save="${esc(b.id)}">Save</button>
+        </div>
+        <p class="muted" style="margin-top:0.5rem;">Times are Central Time (CT). You can reschedule once.</p>
+        <p class="err" data-err role="alert"></p>
+      </div>`;
     }
     document.addEventListener("click", async (e) => {
       const open = e.target.closest("[data-resched]");
-      if (open) { e.preventDefault(); const box = document.getElementById("rs-" + open.dataset.resched); box.style.display = box.style.display === "none" ? "inline" : "none"; return; }
+      if (open) {
+        const box = document.getElementById("rs-" + open.dataset.resched);
+        box.hidden = !box.hidden;
+        open.setAttribute("aria-expanded", box.hidden ? "false" : "true");
+        return;
+      }
       const save = e.target.closest("[data-save]");
       if (!save) return;
       const box = document.getElementById("rs-" + save.dataset.save);
       const [d, t] = box.querySelectorAll("input");
       const err = box.querySelector("[data-err]");
       err.textContent = "";
+      save.disabled = true;
       try {
         await MemberAuth.authFetch("/api/account/bookings/" + encodeURIComponent(save.dataset.save) + "/reschedule", { method: "POST", body: JSON.stringify({ date: d.value, time: t.value }) });
         location.reload();
-      } catch (x) { err.textContent = x.message; }
+      } catch (x) {
+        if (x.sessionEnded) return MemberAuth.goToLogin("/account/dashboard.html");
+        err.textContent = x.message; save.disabled = false;
+      }
     });
 
-    function membershipHtml(m) {
+    function appointmentHtml(b) {
+      return `<article class="appt">
+        <div class="appt-top">
+          <div>
+            <div class="appt-name">${b.treatment ? esc(b.treatment.name) : "Appointment"}</div>
+            <div class="appt-when">${MemberAuth.formatDateTime(b.requestedDatetime)}</div>
+            ${b.specialist && b.specialist.name ? `<div class="appt-with">With ${esc(b.specialist.name)}</div>` : ""}
+          </div>
+          <span class="status ${esc(b.status)}">${esc(b.status)}</span>
+        </div>
+        <div class="appt-actions">${rescheduleAction(b)}${questionnaireAction(b)}</div>
+        ${rescheduleBox(b)}
+      </article>`;
+    }
+
+    function membershipHtml(m, privileges) {
       if (m.state === "ACTIVE") {
-        return `<p><span class="badge member">${MemberAuth.esc(m.tier)} MEMBER</span></p>
+        return `<p><span class="badge member">MEMBER</span></p>
+          <p class="tier-name" style="margin-top:0.5rem;">${esc(m.tier)}</p>
           <div class="info-row"><span class="info-label">Member until</span><span>${MemberAuth.formatDate(m.expiresAt)}</span></div>
           <div class="info-row"><span class="info-label">Days left</span><span>${m.daysLeft}</span></div>
-          <p style="margin-top:1rem;"><a href="/account/membership.html" style="color:var(--primary);">See your privileges or renew</a></p>`;
+          ${privileges ? `<p class="muted" style="margin-top:0.85rem;">Your privileges</p><p class="priv-text">${esc(privileges)}</p>` : ""}
+          <p class="link-row"><a class="btn small ghost" href="/account/membership.html">Renew or see details</a></p>`;
       }
       if (m.state === "PENDING") {
         return `<p><span class="badge">WAITING FOR PAYMENT</span></p>
-          <p class="muted" style="margin-top:0.6rem;">We have your ${MemberAuth.esc(m.pending.tier)} request. Our team will activate it once your payment is received.</p>
-          <p style="margin-top:1rem;"><a href="/account/membership.html" style="color:var(--primary);">View details</a></p>`;
+          <p class="muted" style="margin-top:0.6rem;">We have your ${esc(m.pending.tier)} request. Our team will activate it once your payment is received.</p>
+          <p class="link-row"><a class="btn small ghost" href="/account/membership.html">View details</a></p>`;
       }
-      const was = m.state === "EXPIRED" ? `<p class="muted" style="margin-bottom:0.6rem;">Your ${MemberAuth.esc(m.tier)} membership ended on ${MemberAuth.formatDate(m.expiresAt)}.</p>` : "";
+      const was = m.state === "EXPIRED" ? `<p class="muted" style="margin-bottom:0.6rem;">Your ${esc(m.tier)} membership ended on ${MemberAuth.formatDate(m.expiresAt)}.</p>` : "";
       return `${was}<p class="muted">Become a member for added benefits and special privileges.</p>
-        <p style="margin-top:1rem;"><a class="btn" href="/account/membership.html">Become a member</a></p>`;
+        <p class="link-row"><a class="btn small" href="/account/membership.html">${m.state === "EXPIRED" ? "Renew your membership" : "Become a member"}</a></p>`;
     }
 
     (async () => {
+      let me;
       try {
-        const me = await MemberAuth.authFetch("/api/account/me");
-        MemberAuth.showName(me.firstName);
-        document.getElementById("fullName").textContent = `${me.firstName} ${me.lastName}`;
-        document.getElementById("email").textContent = me.email;
-        document.getElementById("mobile").textContent = me.mobile;
-        document.getElementById("pointsBalance").textContent = me.loyaltyPoints;
-        document.getElementById("memberBody").innerHTML = membershipHtml(me.membership);
-
-        const now = new Date();
-        const upcoming = (me.bookings || [])
-          .filter(b => new Date(b.requestedDatetime) >= now && b.status !== "DECLINED" && b.status !== "CANCELLED")
-          .sort((a, b) => new Date(a.requestedDatetime) - new Date(b.requestedDatetime));
-
-        document.getElementById("upcomingBookings").innerHTML = upcoming.length
-          ? upcoming.map(b => `
-              <div class="info-row">
-                <span>
-                  <strong>${b.treatment ? MemberAuth.esc(b.treatment.name) : "-"}</strong><br>
-                  <span class="muted">${MemberAuth.formatDateTime(b.requestedDatetime)}</span>
-                  ${questionnaireLine(b)}
-                </span>
-                <span style="text-align:right;">${statusBadge(b.status)}${rescheduleControl(b)}</span>
-              </div>`).join("")
-          : `<p class="muted">You have no upcoming appointments. <a href="/appointment.html" style="color:var(--primary);">Book one</a>.</p>`;
+        me = await MemberAuth.authFetch("/api/account/me");
       } catch (err) {
-        if (err.sessionEnded) MemberAuth.goToLogin("/account/dashboard.html");
+        if (err.sessionEnded) return MemberAuth.goToLogin("/account/dashboard.html");
+        document.getElementById("upcomingBookings").innerHTML = `<p class="msg err">${esc(err.message)}</p>`;
+        return;
       }
+      MemberAuth.showName(me.firstName);
+      document.getElementById("welcomeTitle").textContent = "Welcome back, " + me.firstName;
+      document.getElementById("pointsBalance").textContent = me.loyaltyPoints;
+      document.getElementById("memberBody").innerHTML = membershipHtml(me.membership, "");
+
+      const now = new Date();
+      const upcoming = (me.bookings || [])
+        .filter(b => new Date(b.requestedDatetime) >= now && b.status !== "DECLINED" && b.status !== "CANCELLED")
+        .sort((a, b) => new Date(a.requestedDatetime) - new Date(b.requestedDatetime));
+      document.getElementById("upcomingBookings").innerHTML = upcoming.length
+        ? upcoming.map(appointmentHtml).join("")
+        : `<div class="empty"><p>You have no upcoming appointments.</p><a class="btn" href="/appointment.html">Book an appointment</a></div>`;
+
+      // The privileges text lives with the plans. A failure here only leaves it out.
+      if (me.membership.state === "ACTIVE") {
+        MemberAuth.authFetch("/api/account/membership/plans").then((d) => {
+          const plan = (d.plans || []).find((p) => p.tier === me.membership.tier);
+          if (plan && plan.privileges) document.getElementById("memberBody").innerHTML = membershipHtml(me.membership, plan.privileges);
+        }).catch(() => {});
+      }
+      MemberAuth.authFetch("/api/products/cart").then((c) => {
+        if (c && typeof c.count === "number") document.getElementById("cartSub").textContent = c.count ? c.count + (c.count === 1 ? " item" : " items") : "Your cart is empty";
+      }).catch(() => {});
     })();
   </script>
 </body>

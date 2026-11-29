@@ -19,6 +19,7 @@ const { notifyWelcome } = require("../lib/customerNotify");
 
 const router = express.Router();
 const asClient = [requireAuth, requireRole("CLIENT")];
+const MIN_PASSWORD_LENGTH = 8; // same minimum as registration
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function issueToken(memberId) {
@@ -33,8 +34,8 @@ router.post("/register", async (req, res) => {
   const email = str(b.email).toLowerCase();
   if (!b.agreedToTerms) return res.status(400).json({ error: "Please agree to the terms to create your account." });
   if (!EMAIL_RE.test(email)) return res.status(400).json({ error: "Please enter a valid email address." });
-  if (typeof b.password !== "string" || b.password.length < 8) {
-    return res.status(400).json({ error: "Please choose a password of at least 8 characters." });
+  if (typeof b.password !== "string" || b.password.length < MIN_PASSWORD_LENGTH) {
+    return res.status(400).json({ error: `Please choose a password of at least ${MIN_PASSWORD_LENGTH} characters.` });
   }
   if (!str(b.firstName) || !str(b.lastName) || !str(b.mobile)) {
     return res.status(400).json({ error: "Please enter your first name, last name and mobile number." });
@@ -134,8 +135,35 @@ router.patch("/profile", ...asClient, async (req, res) => {
     if (other && other.id !== req.user.sub) return res.status(409).json({ error: "That email address is already used by another account." });
   }
   if (!Object.keys(data).length) return res.status(400).json({ error: "There was nothing to update." });
-  await prisma.member.update({ where: { id: req.user.sub }, data });
+  try {
+    await prisma.member.update({ where: { id: req.user.sub }, data });
+  } catch (err) {
+    // Two people saving the same new address at once: the database's unique rule decides.
+    if (err && err.code === "P2002") return res.status(409).json({ error: "That email address is already used by another account." });
+    throw err;
+  }
   res.json(await loadSelf(req.user.sub));
+});
+
+// POST /api/account/password { currentPassword, newPassword } — the signed-in client changes their own password.
+// The current password is required. The minimum length is the one registration uses (8).
+// Wrong current password is a 400, not a 401: the pages treat 401 as "your session has ended".
+// Other sessions are not revoked (tokens are stateless).
+router.post("/password", ...asClient, async (req, res) => {
+  const { currentPassword, newPassword } = req.body || {};
+  if (typeof currentPassword !== "string" || !currentPassword) {
+    return res.status(400).json({ error: "Please enter your current password." });
+  }
+  if (typeof newPassword !== "string" || newPassword.length < MIN_PASSWORD_LENGTH) {
+    return res.status(400).json({ error: `Please choose a new password of at least ${MIN_PASSWORD_LENGTH} characters.` });
+  }
+  const member = await prisma.member.findUnique({ where: { id: req.user.sub } });
+  if (!member) return res.status(404).json({ error: "We could not find your account." });
+  if (!(await bcrypt.compare(currentPassword, member.passwordHash))) {
+    return res.status(400).json({ error: "Your current password is not correct." });
+  }
+  await prisma.member.update({ where: { id: member.id }, data: { passwordHash: await bcrypt.hash(newPassword, 10) } });
+  res.json({ ok: true });
 });
 
 // ---- Pre-treatment questionnaire (health data: the client sees and edits only their own) ----

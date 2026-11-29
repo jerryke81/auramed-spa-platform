@@ -11,7 +11,8 @@
   <style>
     :root { --primary:#1c2b24; --accent:#d4af37; --bg-sand:#faf8f5; --text-muted:#666; --border:rgba(28,43,36,0.12); }
     * { margin:0; padding:0; box-sizing:border-box; }
-    body { font-family:'Inter',sans-serif; background:var(--bg-sand); display:flex; align-items:center; justify-content:center; min-height:100vh; padding:2rem; color:var(--primary); }
+    body { font-family:'Inter',sans-serif; background:var(--bg-sand); color:var(--primary); }
+    .page-center { display:flex; align-items:center; justify-content:center; min-height:70vh; padding:9rem 1.25rem 4rem; }
     .card { background:#fff; border:1px solid var(--border); border-radius:14px; padding:2.5rem; max-width:460px; width:100%; text-align:center; }
     .brand { font-family:'Playfair Display',serif; font-size:1.4rem; letter-spacing:2px; margin-bottom:1.5rem; }
     h1 { font-family:'Playfair Display',serif; font-weight:400; font-size:1.5rem; margin-bottom:0.8rem; }
@@ -20,14 +21,20 @@
     button[disabled] { opacity:0.6; cursor:default; }
     a { color:var(--primary); }
   </style>
+  <link rel="stylesheet" href="/css/site-frame.css">
 </head>
 <body>
+<div id="siteHeader"></div>
+<script src="/js/site-chrome.js"></script>
+  <main class="page-center">
   <div class="card">
     <div class="brand">AURAMED</div>
     <h1 id="title">One moment</h1>
     <p id="text">Checking your link...</p>
     <button id="btn" style="display:none;">Unsubscribe</button>
   </div>
+  </main>
+  <div id="siteFooter"></div>
   <script>
     const token = new URLSearchParams(location.search).get("t") || "";
     // Take the link out of the address bar so it is not left in history.
