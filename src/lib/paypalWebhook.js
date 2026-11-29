@@ -3,7 +3,10 @@
 // Events to subscribe to: CHECKOUT.ORDER.APPROVED, PAYMENT.CAPTURE.COMPLETED, PAYMENT.CAPTURE.DENIED,
 // PAYMENT.CAPTURE.REFUNDED.
 const prisma = require("./prisma");
-const { captureDeposit, failDeposit } = require("./deposits");
+const op = require("./onlinePayments");
+const { captureDeposit } = require("./deposits");
+const { captureGiftCard } = require("./giftCards");
+const { captureShopOrder } = require("./shopCheckout");
 const { completeMembershipPayment } = require("./membershipPay");
 const { toCents } = require("./paymentRules");
 
@@ -20,8 +23,10 @@ function orderIdOf(event) {
 // Pays for whatever the order was for: a deposit (creates the request) or a membership (activates it).
 async function completeOrder(orderId) {
   if (!orderId) return "no-order";
-  const dep = await prisma.payment.findFirst({ where: { providerRef: String(orderId), kind: "DEPOSIT" } });
-  if (dep) return (await captureDeposit(orderId)).state;
+  const kind = await op.kindOfOrder(orderId);
+  if (kind === "DEPOSIT") return (await captureDeposit(orderId)).state;
+  if (kind === "GIFT_CARD") return (await captureGiftCard(orderId)).state;
+  if (kind === "ORDER") return (await captureShopOrder(orderId)).state;
   return (await completeMembershipPayment(orderId)).state;
 }
 
@@ -50,7 +55,7 @@ async function handleEvent(event) {
     case "PAYMENT.CAPTURE.COMPLETED":
       return completeOrder(orderIdOf(event));
     case "PAYMENT.CAPTURE.DENIED":
-      await failDeposit(orderIdOf(event), "PayPal denied the payment");
+      await op.failPayment(orderIdOf(event), "PayPal denied the payment");
       return "denied";
     case "PAYMENT.CAPTURE.REFUNDED":
       return recordDashboardRefund(event.resource || {});

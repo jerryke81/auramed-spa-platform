@@ -25,7 +25,7 @@
     if (el && el.dataset.active) return el.dataset.active;
     var p = location.pathname.toLowerCase();
     if (/^\/(shop|product-detail|cart)\.html/.test(p)) return "shop";
-    if (/^\/(blog|blog-post|results)\.html/.test(p)) return "matrix";
+    if (/^\/(blog|blog-post|results|gift-cards)\.html/.test(p)) return "matrix";
     if (/^\/(treatments|treatment-detail|procedure-1)\.html/.test(p)) return "treatments";
     if (/^\/(team|specialist-detail|suzanne)\.html/.test(p)) return "team";
     if (/^\/who-we-are\.html/.test(p)) return "who";
@@ -69,7 +69,7 @@
           '<li><a href="/treatments.html"' + cls(a === "treatments") + ">Treatments</a></li>" +
           '<li><a href="/shop.html"' + cls(a === "shop") + ">Shop</a></li>" +
           '<li class="dropdown"><a href="#" class="dd-parent"' + cls(a === "matrix") + ' aria-haspopup="true">Matrix &#9662;</a>' +
-            '<div class="dropdown-menu"><a href="/blog.html">Blog</a><a href="#">FAQs</a><a href="#">Terms</a><a href="/results.html">Our Results</a></div></li>' +
+            '<div class="dropdown-menu"><a href="/blog.html">Blog</a><a href="#">FAQs</a><a href="#">Terms</a><a href="/results.html">Our Results</a><a href="/gift-cards.html">Gift Cards</a></div></li>' +
           '<li><a href="/team.html"' + cls(a === "team") + ">Our Team</a></li>" +
           '<li><a href="/contact.html"' + cls(a === "contact") + ">Get In Touch</a></li>" +
           authHtml(true) +
@@ -89,7 +89,7 @@
         '</ul></div>' +
         '<div class="footer-column"><h4>Matrix</h4><ul>' +
           '<li><a href="/blog.html">Blog</a></li><li><a href="#">FAQs</a></li>' +
-          '<li><a href="/results.html">Our Results</a></li><li><a href="#">Terms of Care</a></li>' +
+          '<li><a href="/results.html">Our Results</a></li><li><a href="/gift-cards.html">Gift Cards</a></li><li><a href="#">Terms of Care</a></li>' +
         '</ul></div>' +
         '<div class="footer-newsletter"><h4>Stay Informed</h4><p>Subscribe to receive aesthetic research updates and priority scheduling access.</p>' +
           '<div class="newsletter-form"><input type="email" placeholder="Your Email Address" aria-label="Your email address"><button type="button">Join</button></div></div>' +

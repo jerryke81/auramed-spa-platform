@@ -870,3 +870,56 @@ data never reaches this server). USD. No Stripe. No tax lines anywhere (the clie
 - Migration `20261207090000_payments_core` is additive (new columns on `Payment`, new tables `PaymentRefund`, `PaymentEvent`,
   `CancellationRequest`, `Coupon`, `Notice`, `NoticeRead`). Tests (PayPal and Brevo mocked, `test/helpers/payHarness.js`): `payments`,
   `cancellations`, `coupons`, `membershipPaid` test files. The in-memory database now enforces unique columns like the real one.
+
+## Gift cards, shipping regions and shop checkout (added 2026-11-29, branch `gift-cards-shop`)
+Builds on the payments work above: PayPal Checkout only, USD, no tax lines, everything behind `PAYMENTS_ENABLED` (off means the site behaves as
+before: gift cards cannot be bought online, the cart has no checkout and keeps its old "coming soon" note).
+- **Shared payment code.** The generic parts of "pay on PayPal, then create the thing once" now live in `src/lib/onlinePayments.js`
+  (`startPayment`, `captureAndFinish`, `refundPayment`, `failAndRefund`, `cancelPayment`, `failPayment`). Each kind registers a `finish(payment)`
+  (`DEPOSIT` in `deposits.js`, `GIFT_CARD` in `giftCards.js`, `ORDER` in `shopCheckout.js`). So all three have the same tested guarantees: the
+  amount comes from the server, the capture is checked (currency, amount, `custom_id`), the first caller to flip the Payment to PAID is the only
+  one that creates anything, the draft the client typed is dropped once used or abandoned, and if the thing cannot be created after payment the
+  payment is refunded in full and the Super Admin gets a notice. The webhook dispatches by the payment's kind (`paypalWebhook.js`).
+- **Gift cards** (`src/lib/giftCards.js`, `src/routes/giftCards.js`, public page `public/gift-cards.html`, admin `admin/gift-cards.html`).
+  Exactly eight fixed cards (`CATALOG_USD`: 50, 100, 250, 700, 1000, 3000, 5000, 10000). `GET /api/gift-cards/catalog` is public; the page links
+  from Matrix (header, phone menu and footer, all from `site-chrome.js`). A logged-in client buys ONE card per purchase (`POST /api/gift-cards/purchase`,
+  amount must be one of the eight and the server sets the price; recipient name, email and phone are required; a coupon is refused with 400:
+  coupons do not apply to gift cards). The card and its code exist only after the payment is captured. **Code**: 16 symbols from a 32-symbol
+  alphabet without 0, O, 1, I, drawn with `crypto.randomInt` (80 bits), shown as `XXXX-XXXX-XXXX-XXXX`, unique (database unique index, a clash is retried).
+  The recipient is emailed the code and amount (`GIFT_CARD`, house layout and clinic block); the buyer gets a short receipt (`GIFT_CARD_RECEIPT`)
+  that does NOT repeat the code. `GiftCard.emailStatus` records how the recipient email went, so a failure shows on the admin page.
+  Admin (Super Admin and Staff): list with code, amount, recipient, purchase date, status (ACTIVE or USED) and remaining balance, search by code
+  (ignores case, dashes and spaces), history, and **record use at the spa**: `POST /api/gift-cards/:id/redeem {amountUsd}` takes the amount (dollars,
+  up to two decimals, greater than zero) off the balance atomically and writes a `GiftCardRedemption`; more than the balance is refused (409), so the
+  balance never goes below zero and two people cannot spend the same money. Resending the recipient email is Super Admin only
+  (`POST /api/gift-cards/:id/resend`, the outcome is shown). A gift card is redeemed at the spa; it is not accepted as online payment.
+- **Shipping regions** (`ShippingRegion`, `src/routes/shippingRegions.js`, admin `admin/shipping-regions.html`): name (unique) and rate in USD
+  (0 allowed). Super Admin adds, edits and deactivates (never deletes); Staff can only view (`canEdit` is false for them and POST/PATCH answer 403);
+  clients and specialists have no access. Clients get `GET /api/shop/regions`, which lists ONLY active regions; checkout refuses an inactive,
+  unknown or missing region whatever the browser sends.
+- **Shop checkout** (`src/lib/shopCheckout.js`, `src/routes/shop.js`, the cart page `public/cart.html`). Login required. The client chooses Delivery
+  or Pickup. Delivery needs an active region from the dropdown and street, town and phone; the region's rate is added. Pickup has no shipping and
+  needs nothing else. A coupon takes its percentage off the ITEMS only (not shipping) and is single use as before (held while paying, spent when the
+  order is paid). Totals are worked out on the server in cents from the products' current prices (`POST /api/shop/checkout/quote` shows them;
+  amounts in the request are ignored). `POST /api/shop/checkout/start` makes a PENDING `Payment` (kind ORDER) holding the order as a draft and
+  returns the PayPal address; the order exists only once the capture is confirmed. A total of zero (for example a 100% coupon on pickup) places the
+  order at once without PayPal.
+- **A paid order** is a new `Order` row (status `NEW`) with `placedAt`, fulfilment, region name and rate, address, subtotal, discount, shipping,
+  total and coupon copied onto it, and each `OrderItem` keeps `unitCents` and `productName` (prices at purchase time; later price, name or region
+  changes never alter it). The paid items leave the cart (anything added while paying stays). `Order.status = "pending"` is still the open cart.
+  The client is emailed a confirmation (`ORDER_CONFIRMATION`, items, shipping, total, no tax lines) and Super Admin and Staff a notification
+  (`NEW_ORDER_STAFF`, same recipients as a new booking request, no amounts) through `staffNotify.notifyNewOrder`.
+- **Stock.** There was no stock before, so `Product.stock` (nullable integer) was added: blank means not counted, 0 shows "Out of stock" on the shop
+  grid and product page and cannot be added to a cart. Stock is taken atomically when the order is placed (only if enough is left); if something sold
+  out while the client was paying, the whole payment is refunded and nothing is created. The cart (`GET /api/products/cart`) now flags each item
+  with `issue` (`REMOVED`, `OUT_OF_STOCK`, `LOW_STOCK`), a clear `message` and `available`, the cart page shows them and disables paying, and
+  checkout answers 409 `CART_PROBLEMS` with the same list. The admin Products form has an optional Stock field.
+- **Admin Orders** (`src/routes/orders.js`, `admin/orders.html`, Super Admin and Staff; an open cart is not an order). Status: Delivery orders are
+  New, Shipped or Completed; pickup orders New, Ready for pickup or Completed (`PATCH /api/orders/:id/status`). The Super Admin sees prices and totals;
+  **Staff see items, quantities, client contact, address and status but no payment figures** (decision: same rule as the dashboard; to show Staff the
+  amounts, change `orderView` in `shopCheckout.js`). Changing a status sends no email.
+- Payments page: gift cards and orders appear as "Gift card" and "Shop order". New email types in the Email Log filter: `GIFT_CARD`,
+  `GIFT_CARD_RECEIPT`, `ORDER_CONFIRMATION`, `NEW_ORDER_STAFF`.
+- **Not built:** a "my orders" page for clients, refunds of shop orders, paying with a gift card online, editing a gift card's recipient, tax.
+- Migration `20261208090000_gift_cards_shop` is additive (nullable columns on `Product`, `Order`, `OrderItem`; new tables `ShippingRegion`,
+  `GiftCard`, `GiftCardRedemption`). Tests (PayPal and Brevo mocked): `test/giftCards.test.js`, `test/shopCheckout.test.js`.

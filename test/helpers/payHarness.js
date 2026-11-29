@@ -30,6 +30,11 @@ app.use("/api/notices", require("../../src/routes/notices"));
 app.use("/api/sessions", require("../../src/routes/sessions"));
 app.use("/api/dashboard", require("../../src/routes/dashboard"));
 app.use("/api/memberships", require("../../src/routes/memberships"));
+app.use("/api/products", require("../../src/routes/products"));
+app.use("/api/gift-cards", require("../../src/routes/giftCards"));
+app.use("/api/shipping-regions", require("../../src/routes/shippingRegions"));
+app.use("/api/shop", require("../../src/routes/shop"));
+app.use("/api/orders", require("../../src/routes/orders"));
 app.use((err, req, res, next) => { res.status(500).json({ error: "Internal server error" }); });
 
 let base, server;

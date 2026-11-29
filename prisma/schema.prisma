@@ -96,6 +96,7 @@ model Product {
   weightUnit  String     // KG | LITER | GRAMS
   description String     @db.Text
   priceUsd    Float
+  stock       Int?       // units left; blank means stock is not tracked. 0 shows as out of stock
   createdAt   DateTime   @default(now())
 
   orderItems OrderItem[]
@@ -193,12 +194,31 @@ model Order {
   id        String      @id @default(cuid())
   cartToken String?     // legacy guest cart token, only used once to adopt an old cookie cart on login
   memberId  String      // every cart/order belongs to a logged-in client
-  status    String      @default("pending")
+  status    String      @default("pending") // pending = the open cart | NEW | READY_FOR_PICKUP | SHIPPED | COMPLETED
   createdAt DateTime    @default(now())
+
+  // Filled in when a paid order is placed. Everything is copied then, so later price or region changes never alter it.
+  placedAt           DateTime?
+  fulfilment         String?   @db.VarChar(10) // DELIVERY | PICKUP
+  shippingRegionId   String?
+  shippingRegionName String?   @db.VarChar(120)
+  shippingCents      Int?
+  subtotalCents      Int?
+  discountCents      Int?
+  totalCents         Int?
+  couponId           String?
+  couponCode         String?   @db.VarChar(40)
+  shipStreet         String?   @db.VarChar(200)
+  shipTown           String?   @db.VarChar(120)
+  shipPhone          String?   @db.VarChar(40)
+  statusUpdatedAt    DateTime?
+  statusUpdatedById  String?
 
   member  Member      @relation(fields: [memberId], references: [id])
   items   OrderItem[]
   payment Payment?
+
+  @@index([status, placedAt])
 }
 
 model OrderItem {
@@ -206,6 +226,8 @@ model OrderItem {
   orderId   String
   productId String
   quantity  Int
+  unitCents   Int?                  // price per unit when it was bought
+  productName String? @db.VarChar(191) // name when it was bought
 
   order   Order   @relation(fields: [orderId], references: [id])
   product Product @relation(fields: [productId], references: [id])
@@ -731,3 +753,47 @@ model NoticeRead {
   @@id([noticeId, adminId])
 }
 
+// Delivery regions with a shipping rate. Super Admin manages them, Staff can only view. Only active ones are offered at checkout.
+model ShippingRegion {
+  id          String   @id @default(cuid())
+  name        String   @unique @db.VarChar(120)
+  rateCents   Int
+  isActive    Boolean  @default(true)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+}
+
+// A gift card, created only after its PayPal payment is captured. code is random and unguessable. remainingCents goes
+// down when the spa records a redemption (GiftCardRedemption). paymentId is unique, so one payment makes one card.
+model GiftCard {
+  id             String   @id @default(cuid())
+  code           String   @unique @db.VarChar(24)
+  amountCents    Int
+  remainingCents Int
+  buyerId        String
+  recipientName  String   @db.VarChar(120)
+  recipientEmail String   @db.VarChar(191)
+  recipientPhone String   @db.VarChar(40)
+  paymentId      String?  @unique
+  purchasedAt    DateTime @default(now())
+  emailStatus    String?  @db.VarChar(16) // the recipient email: SENT | FAILED | SKIPPED
+  emailedAt      DateTime?
+
+  redemptions GiftCardRedemption[]
+
+  @@index([recipientEmail])
+  @@index([purchasedAt])
+}
+
+model GiftCardRedemption {
+  id          String   @id @default(cuid())
+  giftCardId  String
+  amountCents Int
+  byAdminId   String?
+  createdAt   DateTime @default(now())
+
+  giftCard GiftCard @relation(fields: [giftCardId], references: [id])
+
+  @@index([giftCardId])
+}

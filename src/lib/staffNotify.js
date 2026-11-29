@@ -4,7 +4,7 @@
 
 const prisma = require("./prisma");
 const { sendEmail } = require("./email");
-const { newRequestStaffEmail, bookingAssignedSpecialistEmail } = require("./emailTemplates");
+const { newRequestStaffEmail, bookingAssignedSpecialistEmail, newOrderStaffEmail } = require("./emailTemplates");
 
 const SITE = () => (process.env.ADMIN_SITE_URL || "https://auramedspaandwellness.com").replace(/\/+$/, "");
 
@@ -100,4 +100,17 @@ async function notifySpecialistAssigned(bookingId, sentById) {
   }
 }
 
-module.exports = { notifyNewRequest, notifySpecialistAssigned, nameWithInitial, dedupeRecipients };
+// A shop order was paid: tell the same people as for a new booking request. d: { clientName, fulfilment, regionName, items }. No amounts.
+async function notifyNewOrder(d) {
+  try {
+    const admins = await prisma.adminUser.findMany({ where: { role: { in: ["SUPER_ADMIN", "STAFF"] } }, select: { id: true, name: true, email: true } });
+    const { subject, html } = newOrderStaffEmail({ ...d, adminUrl: `${SITE()}/admin/orders.html` });
+    for (const r of dedupeRecipients(admins)) {
+      await sendEmail({ to: r.email, toName: r.name, subject, html, type: "NEW_ORDER_STAFF", skipReason: `${r.name || "A staff login"} has no email address on their login.` });
+    }
+  } catch (err) {
+    console.error("[email] NEW_ORDER_STAFF failed to prepare:", err.message);
+  }
+}
+
+module.exports = { notifyNewRequest, notifySpecialistAssigned, notifyNewOrder, nameWithInitial, dedupeRecipients };

@@ -93,7 +93,7 @@ router.post("/:id/capture", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), as
   res.json(payment);
 });
 
-const KIND_LABEL = { DEPOSIT: "Deposit", MEMBERSHIP: "Membership" };
+const KIND_LABEL = { DEPOSIT: "Deposit", MEMBERSHIP: "Membership", GIFT_CARD: "Gift card", ORDER: "Shop order" };
 
 // GET /api/payments — Super Admin: every payment, built field by field (the stored booking request is never returned).
 router.get("/", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
@@ -108,7 +108,7 @@ router.get("/", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
       type: KIND_LABEL[p.kind] || (p.bookingId ? "Booking" : p.orderId ? "Order" : "Manual"),
       client: p.memberId ? nameOf.get(p.memberId) || null : null,
       bookingId: p.bookingId || null, orderId: p.orderId || null, membershipId: p.membershipId || null,
-      requestCreated: p.kind === "DEPOSIT" ? !!p.bookingId : null,
+      requestCreated: p.kind === "DEPOSIT" ? !!p.bookingId : p.kind === "ORDER" ? !!p.orderId : null,
       amountUsd: usd(cents), refundedUsd: usd(p.refundedCents || 0),
       discountUsd: p.discountCents ? usd(p.discountCents) : null,
       status: p.status, provider: p.provider, providerRef: p.providerRef || null, captureId: p.captureId || null,

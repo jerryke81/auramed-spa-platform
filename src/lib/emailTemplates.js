@@ -373,6 +373,89 @@ function membershipPaidStaffEmail(d) {
   };
 }
 
+// ---- Gift cards and shop orders ----
+
+// To the recipient. d: { recipientName, buyerName, amountUsd, code }
+function giftCardEmail(d) {
+  return {
+    subject: "A gift card for you from AuraMed",
+    html: layout({
+      preheader: "You have been sent an AuraMed gift card.",
+      heading: "A gift card for you",
+      bodyHtml: `<p style="margin:0 0 8px;">Hello ${esc(firstName(d.recipientName))},</p>
+      <p style="margin:0 0 10px;">${esc(d.buyerName || "Someone special")} has sent you an AuraMed gift card worth <strong>$${esc(d.amountUsd)}</strong>.</p>
+      <div style="margin:18px 0;padding:16px;text-align:center;background:#f6f3ea;border:1px dashed ${GOLD};border-radius:8px;">
+        <div style="font-size:12px;letter-spacing:2px;color:#6b7a72;margin-bottom:6px;">YOUR GIFT CARD CODE</div>
+        <div style="font-family:Courier New,monospace;font-size:22px;font-weight:700;letter-spacing:2px;color:${GREEN};">${esc(d.code)}</div>
+        <div style="font-size:13px;color:#6b7a72;margin-top:6px;">Value $${esc(d.amountUsd)}</div>
+      </div>
+      <p style="margin:0 0 10px;">To use it, quote this code when you visit us and our team will take the amount off your visit. Please keep the code safe, because anyone who has it can use it.</p>
+      ${button(`${siteBase()}/appointment.html`, "Book an appointment")}`,
+    }),
+  };
+}
+
+// To the buyer: a short receipt. It does not repeat the code. d: { buyerName, recipientName, recipientEmail, amountUsd }
+function giftCardReceiptEmail(d) {
+  return {
+    subject: "Your AuraMed gift card receipt",
+    html: layout({
+      preheader: "Thank you for your gift card purchase.",
+      heading: "Thank you for your gift card",
+      bodyHtml: `<p style="margin:0 0 8px;">Hello ${esc(firstName(d.buyerName))},</p>
+      <p style="margin:0 0 10px;">Thank you. Your payment has been received and we have emailed your gift card to the recipient.</p>
+      ${staffDetails([["Gift card", `$${d.amountUsd}`], ["For", d.recipientName], ["Sent to", d.recipientEmail]])}
+      <p style="margin:0;color:#6b7a72;font-size:13px;">For their privacy, we have not repeated the gift card code here. If it does not arrive, please call us and we will gladly send it again.</p>`,
+    }),
+  };
+}
+
+function orderLinesTable(items) {
+  const rows = items.map((i) => `<tr>
+      <td style="padding:6px 8px 6px 0;font-size:14px;">${esc(i.name)} <span style="color:#6b7a72;">x ${esc(i.quantity)}</span></td>
+      <td style="padding:6px 0;font-size:14px;text-align:right;white-space:nowrap;">$${esc(i.lineUsd)}</td></tr>`).join("");
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:14px 0;border-top:1px solid #e6e2d6;border-bottom:1px solid #e6e2d6;"><tbody>${rows}</tbody></table>`;
+}
+
+// To the client after a paid order. No tax lines. d: { name, items:[{name, quantity, lineUsd}], subtotalUsd, discountUsd, couponCode,
+//   shippingUsd, totalUsd, fulfilment, regionName, address:{street, town, phone} }
+function orderConfirmationEmail(d) {
+  const sums = [["Items", `$${d.subtotalUsd}`]];
+  if (d.discountUsd && d.discountUsd !== "0.00") sums.push([`Coupon ${d.couponCode || ""}`.trim(), `-$${d.discountUsd}`]);
+  sums.push([d.fulfilment === "DELIVERY" ? `Delivery (${d.regionName || "your region"})` : "Pickup", d.fulfilment === "DELIVERY" ? `$${d.shippingUsd}` : "No charge"]);
+  sums.push(["Total paid", `$${d.totalUsd}`]);
+  const where = d.fulfilment === "DELIVERY"
+    ? `<p style="margin:0 0 10px;">We will deliver your order to:<br><strong>${esc(d.address.street)}, ${esc(d.address.town)}</strong><br>Phone: ${esc(d.address.phone)}</p>`
+    : `<p style="margin:0 0 10px;">You chose to collect your order from the spa. We will let you know when it is ready.</p>`;
+  return {
+    subject: "Your AuraMed order is confirmed",
+    html: layout({
+      preheader: "Thank you for your order.",
+      heading: "Your order is confirmed",
+      bodyHtml: `<p style="margin:0 0 8px;">Hello ${esc(firstName(d.name))},</p>
+      <p style="margin:0 0 6px;">Thank you for your order. We have received your payment, and these are the details:</p>
+      ${orderLinesTable(d.items)}
+      ${staffDetails(sums)}
+      ${where}`,
+    }),
+  };
+}
+
+// To the clinic team when an order is paid. No amounts: Staff do not see finance figures.
+// d: { clientName, fulfilment, regionName, items:[{name, quantity}], adminUrl }
+function newOrderStaffEmail(d) {
+  return {
+    subject: "A new shop order has been placed",
+    html: layout({
+      preheader: "A paid shop order is waiting for you.",
+      heading: "New shop order",
+      bodyHtml: `<p style="margin:0 0 8px;">A client has paid for a shop order.</p>
+      ${staffDetails([["Client", d.clientName], ["Fulfilment", d.fulfilment === "DELIVERY" ? `Delivery, ${d.regionName || ""}`.trim() : "Pickup at the spa"], ["Items", d.items.map((i) => `${i.name} x ${i.quantity}`).join(", ")]])}
+      ${button(d.adminUrl, "Open Orders")}`,
+    }),
+  };
+}
+
 function welcomeEmail(d) {
   return {
     subject: "Welcome to AuraMed",
@@ -443,4 +526,5 @@ module.exports = {
   passwordResetEmail, rescheduledEmail, rescheduledStaffEmail, reviewRequestEmail,
   campaignEmail, welcomeEmail, requestReceivedEmail, enquiryReplyEmail,
   cancellationConfirmedEmail, cancellationRejectedEmail, cancellationRequestAdminEmail, membershipPaidStaffEmail,
+  giftCardEmail, giftCardReceiptEmail, orderConfirmationEmail, newOrderStaffEmail,
 };

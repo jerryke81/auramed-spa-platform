@@ -74,6 +74,11 @@
           <input type="number" id="priceUsd" step="0.01" required placeholder="45">
         </div>
         <div class="form-group">
+          <label>Stock (optional)</label>
+          <input type="number" id="stock" min="0" step="1" placeholder="Leave blank if you do not count stock">
+          <p style="font-size:0.75rem; color:var(--text-muted); margin-top:0.35rem;">Units left. Enter 0 to show the product as out of stock.</p>
+        </div>
+        <div class="form-group">
           <label>Description</label>
           <textarea id="description" required placeholder="Client-facing product description"></textarea>
         </div>
@@ -126,6 +131,7 @@
         document.getElementById("description").value = product.description;
         existingImage = firstImage(product.images) || "";
       }
+      document.getElementById("stock").value = product && product.stock != null ? product.stock : "";
       document.getElementById("imageUrl").value = existingImage;
       if (existingImage) {
         imagePreview.src = existingImage;
@@ -152,7 +158,7 @@
           <td>${p.name}</td>
           <td>${p.category}</td>
           <td>${p.weightValue} ${p.weightUnit.toLowerCase()}</td>
-          <td>$${p.priceUsd}</td>
+          <td>$${p.priceUsd}${p.stock === 0 ? '<br><small style="color:var(--danger)">Out of stock</small>' : p.stock != null ? '<br><small>' + p.stock + ' left</small>' : ''}</td>
           <td style="white-space:nowrap;">
             <button class="btn btn-outline btn-small" onclick="editProduct('${p.id}')">Edit</button>
             <button class="btn btn-danger btn-small" onclick="deleteProduct('${p.id}')">Delete</button>
@@ -192,6 +198,7 @@
           weightUnit: document.getElementById("weightUnit").value,
           priceUsd: parseFloat(document.getElementById("priceUsd").value),
           description: document.getElementById("description").value,
+          stock: document.getElementById("stock").value.trim() === "" ? null : document.getElementById("stock").value.trim(),
           images: imageUrl ? [imageUrl] : [],
         };
 

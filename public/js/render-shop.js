@@ -26,7 +26,7 @@
           <p class="product-description">${esc(p.description)}</p>
           <div class="product-price">$${p.priceUsd}</div>
           <div class="product-actions">
-            <a href="#" class="cta-btn" onclick="addToCart('${p.id}'); return false;">Add to Cart</a>
+            ${p.stock === 0 ? '<span class="cta-btn" style="opacity:0.5;cursor:default;" aria-disabled="true">Out of stock</span>' : `<a href="#" class="cta-btn" onclick="addToCart('${p.id}'); return false;">Add to Cart</a>`}
             <a href="product-detail.html?id=${p.id}" class="cta-btn outline-btn">View Details</a>
           </div>
         </div>
@@ -60,7 +60,7 @@
       toast("Added to your cart.", true);
     } catch (err) {
       if (err.sessionEnded) return MemberAuth.goToLogin();
-      toast("We could not add that to your cart. Please try again.", false);
+      toast(/out of stock/i.test(err.message || "") ? err.message : "We could not add that to your cart. Please try again.", false);
     }
   };
 

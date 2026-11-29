@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orders | AuraMed Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <link rel="stylesheet" href="/admin/admin-shell.css">
+  <style>
+    .filter { display: flex; gap: 0.6rem; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; }
+    .filter select, .status-select { padding: 0.45rem 0.6rem; border: 1px solid var(--border); border-radius: 8px; font: inherit; background: #fff; }
+    .notice { padding: 0.7rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.9rem; }
+    .notice.ok { background: rgba(60,122,79,0.12); color: var(--success); }
+    .notice.err { background: rgba(168,60,60,0.12); color: var(--danger); }
+    .detail { background: #faf8f4; font-size: 0.88rem; }
+    .detail ul { margin: 0.3rem 0 0.6rem 1.1rem; padding: 0; }
+    .money { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+    <main class="admin-main">
+      <div class="admin-header">
+        <div>
+          <h1>Orders</h1>
+          <p>Paid shop orders. Update the status as you prepare, ship or hand over each order.</p>
+        </div>
+      </div>
+      <div id="notice" role="status" aria-live="polite"></div>
+      <div class="filter">
+        <label for="filter">Show</label>
+        <select id="filter"><option value="">All orders</option><option value="NEW">New</option><option value="READY_FOR_PICKUP">Ready for pickup</option><option value="SHIPPED">Shipped</option><option value="COMPLETED">Completed</option></select>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Placed</th><th>Client</th><th>How</th><th>Items</th><th id="totalHead">Total</th><th>Status</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <div class="empty-state" id="empty" style="display:none">No orders yet.</div>
+    </main>
+  </div>
+
+  <script src="/admin/admin.js"></script>
+  <script>
+    AdminAuth.requireAuth(["SUPER_ADMIN", "STAFF"]);
+    AdminAuth.renderSidebar("orders.html");
+    const isSuper = AdminAuth.getRole() === "SUPER_ADMIN";
+    if (!isSuper) document.getElementById("totalHead").style.display = "none"; // Staff do not see payment figures
+    const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const notice = (kind, text) => { document.getElementById("notice").innerHTML = text ? `<div class="notice ${kind}">${esc(text)}</div>` : ""; };
+    const LABEL = { NEW: "New", READY_FOR_PICKUP: "Ready for pickup", SHIPPED: "Shipped", COMPLETED: "Completed" };
+    const open = new Set();
+
+    function detail(o) {
+      return `<tr class="detail"><td colspan="${isSuper ? 7 : 6}">
+        <strong>Items</strong><ul>${o.items.map((i) => `<li>${esc(i.name)} x ${i.quantity}${isSuper ? ` &middot; $${esc(i.unitUsd)} each, $${esc(i.lineUsd)}` : ""}</li>`).join("")}</ul>
+        ${o.client ? `<strong>Client</strong> ${esc(o.client.name)} &middot; ${esc(o.client.email)} &middot; ${esc(o.client.phone)}<br>` : ""}
+        ${o.address ? `<strong>Deliver to</strong> ${esc(o.address.street)}, ${esc(o.address.town)} &middot; ${esc(o.address.phone)}` : "<strong>Pickup at the spa</strong>"}
+        ${isSuper ? `<br><strong>Items</strong> $${esc(o.subtotalUsd)}${o.couponCode ? ` &middot; coupon ${esc(o.couponCode)} -$${esc(o.discountUsd)}` : ""} &middot; <strong>Shipping</strong> $${esc(o.shippingUsd)} &middot; <strong>Total</strong> $${esc(o.totalUsd)}` : ""}
+      </td></tr>`;
+    }
+
+    function row(o) {
+      const options = o.statuses.map((s) => `<option value="${s}"${s === o.status ? " selected" : ""}>${LABEL[s]}</option>`).join("");
+      return `<tr>
+        <td>${esc(AdminAuth.formatDateTime(o.placedAt))}</td>
+        <td>${esc(o.client ? o.client.name : "")}</td>
+        <td>${o.fulfilment === "DELIVERY" ? "Delivery<br><small>" + esc(o.region || "") + "</small>" : "Pickup"}</td>
+        <td>${o.items.map((i) => esc(i.name) + " x " + i.quantity).join("<br>")}</td>
+        ${isSuper ? `<td class="money">$${esc(o.totalUsd)}</td>` : ""}
+        <td><select class="status-select" data-status="${esc(o.id)}" aria-label="Order status">${options}</select></td>
+        <td><button class="btn btn-small btn-outline" data-detail="${esc(o.id)}">${open.has(o.id) ? "Hide" : "Details"}</button></td></tr>
+        ${open.has(o.id) ? detail(o) : ""}`;
+    }
+
+    async function load() {
+      try {
+        const f = document.getElementById("filter").value;
+        const orders = await AdminAuth.authFetch("/api/orders" + (f ? "?status=" + encodeURIComponent(f) : ""));
+        document.getElementById("empty").style.display = orders.length ? "none" : "block";
+        document.getElementById("rows").innerHTML = orders.map(row).join("");
+      } catch (e) { notice("err", "We could not load the orders. " + e.message); }
+    }
+
+    document.getElementById("filter").addEventListener("change", load);
+    document.addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-detail]");
+      if (!b) return;
+      if (open.has(b.dataset.detail)) open.delete(b.dataset.detail); else open.add(b.dataset.detail);
+      load();
+    });
+    document.addEventListener("change", async (ev) => {
+      const s = ev.target.closest("[data-status]");
+      if (!s) return;
+      try {
+        await AdminAuth.authFetch(`/api/orders/${encodeURIComponent(s.dataset.status)}/status`, { method: "PATCH", body: JSON.stringify({ status: s.value }) });
+        notice("ok", "The order is now " + LABEL[s.value] + ".");
+      } catch (e) { notice("err", e.message); }
+      load();
+    });
+    load();
+  </script>
+</body>
+</html>

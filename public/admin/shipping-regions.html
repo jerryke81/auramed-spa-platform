@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shipping Regions | AuraMed Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <link rel="stylesheet" href="/admin/admin-shell.css">
+  <style>
+    .form-row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; margin-bottom: 1rem; }
+    .form-row label { display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 3px; }
+    .form-row input { padding: 0.5rem 0.6rem; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
+    .notice { padding: 0.7rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.9rem; }
+    .notice.ok { background: rgba(60,122,79,0.12); color: var(--success); }
+    .notice.err { background: rgba(168,60,60,0.12); color: var(--danger); }
+    .banner { background: #faf8f4; border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem 0.9rem; font-size: 0.85rem; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+    <main class="admin-main">
+      <div class="admin-header">
+        <div>
+          <h1>Shipping Regions</h1>
+          <p>The regions clients can choose when they ask for delivery, and the shipping rate for each. Only active regions are offered at checkout.</p>
+        </div>
+      </div>
+      <div class="banner" id="viewOnly" style="display:none">You can view this table. Only the Super Admin can add or change regions.</div>
+      <div id="notice" role="status" aria-live="polite"></div>
+
+      <form id="form" class="form-row" autocomplete="off" style="display:none">
+        <div><label for="name">Region name</label><input id="name" maxlength="120" required></div>
+        <div><label for="rate">Shipping rate (USD)</label><input id="rate" inputmode="decimal" required style="width:8rem" placeholder="7.50"></div>
+        <button class="btn" type="submit" id="save">Add region</button>
+        <button class="btn btn-outline" type="button" id="cancelEdit" style="display:none">Cancel edit</button>
+      </form>
+
+      <div class="table-wrap"><table>
+        <thead><tr><th>Region</th><th>Rate</th><th>Status</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <div class="empty-state" id="empty" style="display:none">No regions yet. Clients cannot choose delivery until you add one.</div>
+    </main>
+  </div>
+
+  <script src="/admin/admin.js"></script>
+  <script>
+    AdminAuth.requireAuth(["SUPER_ADMIN", "STAFF"]);
+    AdminAuth.renderSidebar("shipping-regions.html");
+    const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const notice = (kind, text) => { document.getElementById("notice").innerHTML = text ? `<div class="notice ${kind}">${esc(text)}</div>` : ""; };
+    let regions = [], canEdit = false, editing = null;
+
+    async function load() {
+      try {
+        const d = await AdminAuth.authFetch("/api/shipping-regions");
+        regions = d.regions; canEdit = d.canEdit;
+        document.getElementById("form").style.display = canEdit ? "" : "none";
+        document.getElementById("viewOnly").style.display = canEdit ? "none" : "block";
+        document.getElementById("empty").style.display = regions.length ? "none" : "block";
+        document.getElementById("rows").innerHTML = regions.map((r) => `<tr>
+          <td><strong>${esc(r.name)}</strong></td>
+          <td>$${esc(r.rateUsd)}</td>
+          <td>${r.isActive ? '<span class="badge badge-confirmed">Active</span>' : '<span class="badge badge-draft">Inactive</span>'}</td>
+          <td style="white-space:nowrap">${canEdit ? `<button class="btn btn-small btn-outline" data-edit="${esc(r.id)}">Edit</button> <button class="btn btn-small btn-outline" data-toggle="${esc(r.id)}" data-active="${r.isActive}">${r.isActive ? "Deactivate" : "Activate"}</button>` : ""}</td></tr>`).join("");
+      } catch (e) { notice("err", "We could not load the regions. " + e.message); }
+    }
+
+    function setEditing(r) {
+      editing = r ? r.id : null;
+      document.getElementById("name").value = r ? r.name : "";
+      document.getElementById("rate").value = r ? r.rateUsd : "";
+      document.getElementById("save").textContent = r ? "Save changes" : "Add region";
+      document.getElementById("cancelEdit").style.display = r ? "" : "none";
+    }
+
+    document.getElementById("form").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const body = { name: document.getElementById("name").value, rateUsd: document.getElementById("rate").value.trim() };
+      try {
+        if (editing) await AdminAuth.authFetch(`/api/shipping-regions/${encodeURIComponent(editing)}`, { method: "PATCH", body: JSON.stringify(body) });
+        else await AdminAuth.authFetch("/api/shipping-regions", { method: "POST", body: JSON.stringify(body) });
+        notice("ok", editing ? "The region was updated." : "The region was added.");
+        setEditing(null); load();
+      } catch (e) { notice("err", e.message); }
+    });
+    document.getElementById("cancelEdit").addEventListener("click", () => setEditing(null));
+    document.addEventListener("click", async (ev) => {
+      const b = ev.target.closest("button");
+      if (!b) return;
+      if (b.dataset.edit) { setEditing(regions.find((r) => r.id === b.dataset.edit)); window.scrollTo({ top: 0, behavior: "smooth" }); }
+      if (b.dataset.toggle) {
+        try {
+          await AdminAuth.authFetch(`/api/shipping-regions/${encodeURIComponent(b.dataset.toggle)}`, { method: "PATCH", body: JSON.stringify({ isActive: b.dataset.active !== "true" }) });
+          notice("", ""); load();
+        } catch (e) { notice("err", e.message); }
+      }
+    });
+    load();
+  </script>
+</body>
+</html>

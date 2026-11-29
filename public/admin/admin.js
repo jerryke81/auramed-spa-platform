@@ -171,6 +171,11 @@ const AdminAuth = (function () {
       { href: "products.html", label: "Products", icon: "bag", roles: SUPER },
       { href: "form-access-log.html", label: "Form Access Log", icon: "mail", roles: SUPER },
     ] },
+    { section: "Shop", items: [
+      { href: "orders.html", label: "Orders", icon: "bag", roles: BOTH },
+      { href: "gift-cards.html", label: "Gift Cards", icon: "award", roles: BOTH },
+      { href: "shipping-regions.html", label: "Shipping Regions", icon: "share", roles: BOTH },
+    ] },
     { section: "Finance", items: [
       { href: "payments.html", label: "Payments", icon: "card", roles: SUPER },
       { href: "cancellations.html", label: "Cancellations", icon: "clock", roles: SUPER },
