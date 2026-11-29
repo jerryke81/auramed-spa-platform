@@ -42,6 +42,7 @@ a.cta.block { display:block; }
 .dur .m { font-size:0.78rem; color:var(--text-muted); }
 .link-row { margin-top:1.25rem; font-size:0.88rem; }
 .link-row a { color:var(--primary); }
+.link-row a.btn:not(.ghost) { color:#fff; }
 
 /* ---------- My Account ---------- */
 .welcome { background:var(--primary); color:#fff; border-radius:14px; padding:2.25rem 2.5rem; margin-bottom:1.5rem; }

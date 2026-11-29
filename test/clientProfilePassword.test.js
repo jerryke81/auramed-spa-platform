@@ -122,3 +122,27 @@ test("profile and password responses never carry private fields", async () => {
   const r = await call("PATCH", "/api/account/profile", { token: CLIENT(), body: { firstName: "A" } });
   for (const k of ["passwordHash", "dob", "physicalAddress", "healthConditions"]) assert.ok(!r.text.includes(k));
 });
+
+// Registration: missing required details are a 400 that names them, never a 500.
+const FULL = { firstName: "Reg", lastName: "Tester", email: "reg-required@example.test", mobile: "555-0188", password: "longenough1", dob: "1992-02-02", gender: "F", nationality: "KE", physicalAddress: "x", emergencyContactName: "a", emergencyContactRelationship: "b", emergencyContactPhone: "c", agreedToTerms: true };
+
+test("register with required details missing: 400 naming each one, no account created", async () => {
+  const { gender, nationality, physicalAddress, emergencyContactName, emergencyContactRelationship, emergencyContactPhone, ...bare } = FULL;
+  const r = await call("POST", "/api/account/register", { body: bare });
+  assert.equal(r.status, 400);
+  for (const label of ["gender", "nationality", "address", "emergency contact name", "emergency contact relationship", "emergency contact phone"]) {
+    assert.ok(r.json.error.includes(label), "message names " + label + ": " + r.json.error);
+  }
+  assert.ok(!/[!—]/.test(r.json.error), "no exclamation marks or em-dashes");
+  const only = await call("POST", "/api/account/register", { body: { ...FULL, nationality: "  ", emergencyContactPhone: "" } });
+  assert.equal(only.status, 400);
+  assert.match(only.json.error, /nationality, emergency contact phone\./);
+  assert.ok(!only.json.error.includes("gender"));
+  assert.ok(!db.member.rows?.some?.((m) => m.email === FULL.email), "no member was created");
+});
+
+test("register with every required detail still succeeds", async () => {
+  const r = await call("POST", "/api/account/register", { body: FULL });
+  assert.equal(r.status, 201);
+  assert.ok(r.json.token);
+});

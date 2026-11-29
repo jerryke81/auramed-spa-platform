@@ -43,6 +43,13 @@ router.post("/register", async (req, res) => {
   const dob = new Date(b.dob);
   if (Number.isNaN(dob.getTime())) return res.status(400).json({ error: "Please enter a valid date of birth." });
 
+  // These columns are required by the database. Name what is missing instead of failing with a 500.
+  const REQUIRED = [["gender", "gender"], ["nationality", "nationality"], ["physicalAddress", "address"],
+    ["emergencyContactName", "emergency contact name"], ["emergencyContactRelationship", "emergency contact relationship"],
+    ["emergencyContactPhone", "emergency contact phone"]];
+  const missing = REQUIRED.filter(([k]) => !str(b[k])).map(([, label]) => label);
+  if (missing.length) return res.status(400).json({ error: "Please complete these details: " + missing.join(", ") + "." });
+
   if (await prisma.member.findUnique({ where: { email } })) {
     return res.status(409).json({ error: "An account with this email already exists. Please log in instead." });
   }

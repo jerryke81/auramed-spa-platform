@@ -760,4 +760,9 @@ Source: the client's spec. Logic in `src/lib/autoAssign.js` (`pickSpecialist`), 
 - `design/dashboard-reference.html` is a static dashboard mock-up kept for reference. No page uses it.
 - Checked 2026-11-29 in headless Chrome at 1366px and 390px: no sideways scrolling on any page tested, hamburger opens and closes,
   signed-in and signed-out headers both render. The home page scrolls sideways by 21px on desktop because of `.ceo-info`
-  (older home-page markup, not part of the shared header or footer); not fixed here.
+  (older home-page markup). Fixed 2026-11-29: the `.ceo-container` columns were `45% 55%` plus a gap, now `minmax(0, 45fr) minmax(0, 55fr)`.
+- `.link-row a` (dark link colour) used to override the white text of a primary button inside a `.link-row` ("Become a member"
+  was dark on dark). `.link-row a.btn:not(.ghost)` now keeps it white.
+- `POST /api/account/register` answers 400 "Please complete these details: ..." naming any missing required detail (gender,
+  nationality, address, emergency contact name, relationship, phone). These columns are required in the database, so before
+  this a request without them was a 500. The register form already requires all six. Test: `test/clientProfilePassword.test.js`.
