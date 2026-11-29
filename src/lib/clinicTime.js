@@ -98,4 +98,20 @@ function clinicLocalToUtc(dateStr, timeStr) {
   return { date: new Date(Math.min(...matches)) };
 }
 
-module.exports = { TZ, ranges, dayBounds, clinicLocalToUtc };
+// Start of each of the last n Monday-based clinic weeks (oldest first, the current week last), and the end of the
+// current week. DST-safe: every boundary is rebuilt from a calendar date.
+function weekStarts(now = new Date(), n = 12) {
+  const r = ranges(now);
+  const p = parts(r.weekStart);
+  const starts = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const a = addDays(p.year, p.month, p.day, -7 * i);
+    starts.push(startOfDay(a.y, a.m, a.d));
+  }
+  return { starts, end: r.weekEnd };
+}
+
+// The clinic wall-clock hour (0-23) of an instant.
+function clinicHour(date) { return parts(date).hour; }
+
+module.exports = { TZ, ranges, dayBounds, clinicLocalToUtc, weekStarts, clinicHour };

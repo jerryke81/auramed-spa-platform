@@ -239,6 +239,7 @@ model AdminUser {
   emailsSent   EmailLog[]
   completedBookings Booking[] @relation("BookingCompletedBy")
   resetTokens  PasswordResetToken[]
+  enquiryReplies EnquiryReply[]
 }
 
 // One review per booking. Client submits via an unguessable token (no login
@@ -315,7 +316,31 @@ model Enquiry {
   message   String   @db.Text
   status    String   @default("NEW") // NEW | RESPONDED
   createdAt DateTime @default(now())
+
+  replies   EnquiryReply[]
+
+  @@index([email])
 }
+
+// A staff reply to a website enquiry (one Enquiry can have several). The text is kept here and emailed to the
+// address the enquirer gave. sentByName is a copy so the history still reads correctly if the login is deleted.
+// emailStatus: PENDING (while sending), SENT, FAILED or SKIPPED (SKIPPED = email switched off). Deleting an enquiry deletes its replies.
+model EnquiryReply {
+  id          String   @id @default(cuid())
+  enquiryId   String
+  body        String   @db.Text
+  sentById    String?
+  sentByName  String   @db.VarChar(120)
+  emailStatus String   @db.VarChar(16)
+  emailError  String?  @db.Text
+  createdAt   DateTime @default(now())
+
+  enquiry Enquiry    @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  sentBy  AdminUser? @relation(fields: [sentById], references: [id], onDelete: SetNull)
+
+  @@index([enquiryId])
+}
+
 
 // One row per customer-email attempt (sent, failed, or skipped because email is
 // switched off). Written by src/lib/email.js; never blocks the booking flow.

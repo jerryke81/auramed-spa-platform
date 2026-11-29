@@ -279,6 +279,26 @@ function campaignEmail(d) {
 
 // Customer email when an appointment moves. d: { name, treatmentName, specialistName, oldDatetime, newDatetime }
 // d: { name }. Sent once, when a client creates an account.
+// A staff reply to a website enquiry. d: { name, replyText, originalMessage, originalAt }. The reply and the quoted
+// original are both escaped (the reply is typed by staff, the original came from the public form).
+function enquiryReplyEmail(d) {
+  const quoted = d.originalMessage
+    ? `<div style="margin:20px 0 0;padding:12px 16px;border-left:3px solid ${GOLD};background:#f6f3ea;color:#6b7a72;font-size:13px;line-height:1.55;">
+        <div style="margin-bottom:6px;">Your message${d.originalAt ? " of " + esc(formatWhen(d.originalAt).day) : ""}:</div>${escMultiline(d.originalMessage)}</div>`
+    : "";
+  return {
+    subject: "Re: your enquiry to AuraMed",
+    html: layout({
+      preheader: "A reply to your enquiry.",
+      heading: "Thank you for getting in touch",
+      bodyHtml: `<p style="margin:0 0 12px;">Hello ${esc(firstName(d.name))},</p>
+      <div style="margin:0;">${escMultiline(d.replyText)}</div>
+      ${quoted}
+      <p style="margin:18px 0 0;color:#6b7a72;font-size:13px;">You can reply to this email and it will reach our team.</p>`,
+    }),
+  };
+}
+
 function welcomeEmail(d) {
   return {
     subject: "Welcome to AuraMed",
@@ -347,5 +367,5 @@ module.exports = {
   confirmationEmail, declineEmail, reminderEmail, testEmail,
   newRequestStaffEmail, bookingAssignedSpecialistEmail,
   passwordResetEmail, rescheduledEmail, rescheduledStaffEmail, reviewRequestEmail,
-  campaignEmail, welcomeEmail, requestReceivedEmail,
+  campaignEmail, welcomeEmail, requestReceivedEmail, enquiryReplyEmail,
 };

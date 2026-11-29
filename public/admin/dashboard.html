@@ -100,9 +100,13 @@
         <div class="card-body-scroll" id="reviewsBody"><div class="empty"><strong>Loading</strong></div></div>
       </div>
     </div>
+
+    <!-- Insight charts (bar, line, pie, two histograms) -->
+    <div id="insights"></div>
   </div>
 
   <script src="/admin/admin.js"></script>
+  <script src="/admin/dashboard-charts.js"></script>
   <script>
     if (!AdminAuth.requireAuth(["SUPER_ADMIN", "STAFF"])) throw new Error("not authorised");
     AdminAuth.renderSidebar("dashboard.html", { skipBadges: true });
@@ -303,6 +307,7 @@
         AdminAuth.setBadges(d.badges);
         renderStats(d); renderChart(d); renderSchedule(d); renderRecent(d);
         renderPopular(d); renderStaff(d); renderReviews(d);
+        DashboardCharts.load(AdminAuth.authFetch, $("insights"));
       } catch (e) {
         const msg = `<div class="err-note">We could not load this just now. ${esc(e.message)}</div>`;
         ["chartBody", "scheduleBody", "recentBody", "popularBody", "staffBody", "reviewsBody"].forEach((id) => { $(id).innerHTML = msg; });

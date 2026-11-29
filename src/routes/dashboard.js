@@ -1,7 +1,8 @@
 const express = require("express");
 const prisma = require("../lib/prisma");
 const { requireAuth, requireRole } = require("../middleware/auth");
-const { TZ, ranges } = require("../lib/clinicTime");
+const { TZ, ranges, weekStarts } = require("../lib/clinicTime");
+const { buildCharts } = require("../lib/dashboardCharts");
 
 const router = express.Router();
 
@@ -188,6 +189,20 @@ router.get("/", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), async (req, re
   }
 
   res.json(out);
+});
+
+// GET /api/dashboard/charts — the five insight charts (bar, line, pie, two histograms) for the last 12 clinic weeks.
+// Super Admin and Staff get the same response: counts and specialist names only, no money.
+router.get("/charts", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), async (req, res) => {
+  const weeks = weekStarts(new Date(), 12);
+  const [bookings, specialists] = await Promise.all([
+    prisma.booking.findMany({
+      where: { requestedDatetime: { gte: weeks.starts[0], lt: weeks.end } },
+      select: { status: true, requestedDatetime: true, createdAt: true, specialistId: true },
+    }),
+    prisma.specialist.findMany({ select: { id: true, name: true } }),
+  ]);
+  res.json(buildCharts({ bookings, specialists, weeks }));
 });
 
 module.exports = router;

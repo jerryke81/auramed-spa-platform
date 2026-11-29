@@ -3,7 +3,7 @@
 const path = require("node:path");
 
 // Column defaults the real schema applies.
-const DEFAULTS = { campaignRun: { status: "RUNNING", sentCount: 0, failedCount: 0 }, clientReferral: { status: "UNMATCHED" }, blogPost: { isPublished: false, updatedAt: new Date() }, booking: { status: "PENDING", rescheduleCount: 0 }, adminUser: { isActive: true, mustChangePassword: false }, passwordResetToken: { usedAt: null }, order: { status: "pending" }, membership: { status: "PENDING", paymentMethod: "MANUAL" } };
+const DEFAULTS = { enquiry: { status: "NEW" }, campaignRun: { status: "RUNNING", sentCount: 0, failedCount: 0 }, clientReferral: { status: "UNMATCHED" }, blogPost: { isPublished: false, updatedAt: new Date() }, booking: { status: "PENDING", rescheduleCount: 0 }, adminUser: { isActive: true, mustChangePassword: false }, passwordResetToken: { usedAt: null }, order: { status: "pending" }, membership: { status: "PENDING", paymentMethod: "MANUAL" } };
 
 let seq = 0;
 const newId = (p) => `${p}_${++seq}`;
@@ -129,6 +129,7 @@ function createFake(db) {
     questionnaireAccessLog: model("questionnaireAccessLog"), setting: model("setting"),
     review: model("review"), loyaltyTransaction: model("loyaltyTransaction"),
     blogPost: model("blogPost"), staff: model("staff"), clientReferral: model("clientReferral"),
+    enquiry: model("enquiry"), enquiryReply: model("enquiryReply"),
     emailCampaign: model("emailCampaign"), campaignRun: model("campaignRun"), campaignSend: model("campaignSend"),
     // Interactive transactions roll back: if the callback throws, every table is restored.
     $transaction: async (arg) => {
@@ -150,7 +151,7 @@ function emptyDb() {
     referralCode: [], referral: [], emailLog: [], adminUser: [], passwordResetToken: [], bookingRescheduleLog: [],
     treatmentSpecialist: [],
     preTreatmentQuestion: [], bookingQuestionnaire: [], questionnaireAccessLog: [], setting: [],
-    review: [], loyaltyTransaction: [], blogPost: [], staff: [], clientReferral: [], emailCampaign: [], campaignRun: [], campaignSend: [],
+    review: [], loyaltyTransaction: [], blogPost: [], staff: [], clientReferral: [], emailCampaign: [], campaignRun: [], campaignSend: [], enquiry: [], enquiryReply: [],
   };
 }
 

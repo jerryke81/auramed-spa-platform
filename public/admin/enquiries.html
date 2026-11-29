@@ -8,6 +8,29 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/admin/admin.css">
   <link rel="stylesheet" href="/admin/admin-shell.css">
+  <style>
+    .thread { border: 1px solid var(--border); border-radius: 10px; background: #fff; margin-bottom: 1rem; overflow: hidden; }
+    .thread.waiting { border-color: var(--pending); box-shadow: 0 0 0 1px var(--pending); }
+    .thread-head { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: baseline; justify-content: space-between; padding: 0.85rem 1rem; background: #faf8f4; border-bottom: 1px solid var(--border); }
+    .thread-head .who { font-weight: 600; }
+    .thread-head .meta { color: var(--text-muted); font-size: 0.8rem; }
+    .msg { padding: 0.85rem 1rem; border-bottom: 1px solid var(--border); }
+    .msg:last-child { border-bottom: 0; }
+    .msg-top { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; margin-bottom: 0.4rem; font-size: 0.78rem; color: var(--text-muted); }
+    .msg-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.92rem; }
+    .msg.reply { background: #f4f8f5; margin-left: 1.5rem; border-left: 3px solid var(--success); }
+    .msg.reply.notsent { background: #fbf3f3; border-left-color: var(--danger); }
+    .msg-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+    .btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+    .composer { margin-top: 0.75rem; }
+    .composer textarea { width: 100%; min-height: 120px; padding: 0.6rem; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
+    .composer .row { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.5rem; flex-wrap: wrap; }
+    .notice { padding: 0.7rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.9rem; }
+    .notice.ok { background: rgba(60,122,79,0.12); color: var(--success); }
+    .notice.warn { background: rgba(184,134,46,0.14); color: #7a5a1c; }
+    .notice.err { background: rgba(168,60,60,0.12); color: var(--danger); }
+    @media (max-width: 600px) { .msg.reply { margin-left: 0.5rem; } }
+  </style>
 </head>
 <body>
   <div class="admin-shell">
@@ -16,16 +39,12 @@
       <div class="admin-header">
         <div>
           <h1>Enquiries</h1>
-          <p>Messages from the Contact page.</p>
+          <p>Messages from the Contact page, grouped by email address. Threads waiting for a reply come first.</p>
         </div>
       </div>
 
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>From</th><th>Message</th><th>Received</th><th>Status</th><th></th></tr></thead>
-          <tbody id="rows"></tbody>
-        </table>
-      </div>
+      <div id="notice" role="status" aria-live="polite"></div>
+      <div id="threads"></div>
       <div class="empty-state" id="emptyState" style="display:none">No enquiries yet.</div>
     </main>
   </div>
@@ -35,26 +54,112 @@
     AdminAuth.requireAuth(["SUPER_ADMIN", "STAFF"]);
     AdminAuth.renderSidebar("enquiries.html");
 
-    async function loadEnquiries() {
-      const enquiries = await AdminAuth.authFetch("/api/enquiries");
-      document.getElementById("emptyState").style.display = enquiries.length ? "none" : "block";
-      document.getElementById("rows").innerHTML = enquiries.map((e) => `
-        <tr>
-          <td>${e.name}<br><span style="color:var(--text-muted); font-size:0.78rem;">${e.email}${e.phone ? " · " + e.phone : ""}</span></td>
-          <td style="max-width:320px;">${e.message}</td>
-          <td>${AdminAuth.formatDate(e.createdAt)}</td>
-          <td>${e.status === "NEW" ? '<span class="badge badge-pending">New</span>' : '<span class="badge badge-confirmed">Responded</span>'}</td>
-          <td>${e.status === "NEW" ? `<button class="btn btn-small" onclick="markResponded('${e.id}')">Mark Responded</button>` : "—"}</td>
-        </tr>
-      `).join("");
+    const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    let canDiscard = false;
+    let openComposer = null; // id of the enquiry whose reply box is open
+    let draft = "";
+
+    function notice(kind, text) {
+      document.getElementById("notice").innerHTML = text ? `<div class="notice ${kind}">${esc(text)}</div>` : "";
     }
 
-    window.markResponded = async (id) => {
-      await AdminAuth.authFetch(`/api/enquiries/${id}/status`, { method: "PATCH", body: JSON.stringify({ status: "RESPONDED" }) });
-      loadEnquiries();
-    };
+    function emailBadge(m) {
+      if (m.emailStatus === "SENT") return '<span class="badge badge-confirmed">Emailed</span>';
+      if (m.emailStatus === "PENDING") return '<span class="badge badge-pending">Sending</span>';
+      const label = m.emailStatus === "SKIPPED" ? "Not emailed" : "Email failed";
+      return `<span class="badge badge-declined" title="${esc(m.emailError || "")}">${label}</span>`;
+    }
 
-    loadEnquiries();
+    function messageHtml(m) {
+      if (m.kind === "reply") {
+        return `<div class="msg reply${m.emailStatus === "SENT" ? "" : " notsent"}">
+          <div class="msg-top"><span>Reply from ${esc(m.by)} &middot; ${esc(AdminAuth.formatDateTime(m.at))}</span>${emailBadge(m)}</div>
+          <div class="msg-text">${esc(m.text)}</div>
+          ${m.emailStatus !== "SENT" && m.emailError ? `<div class="msg-top" style="margin-top:0.4rem;color:var(--danger)">${esc(m.emailError)}</div>` : ""}
+        </div>`;
+      }
+      const isOpen = openComposer === m.id;
+      return `<div class="msg">
+        <div class="msg-top"><span>${esc(AdminAuth.formatDateTime(m.at))}${m.phone ? " &middot; " + esc(m.phone) : ""}</span>
+          ${m.status === "NEW" ? '<span class="badge badge-pending">New</span>' : '<span class="badge badge-confirmed">Responded</span>'}</div>
+        <div class="msg-text">${esc(m.text)}</div>
+        <div class="msg-actions">
+          <button class="btn btn-small" data-respond="${esc(m.id)}" aria-expanded="${isOpen}">Respond</button>
+          ${m.status === "NEW" ? `<button class="btn btn-small btn-outline" data-mark="${esc(m.id)}">Mark Responded</button>` : ""}
+          <button class="btn btn-small btn-danger" data-discard="${esc(m.id)}" ${canDiscard ? "" : 'disabled aria-disabled="true" title="Only the Super Admin can discard an enquiry"'}>Discard</button>
+        </div>
+        ${isOpen ? `<div class="composer">
+          <label for="reply-${esc(m.id)}" style="font-size:0.8rem;color:var(--text-muted)">Your reply (emailed to the address they gave)</label>
+          <textarea id="reply-${esc(m.id)}" maxlength="5000">${esc(draft)}</textarea>
+          <div class="row"><button class="btn btn-small" data-send="${esc(m.id)}">Send reply</button>
+            <button class="btn btn-small btn-outline" data-cancel="1">Cancel</button></div></div>` : ""}
+      </div>`;
+    }
+
+    function threadHtml(t) {
+      return `<section class="thread${t.needsReply ? " waiting" : ""}">
+        <div class="thread-head">
+          <div><span class="who">${esc(t.name)}</span> <span class="meta">${esc(t.email)}${t.phone ? " &middot; " + esc(t.phone) : ""}</span></div>
+          <div>${t.needsReply ? '<span class="badge badge-pending">Waiting for a reply</span> ' : ""}<span class="meta">${t.messageCount} ${t.messageCount === 1 ? "message" : "messages"}</span></div>
+        </div>
+        ${t.messages.map(messageHtml).join("")}
+      </section>`;
+    }
+
+    async function load() {
+      try {
+        const d = await AdminAuth.authFetch("/api/enquiries/threads");
+        canDiscard = d.canDiscard;
+        document.getElementById("emptyState").style.display = d.threads.length ? "none" : "block";
+        document.getElementById("threads").innerHTML = d.threads.map(threadHtml).join("");
+      } catch (e) {
+        notice("err", "We could not load the enquiries. " + e.message);
+      }
+    }
+
+    document.addEventListener("click", async (ev) => {
+      const b = ev.target.closest("button");
+      if (!b) return;
+      if (b.dataset.respond) {
+        const ta = document.querySelector(".composer textarea");
+        if (ta) draft = ta.value;
+        openComposer = openComposer === b.dataset.respond ? null : b.dataset.respond;
+        if (!openComposer) draft = "";
+        notice("", "");
+        await load();
+        const t = document.querySelector(".composer textarea"); if (t) t.focus();
+      } else if (b.dataset.cancel) {
+        openComposer = null; draft = ""; await load();
+      } else if (b.dataset.send) {
+        const ta = document.getElementById("reply-" + b.dataset.send);
+        draft = ta.value;
+        if (!draft.trim()) { notice("err", "Please write a reply before sending."); return; }
+        b.disabled = true; b.textContent = "Sending...";
+        try {
+          const r = await AdminAuth.authFetch(`/api/enquiries/${encodeURIComponent(b.dataset.send)}/reply`, { method: "POST", body: JSON.stringify({ message: draft }) });
+          notice(r.email.status === "SENT" ? "ok" : r.email.status === "SKIPPED" ? "warn" : "err", r.email.message);
+          openComposer = null; draft = "";
+          await load();
+        } catch (e) {
+          notice("err", "Your reply was not sent. " + e.message);
+          b.disabled = false; b.textContent = "Send reply";
+        }
+      } else if (b.dataset.mark) {
+        try {
+          await AdminAuth.authFetch(`/api/enquiries/${encodeURIComponent(b.dataset.mark)}/status`, { method: "PATCH", body: JSON.stringify({ status: "RESPONDED" }) });
+          notice("", ""); await load();
+        } catch (e) { notice("err", e.message); }
+      } else if (b.dataset.discard) {
+        if (b.disabled) return;
+        if (!confirm("Discard this enquiry? It and any replies to it will be deleted. This cannot be undone.")) return;
+        try {
+          await AdminAuth.authFetch(`/api/enquiries/${encodeURIComponent(b.dataset.discard)}`, { method: "DELETE" });
+          notice("ok", "The enquiry was discarded."); await load();
+        } catch (e) { notice("err", "The enquiry was not discarded. " + e.message); }
+      }
+    });
+
+    load();
   </script>
 </body>
 </html>

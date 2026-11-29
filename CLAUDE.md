@@ -766,3 +766,32 @@ Source: the client's spec. Logic in `src/lib/autoAssign.js` (`pickSpecialist`), 
 - `POST /api/account/register` answers 400 "Please complete these details: ..." naming any missing required detail (gender,
   nationality, address, emergency contact name, relationship, phone). These columns are required in the database, so before
   this a request without them was a 500. The register form already requires all six. Test: `test/clientProfilePassword.test.js`.
+
+## Enquiry replies, threads and dashboard charts (added 2026-11-29, branch `enquiries-and-charts`)
+- **Respond** (`POST /api/enquiries/:id/reply {message}`, Super Admin and Staff, max 5000 characters). The reply is saved first
+  (`EnquiryReply`: text, `sentByName` copy, `emailStatus` PENDING then SENT, FAILED or SKIPPED, `emailError`), then emailed to the
+  address the enquirer gave through `sendEmail` (type `ENQUIRY_REPLY`, in the Email Log filter), using `enquiryReplyEmail` in
+  `emailTemplates.js` (same layout and clinic block, the original message quoted, everything escaped). Reply-To is `MAIL_REPLY_TO`
+  (already set on the VPS; if it is empty there is no Reply-To). The response always says how the email went and the page shows it:
+  a failed or skipped send is shown in red or amber and kept on the reply, never hidden. The enquiry becomes Responded only when the
+  email was SENT, so an unsent reply leaves the thread flagged. There is no resend button: staff write the reply again.
+- **Discard** (`DELETE /api/enquiries/:id`) is Super Admin only (Staff get 403); the page shows Staff a disabled button, and asks
+  for confirmation. It deletes the enquiry and its replies. The existing "Mark Responded" button and `PATCH /:id/status` are unchanged.
+- **Threads.** `GET /api/enquiries/threads` (Super Admin and Staff) groups enquiries by sender email (lower-cased and trimmed) with
+  our replies in time order (`src/lib/enquiryThreads.js`, pure). A thread is flagged "Waiting for a reply" when any of its
+  enquiries is still NEW; flagged threads sort first, then most recent activity. Nothing extra is stored at intake: a new
+  website-form message joins the thread because the grouping is done at read time, so older enquiries are grouped too.
+  `GET /api/enquiries` (flat list) is unchanged. The page now escapes every value (it used to insert the public form's text as raw HTML).
+- **Not built: reading replies sent straight to info@.** That would need inbound email handling: either a provider inbound-parse
+  address (for Brevo, a subdomain whose MX points at Brevo plus a webhook route that checks a secret) or polling the info@ mailbox
+  over IMAP (needs its credentials and where it is hosted), then matching the sender to a thread, stripping quoted text, ignoring
+  duplicates and auto-replies, and a Reply-To that points at the inbound address.
+- **Dashboard charts** (`GET /api/dashboard/charts`, Super Admin and Staff, identical response, counts and specialist names only,
+  no money). Window: the last 12 clinic weeks (Monday to Sunday, Central Time) by appointment time, `weekStarts()` in
+  `clinicTime.js`. `src/lib/dashboardCharts.js` builds: bar = bookings per specialist (declined and cancelled left out, more than
+  8 rows fold into "Others"); line = bookings per week; pie = status split of all requests; histogram 1 = appointments by start
+  hour (Central, 9 AM to 6 PM at least); histogram 2 = days between the request being sent and the appointment (2-day bins,
+  "14+" last). Drawn as plain SVG by `public/admin/dashboard-charts.js` (no library, no outside requests, a text description on
+  each chart, empty states). Everything already on the dashboard is unchanged. The chart load has its own error handling.
+- Migration `20261206090000_enquiry_replies` (additive: table `EnquiryReply`, index on `Enquiry.email`).
+  Tests: `test/enquiries.test.js`, `test/dashboardCharts.test.js` (`fakePrisma` gained `enquiry` and `enquiryReply`).
