@@ -799,15 +799,23 @@ Source: the client's spec. Logic in `src/lib/autoAssign.js` (`pickSpecialist`), 
 ## Payments: deposits, refunds, coupons, membership auto-activation (added 2026-11-29, branch `payments-core`)
 Source: the client's answers. **PayPal Checkout (Orders v2) only** (PayPal account, debit or credit card, paid on PayPal's own page, so card
 data never reaches this server). USD. No Stripe. No tax lines anywhere (the client does tax in their own books).
-- **Do not put `landing_page` in the order's `application_context` (learned the hard way, 2026-12-01).** Commit `e16692f` added
-  `landing_page: "GUEST_CHECKOUT"` to `createOrder` to put PayPal's card form before its login box. The live PayPal account rejected
-  **every** order from the moment it deployed: deposits worked 4/4 before the 2026-11-29 21:17 restart and failed 3/3 after it, each one
-  surfacing to the client as "We could not start the payment. Please try again in a moment." The field is reverted. The buyer still gets the
-  card option, they just pick it on PayPal's page. If guest card checkout is wanted again, use `payment_source.paypal.experience_context`
-  (the supported v2 shape; order-level `application_context` is deprecated) and prove it with a live create-only order first.
-  Second lesson: `createOrder` used to throw a fixed string, so PayPal's status, error name and reason were discarded and the live failure
-  could not be diagnosed from the log at all. It now throws through `problem(r, ...)` like `captureOrder` and `refundCapture`, carrying
-  PayPal's HTTP status, error name, `debug_id` and detail. Never log credentials or the access token; the response body holds neither.
+- **The order's experience context goes under `payment_source.paypal.experience_context`, never in `application_context`
+  (learned the hard way, 2026-12-01).** Commit `e16692f` put `landing_page: "GUEST_CHECKOUT"` into the order-level
+  `application_context` to show PayPal's card form before its login box. Live PayPal rejects that field there outright:
+  `400 INVALID_REQUEST`, `/application_context/landing_page`, `INVALID_PARAMETER_VALUE`. **Every** order failed from the moment it
+  deployed: deposits worked 4/4 before the 2026-11-29 21:17 restart and failed 3/3 after it, each surfacing to the client as "We could
+  not start the payment. Please try again in a moment." Order-level `application_context` is deprecated in Orders v2 anyway. Verified
+  against `api-m.paypal.com` with create-only orders on 2026-12-01: the same `landing_page` under
+  `payment_source.paypal.experience_context` is **accepted**, with or without it. Note that shape answers **HTTP 200 with a
+  `payer-action` link**, not 201 with `approve`, so `createOrder` accepts either rel. Before changing this body again, prove it with a
+  live create-only order (create only, never approve or capture): the unapproved order just expires.
+- **Second lesson from the same outage: `createOrder` must surface PayPal's reason.** It used to throw a fixed string, so PayPal's
+  status, error name and detail were discarded and a total outage looked like one anonymous log line. It now throws through
+  `problem(r, ...)`, like `captureOrder` and `refundCapture` already did, carrying PayPal's HTTP status, error name, `debug_id` and
+  detail. The response body holds no credentials and no access token, so nothing secret is logged, and the client-facing 502 message is
+  unchanged. The PayPal mock in `test/helpers/payHarness.js` used to return 201 + `approve` unconditionally, which is why no test could
+  catch `e16692f`; it now mirrors the live 200 + `payer-action`, and `test/payments.test.js` covers a non-2xx rejection and a 2xx
+  response with no usable link.
 - **The switch.** `PAYMENTS_ENABLED` is OFF unless it is exactly `true` (`paymentsEnabled()` in `src/lib/paymentRules.js`). Off means the site
   behaves as before payments existed: no deposit, `POST /api/bookings` works as it did, no online cancelling, coupons are not applied,
   memberships are bought as pending requests and activated by hand with "Mark paid and activate". It also needs `PAYPAL_CLIENT_ID`,

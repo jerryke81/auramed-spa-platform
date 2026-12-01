@@ -71,26 +71,29 @@ test("amounts sent by the browser are ignored", async () => {
   assert.equal(db.payment[0].amountCents, 3000);
 });
 
-test("the PayPal order sends the known-good application_context: no landing_page, nothing else changed", async () => {
+test("guest card checkout is asked for under payment_source.paypal.experience_context, never in application_context", async () => {
   reset();
   const r = await call("POST", "/api/payments/deposit/start", { token: CLIENT(), body: requestBody() });
   assert.equal(r.status, 201);
   const create = pp.calls.find((c) => c.method === "POST" && c.path === "/v2/checkout/orders");
   assert.ok(create, "an order was created");
-  // The whole context, so a stray field or a lost one fails here. landing_page GUEST_CHECKOUT made the live
-  // account reject every order, so its absence is the thing under test.
-  assert.deepEqual(create.body.application_context, {
+  // Live PayPal answers 400 INVALID_PARAMETER_VALUE for landing_page inside application_context (commit
+  // e16692f took the whole checkout down that way), and accepts it here. So both halves are asserted:
+  // the deprecated block is absent, and the whole experience_context is pinned so a stray or lost field fails.
+  assert.equal(create.body.application_context, undefined, "the deprecated application_context is not sent");
+  assert.deepEqual(create.body.payment_source.paypal.experience_context, {
     return_url: "https://site.example.test/api/payments/deposit/return",
     cancel_url: "https://site.example.test/api/payments/deposit/cancel",
+    landing_page: "GUEST_CHECKOUT",
     user_action: "PAY_NOW",
     shipping_preference: "NO_SHIPPING",
   });
-  assert.equal(create.body.application_context.landing_page, undefined, "no landing_page is asked for");
-  // Unchanged: intent, the amount and the custom id.
+  // Unchanged by the guest-checkout switch: intent, the amount and the custom id.
   assert.equal(create.body.intent, "CAPTURE");
   assert.deepEqual(create.body.purchase_units[0].amount, { currency_code: "USD", value: "30.00" });
   assert.equal(create.body.purchase_units[0].custom_id, db.payment[0].id);
-  assert.equal(create.body.payment_source, undefined, "no payment_source: the buyer still chooses on PayPal's page");
+  // This shape returns "payer-action" rather than "approve". Both are accepted, and the client still gets a link.
+  assert.match(r.json.approvalUrl, /^https:\/\//);
 });
 
 // Without this, every PayPal rejection looked identical in the log and the reason was lost.

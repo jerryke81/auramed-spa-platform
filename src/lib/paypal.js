@@ -54,10 +54,21 @@ async function createOrder({ amountCents, description, customId, returnUrl, canc
       description: String(description || "AuraMed").slice(0, 120),
       amount: { currency_code: "USD", value: usd(amountCents) },
     }],
-    // user_action PAY_NOW keeps the final button "Pay Now". No landing_page: asking for GUEST_CHECKOUT here
-    // made the live account reject every order (see the Payments section of CLAUDE.md), so the buyer picks
-    // card or PayPal account on PayPal's own page, as they did before.
-    application_context: { return_url: returnUrl, cancel_url: cancelUrl, user_action: "PAY_NOW", shipping_preference: "NO_SHIPPING" },
+    // The experience context goes under payment_source.paypal, which is the supported Orders v2 shape.
+    // Order-level application_context is deprecated and live PayPal rejects landing_page GUEST_CHECKOUT in it
+    // outright (400 INVALID_PARAMETER_VALUE on /application_context/landing_page, see CLAUDE.md). Here it is
+    // accepted: landing_page GUEST_CHECKOUT puts the card form first, so a buyer with no PayPal account sees
+    // "Pay with Debit or Credit Card" rather than the login box, and user_action PAY_NOW keeps the final
+    // button "Pay Now". This shape answers 200 with a "payer-action" link rather than 201 with "approve",
+    // which is why the link lookup below accepts either.
+    payment_source: {
+      paypal: {
+        experience_context: {
+          return_url: returnUrl, cancel_url: cancelUrl,
+          landing_page: "GUEST_CHECKOUT", user_action: "PAY_NOW", shipping_preference: "NO_SHIPPING",
+        },
+      },
+    },
   }, requestId);
   const link = (r.data.links || []).find((l) => l.rel === "approve" || l.rel === "payer-action");
   // Carry PayPal's own words so a rejected order is diagnosable from the log. Everything here comes from the

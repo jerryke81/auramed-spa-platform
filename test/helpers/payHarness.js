@@ -82,7 +82,10 @@ global.fetch = async (url, opts = {}) => {
     const id = "ORD-" + (++pp.seq);
     const unit = body.purchase_units[0];
     pp.orders.set(id, { amount: unit.amount.value, currency: unit.amount.currency_code, customId: unit.custom_id, requestId });
-    return reply({ id, status: "CREATED", links: [{ rel: "approve", href: "https://paypal.test/approve/" + id }] }, true, 201);
+    // Mirrors live PayPal for the payment_source.paypal.experience_context shape we send: HTTP 200 with a
+    // "payer-action" link, not 201 with "approve". Verified against api-m.paypal.com on 2026-12-01.
+    // (test/clientMember.test.js keeps its own mock returning "approve", so both rels stay covered.)
+    return reply({ id, status: "PAYER_ACTION_REQUIRED", links: [{ rel: "payer-action", href: "https://paypal.test/approve/" + id }] }, true, 200);
   }
   let m = /^\/v2\/checkout\/orders\/([^/]+)\/capture$/.exec(path);
   if (m) {
