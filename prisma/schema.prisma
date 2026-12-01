@@ -121,7 +121,10 @@ model Member {
   middleName                    String?
   lastName                      String
   gender                        String
-  dob                           DateTime
+  // Nullable since the 2026-12-01 client import: an imported customer often has no birthdate
+  // on file, and inventing one for a patient record is not an option. Self-registration still
+  // requires it, enforced by POST /api/account/register.
+  dob                           DateTime?
   nationality                   String
   profilePhotoUrl               String?
   mobile                        String
@@ -137,6 +140,9 @@ model Member {
   marketingOptIn                Boolean
   agreedToTerms                 Boolean
   loyaltyPoints                 Int      @default(0)
+  // True for an account the clinic created for the client (the import), so the portal makes them
+  // choose their own password before anything else. Cleared by POST /api/account/password.
+  mustChangePassword            Boolean  @default(false)
   createdAt                     DateTime @default(now())
 
   bookings            Booking[]

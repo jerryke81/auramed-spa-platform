@@ -98,13 +98,15 @@ router.post("/login", async (req, res) => {
   if (!member || !(await bcrypt.compare(password, member.passwordHash))) {
     return res.status(401).json({ error: "That email and password do not match." });
   }
-  res.json({ token: issueToken(member.id) });
+  // mustChangePassword is true for an account the clinic created (the client import). The
+     // portal sends those clients to the change-password page before anything else.
+  res.json({ token: issueToken(member.id), mustChangePassword: member.mustChangePassword === true });
 });
 
 async function loadSelf(memberId) {
   const member = await prisma.member.findUnique({
     where: { id: memberId },
-    select: { id: true, firstName: true, lastName: true, email: true, mobile: true, loyaltyPoints: true },
+    select: { id: true, firstName: true, lastName: true, email: true, mobile: true, loyaltyPoints: true, mustChangePassword: true },
   });
   if (!member) return null;
   const [memberships, bookings] = await Promise.all([
@@ -173,7 +175,12 @@ router.post("/password", ...asClient, async (req, res) => {
   if (!(await bcrypt.compare(currentPassword, member.passwordHash))) {
     return res.status(400).json({ error: "Your current password is not correct." });
   }
-  await prisma.member.update({ where: { id: member.id }, data: { passwordHash: await bcrypt.hash(newPassword, 10) } });
+  // Clearing mustChangePassword in the same write is what lets an imported client out of the
+  // change-password page.
+  await prisma.member.update({
+    where: { id: member.id },
+    data: { passwordHash: await bcrypt.hash(newPassword, 10), mustChangePassword: false },
+  });
   res.json({ ok: true });
 });
 

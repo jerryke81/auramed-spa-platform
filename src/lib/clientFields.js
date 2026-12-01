@@ -53,6 +53,9 @@ function selfView(member, memberships, bookings) {
     email: member.email,
     mobile: member.mobile,
     loyaltyPoints: member.loyaltyPoints,
+    // The portal reads this on every page: an imported client must choose their own password
+    // before they can use the account.
+    mustChangePassword: member.mustChangePassword === true,
     membership: membershipView(summarize(memberships)),
     bookings: (bookings || []).map(ownBookingView),
   };
