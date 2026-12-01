@@ -98,9 +98,9 @@ test("phone numbers match across formats", () => {
 test("Clients panel: Super Admin full view and delete; Staff and Specialists read-only with limited fields", async () => {
   reset();
   db.membership.push(
-    { id: "m1", memberId: "c1", tier: "VIP", months: 3, priceUsd: 60, status: "ACTIVE", startsAt: new Date(Date.now() - 5 * DAY), expiresAt: new Date(Date.now() + 40 * DAY), createdAt: new Date() },
-    { id: "m2", memberId: "c2", tier: "PREMIUM", months: 1, priceUsd: 25, status: "PENDING", createdAt: new Date() },
-    { id: "m3", memberId: "c3", tier: "PREMIUM", months: 1, priceUsd: 25, status: "ACTIVE", startsAt: new Date(Date.now() - 60 * DAY), expiresAt: new Date(Date.now() - 20 * DAY), createdAt: new Date() },
+    { id: "m1", memberId: "c1", tier: "GLOW RITUAL", months: 3, priceUsd: 60, status: "ACTIVE", startsAt: new Date(Date.now() - 5 * DAY), expiresAt: new Date(Date.now() + 40 * DAY), createdAt: new Date() },
+    { id: "m2", memberId: "c2", tier: "BOTANICAL BALANCE", months: 1, priceUsd: 25, status: "PENDING", createdAt: new Date() },
+    { id: "m3", memberId: "c3", tier: "BOTANICAL BALANCE", months: 1, priceUsd: 25, status: "ACTIVE", startsAt: new Date(Date.now() - 60 * DAY), expiresAt: new Date(Date.now() - 20 * DAY), createdAt: new Date() },
   );
   const full = await call("GET", "/api/clients", { token: SUPER() });
   assert.equal(full.status, 200);
@@ -112,7 +112,7 @@ test("Clients panel: Super Admin full view and delete; Staff and Specialists rea
     assert.equal(r.json.length, 3);
     for (const row of r.json) assert.deepEqual(Object.keys(row).sort(), ["email", "id", "marketingUnsubscribed", "name", "phone", "status", "tier"], who);
     const byName = Object.fromEntries(r.json.map((x) => [x.name, x]));
-    assert.deepEqual([byName["Amina Otieno"].status, byName["Amina Otieno"].tier], ["MEMBER", "VIP"]);
+    assert.deepEqual([byName["Amina Otieno"].status, byName["Amina Otieno"].tier], ["MEMBER", "GLOW RITUAL"]);
     assert.deepEqual([byName["Ben Kamau"].status, byName["Ben Kamau"].tier], ["CLIENT", null]); // a pending purchase is not a member yet
     assert.deepEqual([byName["Cy Mwangi"].status, byName["Cy Mwangi"].tier], ["CLIENT", null]); // expired: a client again
     assert.equal(byName["Amina Otieno"].phone, "(913) 555-0101");

@@ -164,6 +164,7 @@
       if (m.state === "ACTIVE") {
         return `<p><span class="badge member">MEMBER</span></p>
           <p class="tier-name" style="margin-top:0.5rem;">${esc(m.tier)}</p>
+          ${m.tierRetired ? `<p class="muted" style="font-size:0.8rem;">No longer sold. Yours runs to the end of its term.</p>` : ""}
           <div class="info-row"><span class="info-label">Member until</span><span>${MemberAuth.formatDate(m.expiresAt)}</span></div>
           <div class="info-row"><span class="info-label">Days left</span><span>${m.daysLeft}</span></div>
           ${privileges ? `<p class="muted" style="margin-top:0.85rem;">Your privileges</p><p class="priv-text">${esc(privileges)}</p>` : ""}

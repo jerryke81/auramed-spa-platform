@@ -2,7 +2,7 @@
 const express = require("express");
 const prisma = require("../lib/prisma");
 const { requireAuth, requireRole } = require("../middleware/auth");
-const { TIERS, DURATIONS, EXPIRED_RECENTLY_DAYS, addDays, stateOf, parsePrice } = require("../lib/membership");
+const { TIERS, DURATIONS, EXPIRED_RECENTLY_DAYS, MONTHLY_USD, RETIRED_TIERS, addDays, stateOf, parsePrice } = require("../lib/membership");
 const { memberRow, pendingRow, auditView } = require("../lib/clientFields");
 const svc = require("../lib/membershipService");
 
@@ -17,10 +17,17 @@ const actorOf = (req) => ({ type: "ADMIN", id: req.user.sub });
 // GET /api/memberships/fees
 router.get("/fees", requireAuth, SUPER, async (req, res) => {
   const [fees, tiers] = await Promise.all([prisma.membershipFee.findMany(), prisma.membershipTier.findMany()]);
+  // Retired packages are listed separately, and only while someone is still on one, so the
+  // Super Admin can see what an existing member was promised without being able to sell it.
+  const held = await prisma.membership.findMany({ where: { tier: { in: RETIRED_TIERS } }, select: { tier: true } });
+  const stillHeld = RETIRED_TIERS.filter((t) => held.some((h) => h.tier === t));
   res.json({
-    tiers: TIERS, durations: DURATIONS,
+    tiers: TIERS, durations: DURATIONS, monthlyUsd: MONTHLY_USD,
+    retiredTiers: stillHeld,
     fees: fees.map((f) => ({ tier: f.tier, months: f.months, priceUsd: Number(f.priceUsd).toFixed(2) })),
-    privileges: Object.fromEntries(TIERS.map((t) => [t, (tiers.find((x) => x.tier === t) || {}).privileges || ""])),
+    privileges: Object.fromEntries(
+      [...TIERS, ...stillHeld].map((t) => [t, (tiers.find((x) => x.tier === t) || {}).privileges || ""])
+    ),
   });
 });
 
@@ -39,7 +46,7 @@ router.put("/fees", requireAuth, SUPER, async (req, res) => {
       create: { tier: f.tier, months: Number(f.months), priceUsd: price },
     }));
   }
-  for (const tier of TIERS) {
+  for (const tier of [...TIERS, ...RETIRED_TIERS]) {
     if (privileges[tier] === undefined) continue;
     if (typeof privileges[tier] !== "string" || privileges[tier].length > 5000) {
       return res.status(400).json({ error: `The ${tier} privileges text must be under 5000 characters.` });

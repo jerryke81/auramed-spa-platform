@@ -20,7 +20,7 @@
 
     <div class="card">
       <h2 id="chooseTitle">Choose a package</h2>
-      <p class="muted" style="margin-bottom:1.25rem;">Pick a package and how long you would like it for. Your price is shown before you confirm.</p>
+      <p class="muted" style="margin-bottom:1.25rem;">Each package is charged monthly. Pick one and how long you would like it for, and your price is shown before you confirm.</p>
       <div id="plans"></div>
       <p id="blocked" class="msg note" style="display:none;"></p>
       <div style="margin-top:1rem;">
@@ -48,10 +48,14 @@
     function statusHtml(m) {
       if (m.state === "ACTIVE") {
         const plan = data.plans.find((p) => p.tier === m.tier);
+        const retired = m.tierRetired
+          ? `<p class="msg note" style="margin-top:0.75rem;">This package is no longer one we sell. Your membership runs to the end of its term with everything it includes. When it ends you can choose one of our packages${m.tierSuccessor ? `, such as ${esc(m.tierSuccessor)}` : ""}.</p>`
+          : "";
         return `<h2>Your membership</h2>
           <p><span class="badge member">${esc(m.tier)} MEMBER</span></p>
           <div class="info-row"><span class="info-label">Member until</span><span>${MemberAuth.formatDate(m.expiresAt)}</span></div>
           <div class="info-row"><span class="info-label">Days left</span><span>${m.daysLeft}</span></div>
+          ${retired}
           <h2 style="margin-top:1.25rem;">Your privileges</h2>
           <p class="muted" style="white-space:pre-wrap;">${plan && plan.privileges ? esc(plan.privileges) : "Your privileges will be listed here soon."}</p>`;
       }
@@ -69,9 +73,10 @@
       const m = data.membership;
       $("statusCard").innerHTML = statusHtml(m);
       $("chooseTitle").textContent = m.state === "ACTIVE" ? "Renew your membership" : "Choose a package";
-      $("plans").innerHTML = data.plans.map((p) => `
+      $("plans").innerHTML = data.plans.filter((p) => p.onSale !== false).map((p) => `
         <div class="plan">
           <h3>${esc(p.tier)}</h3>
+          ${p.monthlyUsd ? `<p class="muted" style="margin:0.15rem 0 0.6rem;">$${p.monthlyUsd.toFixed(2)} a month</p>` : ""}
           ${p.privileges ? `<div class="priv">${esc(p.privileges)}</div>` : ""}
           <div class="durations">
             ${p.prices.map((d) => d.priceUsd == null ? "" : `
@@ -93,7 +98,10 @@
         });
       });
       const blocked = $("blocked");
-      if (m.state === "ACTIVE") {
+      if (m.state === "ACTIVE" && m.tierRetired) {
+        blocked.textContent = `${m.tier} is no longer sold, so it cannot be renewed. Your membership runs until ${MemberAuth.formatDate(m.expiresAt)}, and you can choose one of the packages above once it ends.`;
+        blocked.style.display = "block";
+      } else if (m.state === "ACTIVE") {
         blocked.textContent = `You can renew ${m.tier} now and the time is added after your current end date. To switch to another package, choose it once your current one ends.`;
         blocked.style.display = "block";
       } else blocked.style.display = "none";

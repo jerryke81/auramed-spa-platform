@@ -11,9 +11,9 @@ test.after(H.close);
 const DAY = 86400e3;
 function seed(opts) {
   reset(opts);
-  for (const tier of ["PREMIUM", "VIP"]) for (const [months, price] of [[1, "25.00"], [3, "60.00"], [12, "180.00"]]) db.membershipFee.push({ id: `f-${tier}-${months}`, tier, months, priceUsd: price });
+  for (const tier of ["BOTANICAL BALANCE", "GLOW RITUAL"]) for (const [months, price] of [[1, "25.00"], [3, "60.00"], [12, "180.00"]]) db.membershipFee.push({ id: `f-${tier}-${months}`, tier, months, priceUsd: price });
 }
-const buy = (tier = "PREMIUM", months = 3, token = CLIENT()) => call("POST", "/api/account/membership/purchase", { token, body: { tier, months } });
+const buy = (tier = "BOTANICAL BALANCE", months = 3, token = CLIENT()) => call("POST", "/api/account/membership/purchase", { token, body: { tier, months } });
 const orderOf = (m) => m.paymentRef;
 const ret = (ref) => call("GET", "/api/account/membership/paypal/return?token=" + ref);
 
@@ -51,7 +51,7 @@ test("paying activates the membership automatically, records the payment, and te
   assert.equal(db.notice.length, 1);
   const n = db.notice[0];
   assert.deepEqual([n.kind, n.audience, n.title], ["MEMBERSHIP_PAID", "ADMINS", "New membership"]);
-  assert.match(n.body, /Amina Otieno, PREMIUM, 3 months\. Active until \d\d\/\d\d\/\d{4}\./);
+  assert.match(n.body, /Amina Otieno, BOTANICAL BALANCE, 3 months\. Active until \d\d\/\d\d\/\d{4}\./);
   assert.ok(!/\$|\b60\b/.test(n.body), "no money in a notice");
 
   // the emails: one each to the Super Admin and the Staff login
@@ -61,7 +61,7 @@ test("paying activates the membership automatically, records the payment, and te
   for (const e of mails) {
     assert.equal(e.subject, "A new membership has been purchased");
     assert.match(e.htmlContent, /Amina Otieno/);
-    assert.match(e.htmlContent, /PREMIUM, 3 months/);
+    assert.match(e.htmlContent, /BOTANICAL BALANCE, 3 months/);
     assert.ok(!/\$\d/.test(e.htmlContent), "no amounts in the email either");
   }
 });
@@ -106,8 +106,8 @@ test("the amount is checked: a capture for the wrong amount activates nothing an
 test("a same-tier renewal starts when the running membership ends, and the notice says renewed", async () => {
   seed();
   const ends = new Date(Date.now() + 30 * DAY);
-  db.membership.push({ id: "m0", memberId: "c1", tier: "PREMIUM", months: 3, priceUsd: "60.00", status: "ACTIVE", startsAt: new Date(Date.now() - 60 * DAY), expiresAt: ends, paymentMethod: "MANUAL" });
-  await buy("PREMIUM", 1);
+  db.membership.push({ id: "m0", memberId: "c1", tier: "BOTANICAL BALANCE", months: 3, priceUsd: "60.00", status: "ACTIVE", startsAt: new Date(Date.now() - 60 * DAY), expiresAt: ends, paymentMethod: "MANUAL" });
+  await buy("BOTANICAL BALANCE", 1);
   await ret("ORD-1");
   const renewal = db.membership.find((m) => m.id !== "m0");
   assert.equal(renewal.status, "ACTIVE");
@@ -120,12 +120,12 @@ test("a same-tier renewal starts when the running membership ends, and the notic
 
 test("a different tier is refused while one is running, both when buying and when an old checkout is paid late", async () => {
   seed();
-  db.membership.push({ id: "m0", memberId: "c1", tier: "PREMIUM", months: 3, priceUsd: "60.00", status: "ACTIVE", startsAt: new Date(Date.now() - DAY), expiresAt: new Date(Date.now() + 60 * DAY), paymentMethod: "MANUAL" });
-  const refused = await buy("VIP", 3);
+  db.membership.push({ id: "m0", memberId: "c1", tier: "BOTANICAL BALANCE", months: 3, priceUsd: "60.00", status: "ACTIVE", startsAt: new Date(Date.now() - DAY), expiresAt: new Date(Date.now() + 60 * DAY), paymentMethod: "MANUAL" });
+  const refused = await buy("GLOW RITUAL", 3);
   assert.equal(refused.status, 409);
   assert.equal(pp.orders.size, 0, "no PayPal order is made for it");
-  // an older VIP checkout, started before the PREMIUM membership began, is paid now
-  db.membership.push({ id: "m1", memberId: "c1", tier: "VIP", months: 3, priceUsd: "60.00", status: "PENDING", paymentMethod: "PAYPAL", paymentRef: "ORD-LATE" });
+  // an older GLOW RITUAL checkout, started before the BOTANICAL BALANCE membership began, is paid now
+  db.membership.push({ id: "m1", memberId: "c1", tier: "GLOW RITUAL", months: 3, priceUsd: "60.00", status: "PENDING", paymentMethod: "PAYPAL", paymentRef: "ORD-LATE" });
   pp.orders.set("ORD-LATE", { amount: "60.00", currency: "USD", customId: "m1" });
   const r = await ret("ORD-LATE");
   assert.equal(r.location, "/account/membership.html?paid=0");
