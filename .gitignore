@@ -11,3 +11,8 @@ public/images/team/*
 .DS_Store
 npm-debug.log*
 design/
+
+# Client-supplied source material (logos, PDFs, and a customer database).
+# Never commit: it holds client and patient data. The logos are copied into public/images
+# and the FAQ and terms pages are generated from the PDFs by scripts/build-content-pages.js.
+client-assets/

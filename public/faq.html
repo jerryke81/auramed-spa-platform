@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Frequently Asked Questions | AuraMed Spa &amp; Wellness</title>
+  <meta name="description" content="223 answers about treatments, preparation, recovery, wellness and client policies at AuraMed Spa and Wellness.">
+  <link rel="icon" type="image/png" href="/images/auramed-favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;0,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/site-chrome.css">
+  <link rel="stylesheet" href="/css/site-frame.css">
+  <script src="/js/site-images.js"></script>
+  <style>
+    :root { --doc-green: #1c2b24; --doc-gold: #d4af37; --doc-sand: #f6f3ea; --doc-muted: #6b7a72; --doc-line: #e3e0d6; }
+    .doc-hero { background: var(--doc-green); color: #fff; padding: 9rem 2rem 4rem; text-align: center; }
+    .doc-hero .eyebrow { color: var(--doc-gold); text-transform: uppercase; letter-spacing: 3px; font-size: 0.72rem; font-weight: 600; }
+    /* site-chrome.css sets a dark colour on every h1/h2, so the hero must say white explicitly. */
+    .doc-hero h1 { font-family: 'Playfair Display', serif; font-size: clamp(2.2rem, 5vw, 3.2rem); font-weight: 500; margin: 0.75rem 0 0.5rem; color: #fff; }
+    .doc-hero p { color: rgba(255,255,255,0.72); font-weight: 300; max-width: 640px; margin: 0 auto; line-height: 1.7; }
+    .doc-wrap { max-width: 920px; margin: 0 auto; padding: 3.5rem 1.25rem 5rem; }
+    .doc-wrap h2 { font-family: 'Playfair Display', serif; font-weight: 500; color: var(--doc-green); }
+    .doc-note { background: var(--doc-sand); border-left: 3px solid var(--doc-gold); padding: 1.1rem 1.3rem; margin: 2.5rem 0 0; font-size: 0.92rem; line-height: 1.75; color: var(--doc-green); border-radius: 0 8px 8px 0; }
+    .doc-note strong { display: block; margin-bottom: 0.35rem; }
+    @media (max-width: 700px) { .doc-hero { padding: 7rem 1.25rem 3rem; } .doc-wrap { padding: 2.5rem 1rem 3.5rem; } }
+    .toc { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.4rem; margin: 0 0 3.5rem; }
+    .toc-item { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 0.9rem; border: 1px solid var(--doc-line); border-radius: 8px; text-decoration: none; color: var(--doc-green); font-size: 0.9rem; transition: 0.15s; }
+    .toc-item:hover { border-color: var(--doc-gold); background: var(--doc-sand); }
+    .toc-num { color: var(--doc-gold); font-weight: 600; font-size: 0.78rem; letter-spacing: 1px; }
+    .toc-count { margin-left: auto; color: var(--doc-muted); font-size: 0.78rem; }
+    .faq-category { margin-bottom: 3rem; scroll-margin-top: 110px; }
+    .faq-category h2 { display: flex; align-items: baseline; gap: 0.7rem; font-size: 1.5rem; padding-bottom: 0.8rem; border-bottom: 2px solid var(--doc-gold); margin-bottom: 1.2rem; }
+    .cat-num { color: var(--doc-gold); font-size: 0.85rem; letter-spacing: 2px; font-weight: 600; font-family: 'Inter', sans-serif; }
+    .faq-item { border-bottom: 1px solid var(--doc-line); }
+    .faq-item summary { cursor: pointer; padding: 0.95rem 2rem 0.95rem 0; font-weight: 500; color: var(--doc-green); position: relative; list-style: none; line-height: 1.5; }
+    .faq-item summary::-webkit-details-marker { display: none; }
+    .faq-item summary::after { content: "+"; position: absolute; right: 0.25rem; top: 50%; transform: translateY(-50%); color: var(--doc-gold); font-size: 1.3rem; font-weight: 300; line-height: 1; }
+    .faq-item[open] summary::after { content: "\2212"; }
+    .faq-item summary:hover { color: #0f1a15; }
+    .faq-item summary:focus-visible { outline: 2px solid var(--doc-gold); outline-offset: 3px; border-radius: 4px; }
+    .faq-answer { padding: 0 2rem 1.1rem 0; color: var(--doc-muted); line-height: 1.8; font-weight: 300; }
+    .faq-answer p { margin: 0; }
+    .faq-tools { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-bottom: 2rem; }
+    .faq-tools button { background: none; border: 1px solid var(--doc-line); border-radius: 20px; padding: 0.45rem 1rem; font-family: inherit; font-size: 0.82rem; color: var(--doc-green); cursor: pointer; transition: 0.15s; }
+    .faq-tools button:hover { border-color: var(--doc-gold); background: var(--doc-sand); }
+    #faqSearch { flex: 1 1 240px; min-width: 0; padding: 0.55rem 0.9rem; border: 1px solid var(--doc-line); border-radius: 20px; font-family: inherit; font-size: 0.88rem; color: var(--doc-green); }
+    #faqSearch:focus { outline: none; border-color: var(--doc-gold); }
+    .faq-empty { color: var(--doc-muted); font-style: italic; display: none; }
+  </style>
+</head>
+<body>
+<div id="siteHeader"></div>
+<script src="/js/site-chrome.js"></script>
+
+<section class="doc-hero">
+  <span class="eyebrow">Patient resource center</span>
+  <h1>Frequently Asked Questions</h1>
+  <p>Botanical roots. Clinical expertise. Personalized care. 223 questions across 21 categories, covering treatment selection, preparation, recovery, wellness and client policies.</p>
+</section>
+
+<main class="doc-wrap">
+  <div class="faq-tools">
+    <label for="faqSearch" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Search the questions</label>
+    <input type="search" id="faqSearch" placeholder="Search the questions" autocomplete="off">
+    <button type="button" id="expandAll">Open all</button>
+    <button type="button" id="collapseAll">Close all</button>
+  </div>
+
+  <nav class="toc" aria-label="Categories">
+        <a class="toc-item" href="#about-auramed"><span class="toc-num">01</span>About AuraMed <span class="toc-count">8</span></a>
+        <a class="toc-item" href="#booking-and-appointments"><span class="toc-num">02</span>Booking and appointments <span class="toc-count">11</span></a>
+        <a class="toc-item" href="#facials-and-professional-skincare"><span class="toc-num">03</span>Facials and professional skincare <span class="toc-count">9</span></a>
+        <a class="toc-item" href="#oncology-autoimmune-and-sensitive-skin"><span class="toc-num">04</span>Oncology, autoimmune and sensitive skin <span class="toc-count">8</span></a>
+        <a class="toc-item" href="#botox-and-neuromodulators"><span class="toc-num">05</span>Botox and neuromodulators <span class="toc-count">16</span></a>
+        <a class="toc-item" href="#dermal-fillers"><span class="toc-num">06</span>Dermal fillers <span class="toc-count">14</span></a>
+        <a class="toc-item" href="#sculptra-radiesse-and-collagen-stimulation"><span class="toc-num">07</span>Sculptra, Radiesse and collagen stimulation <span class="toc-count">9</span></a>
+        <a class="toc-item" href="#microneedling-prp-and-skin-rejuvenation"><span class="toc-num">08</span>Microneedling, PRP and skin rejuvenation <span class="toc-count">14</span></a>
+        <a class="toc-item" href="#chemical-peels"><span class="toc-num">09</span>Chemical peels <span class="toc-count">11</span></a>
+        <a class="toc-item" href="#dermaplaning-and-facial-enhancements"><span class="toc-num">10</span>Dermaplaning and facial enhancements <span class="toc-count">11</span></a>
+        <a class="toc-item" href="#hyperpigmentation-and-melasma"><span class="toc-num">11</span>Hyperpigmentation and melasma <span class="toc-count">11</span></a>
+        <a class="toc-item" href="#laser-hair-removal-ipl-and-carbon-peels"><span class="toc-num">12</span>Laser hair removal, IPL and carbon peels <span class="toc-count">10</span></a>
+        <a class="toc-item" href="#medical-weight-management"><span class="toc-num">13</span>Medical weight management <span class="toc-count">18</span></a>
+        <a class="toc-item" href="#menopause-and-hormone-wellness"><span class="toc-num">14</span>Menopause and hormone wellness <span class="toc-count">8</span></a>
+        <a class="toc-item" href="#iv-therapy-and-wellness-injections"><span class="toc-num">15</span>IV therapy and wellness injections <span class="toc-count">8</span></a>
+        <a class="toc-item" href="#o-shot-and-p-shot-sexual-wellness"><span class="toc-num">16</span>O-Shot and P-Shot sexual wellness <span class="toc-count">9</span></a>
+        <a class="toc-item" href="#auramed-organics-skincare"><span class="toc-num">17</span>AuraMed Organics skincare <span class="toc-count">11</span></a>
+        <a class="toc-item" href="#memberships-loyalty-and-gift-certificates"><span class="toc-num">18</span>Memberships, loyalty and gift certificates <span class="toc-count">12</span></a>
+        <a class="toc-item" href="#expectations-safety-and-refunds"><span class="toc-num">19</span>Expectations, safety and refunds <span class="toc-count">11</span></a>
+        <a class="toc-item" href="#complaints-and-customer-service"><span class="toc-num">20</span>Complaints and customer service <span class="toc-count">7</span></a>
+        <a class="toc-item" href="#contact-auramed"><span class="toc-num">21</span>Contact AuraMed <span class="toc-count">7</span></a>
+  </nav>
+
+  <p class="faq-empty" id="faqEmpty">No questions match that search.</p>
+
+      <section class="faq-category" id="about-auramed">
+        <h2><span class="cat-num">01</span>About AuraMed</h2>
+        <div class="faq-items">
+          <details class="faq-item">
+            <summary>What is AuraMed Spa &amp; Wellness?</summary>
+            <div class="faq-answer"><p>A medical aesthetics and wellness practice combining botanical skincare with clinical expertise and personalized care.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What makes AuraMed different?</summary>
+            <div class="faq-answer"><p>Our approach emphasizes individualized treatment, inclusive beauty, skin barrier health and evidence-informed clinical care.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Who founded AuraMed?</summary>
+            <div class="faq-answer"><p>Suzanne Gunn, FNP-BC, a board-certified family nurse practitioner with experience in oncology, community health and medical aesthetics.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Is AuraMed a medical spa or day spa?</summary>
+            <div class="faq-answer"><p>Both professional spa services and medical aesthetic and wellness services are offered, with appropriate clinical assessment and qualified practitioners.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Do you treat all skin tones?</summary>
+            <div class="faq-answer"><p>Yes. Treatment selection considers pigmentation, sensitivity and healing response.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Do you treat men?</summary>
+            <div class="faq-answer"><p>Yes, including facials, acne care, injectables, hair restoration and weight management, subject to eligibility.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Do you treat teenagers?</summary>
+            <div class="faq-answer"><p>Selected age-appropriate skincare services may be available with guardian authorization where required.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Do you offer trauma-informed care?</summary>
+            <div class="faq-answer"><p>We emphasize respectful communication, boundaries and comfort. You may request adjustments or stop treatment at any time.</p></div>
+          </details>
+        </div>
+
+      </section>
+
+      <section class="faq-category" id="booking-and-appointments">
+        <h2><span class="cat-num">02</span>Booking and appointments</h2>
+        <div class="faq-items">
+          <details class="faq-item">
+            <summary>How do I book?</summary>
+            <div class="faq-answer"><p>Visit AuraMedSpaandWellness.com or call 816-705-6199.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Do I need a consultation?</summary>
+            <div class="faq-answer"><p>Medical procedures require appropriate assessment; skincare consultations are recommended when you are unsure what to book.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I have same-day treatment?</summary>
+            <div class="faq-answer"><p>Sometimes, if clinically appropriate, preparation is complete and time is available.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What if I do not know what to book?</summary>
+            <div class="faq-answer"><p>Schedule a consultation to discuss goals, options and budget.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What should I bring?</summary>
+            <div class="faq-answer"><p>Relevant medication information, prior treatment details and applicable voucher confirmation.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Should I arrive without makeup?</summary>
+            <div class="faq-answer"><p>Clean skin is helpful for facial procedures; follow specific preparation instructions.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I bring a companion?</summary>
+            <div class="faq-answer"><p>Contact us beforehand about support persons or interpreters. Room access may be limited for safety and privacy.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What if I am late?</summary>
+            <div class="faq-answer"><p>Contact us promptly. More than ten minutes late may require a shortened visit or rescheduling.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What is the cancellation policy?</summary>
+            <div class="faq-answer"><p>Standard visits require 24 hours&#39; notice; designated extended visits may require 48 hours. Fees are disclosed at booking.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I reschedule a Groupon, ClassPass or voucher booking?</summary>
+            <div class="faq-answer"><p>One cancellation or rescheduling opportunity is permitted where disclosed and allowed by the platform agreement. Further changes follow the original offer terms.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I combine offers?</summary>
+            <div class="faq-answer"><p>No stacking of vouchers, introductory offers, membership discounts, loyalty rewards or promotions unless expressly authorized.</p></div>
+          </details>
+        </div>
+
+      </section>
+
+      <section class="faq-category" id="facials-and-professional-skincare">
+        <h2><span class="cat-num">03</span>Facials and professional skincare</h2>
+        <div class="faq-items">
+          <details class="faq-item">
+            <summary>Which facial is best for me?</summary>
+            <div class="faq-answer"><p>Botanical Glow supports hydration and radiance; Clear &amp; Calm addresses congestion; Anti-Aging Firming focuses on texture and fine lines; Deluxe Radiant HydroFacial combines cleansing, exfoliation and hydration. Oncology &amp; Sensitive Skin, Gentleman&#39;s Detox and Teen Clean are adapted to individual needs.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How often should I get a facial?</summary>
+            <div class="faq-answer"><p>Every four to six weeks may suit many clients; corrective plans vary.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Will I see immediate results?</summary>
+            <div class="faq-answer"><p>Hydration and radiance may improve immediately; acne, pigmentation and texture typically require consistent care.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can facials cause breakouts?</summary>
+            <div class="faq-answer"><p>Temporary irritation or breakouts can occur. Persistent or painful symptoms should be evaluated.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Are extractions painful?</summary>
+            <div class="faq-answer"><p>Mild discomfort is possible; technique is adapted to skin condition.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I wear makeup afterward?</summary>
+            <div class="faq-answer"><p>After gentle facials it may be acceptable; after intensive exfoliation or extractions, wait as advised.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What should I avoid afterward?</summary>
+            <div class="faq-answer"><p>Harsh exfoliants, excessive heat and direct sun while skin is sensitive.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I get a facial while pregnant?</summary>
+            <div class="faq-answer"><p>Selected gentle facials may be suitable with ingredient and device adjustments.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can facials cure acne?</summary>
+            <div class="faq-answer"><p>No. They may support management; persistent acne may need medical evaluation and prescriptions.</p></div>
+          </details>
+        </div>
+
+      </section>
+
+      <section class="faq-category" id="oncology-autoimmune-and-sensitive-skin">
+        <h2><span class="cat-num">04</span>Oncology, autoimmune and sensitive skin</h2>
+        <div class="faq-items">
+          <details class="faq-item">
+            <summary>Can I receive a facial during chemotherapy?</summary>
+            <div class="faq-answer"><p>Possibly, depending on immune status, symptoms, blood counts and oncology recommendations.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What makes oncology-conscious facials different?</summary>
+            <div class="faq-answer"><p>They emphasize comfort, hydration and barrier support rather than aggressive exfoliation.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I receive treatment after radiation?</summary>
+            <div class="faq-answer"><p>Recently irradiated or damaged skin may need to be avoided until healed and cleared.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can you help with cancer-treatment dryness?</summary>
+            <div class="faq-answer"><p>Gentle skincare may improve comfort but does not replace medical management.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Do you treat autoimmune conditions?</summary>
+            <div class="faq-answer"><p>When appropriate; disease activity and medications may affect healing and infection risk.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What if I have lymphedema?</summary>
+            <div class="faq-answer"><p>Disclose it before booking. Specialized treatment requires appropriately trained professionals.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Are natural products allergy-free?</summary>
+            <div class="faq-answer"><p>No. Botanical ingredients can cause irritation or allergy.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>When should I postpone?</summary>
+            <div class="faq-answer"><p>Fever, infection, open wounds, significant irritation, disease flare or treatment complications warrant contacting us.</p></div>
+          </details>
+        </div>
+
+      </section>
+
+      <section class="faq-category" id="botox-and-neuromodulators">
+        <h2><span class="cat-num">05</span>Botox and neuromodulators</h2>
+        <div class="faq-items">
+          <details class="faq-item">
+            <summary>What is Botox?</summary>
+            <div class="faq-answer"><p>A prescription botulinum toxin that temporarily reduces targeted muscle activity to soften selected wrinkles.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What areas can be treated?</summary>
+            <div class="faq-answer"><p>Forehead, frown lines and crow&#39;s feet are common; other uses may be off-label.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>When will I see results?</summary>
+            <div class="faq-answer"><p>Initial changes often occur within days; full cosmetic effects commonly take about two weeks.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How long does it last?</summary>
+            <div class="faq-answer"><p>Often three to four months, with individual variation.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How many units do I need?</summary>
+            <div class="faq-answer"><p>Depends on anatomy, muscle strength, product and goals. Brand units are not interchangeable.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Will I look frozen?</summary>
+            <div class="faq-answer"><p>Treatment can be customized to preserve expression, but results vary.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What is a lip flip?</summary>
+            <div class="faq-answer"><p>Relaxation of selected upper-lip muscles without adding filler volume.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can it help jaw clenching?</summary>
+            <div class="faq-answer"><p>Sometimes used off-label; evaluation is needed to determine the cause of symptoms.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can Botox and fillers be combined?</summary>
+            <div class="faq-answer"><p>Sometimes, after assessment of whether staging is preferable.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Does it hurt?</summary>
+            <div class="faq-answer"><p>Brief pinching or stinging is common.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What should I avoid afterward?</summary>
+            <div class="faq-answer"><p>Avoid rubbing treated areas and follow individualized instructions about exercise and facial treatments.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I exercise afterward?</summary>
+            <div class="faq-answer"><p>Your provider may advise postponing strenuous exercise until the following day.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Do you offer follow-up?</summary>
+            <div class="faq-answer"><p>A review around two weeks may be recommended.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Are additional units free?</summary>
+            <div class="faq-answer"><p>Not automatically; charges depend on the original agreement.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What side effects are possible?</summary>
+            <div class="faq-answer"><p>Bruising, swelling, headache, asymmetry and eyelid or brow drooping may occur.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>When is it an emergency?</summary>
+            <div class="faq-answer"><p>Seek immediate medical care for difficulty breathing, swallowing or speaking, or significant generalized weakness.</p></div>
+          </details>
+        </div>
+
+      </section>
+
+      <section class="faq-category" id="dermal-fillers">
+        <h2><span class="cat-num">06</span>Dermal fillers</h2>
+        <div class="faq-items">
+          <details class="faq-item">
+            <summary>What are fillers?</summary>
+            <div class="faq-answer"><p>Injectable products used to restore volume, refine contours or soften selected folds.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How are they different from Botox?</summary>
+            <div class="faq-answer"><p>Fillers primarily add volume; Botox reduces targeted muscle activity.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What areas can be treated?</summary>
+            <div class="faq-answer"><p>Lips, cheeks, chin and selected folds depending on product, anatomy and assessment.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How long do fillers last?</summary>
+            <div class="faq-answer"><p>Many hyaluronic acid fillers last six to eighteen months; duration varies.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Will I see immediate results?</summary>
+            <div class="faq-answer"><p>Volume changes may be immediate, but swelling can obscure results for days or weeks.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How much filler do I need?</summary>
+            <div class="faq-answer"><p>Individualized; gradual correction may be recommended.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can fillers be dissolved?</summary>
+            <div class="faq-answer"><p>Hyaluronic acid fillers can often be reduced with hyaluronidase; other materials cannot be dissolved this way.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Is lip swelling normal?</summary>
+            <div class="faq-answer"><p>Temporary swelling, tenderness and bruising are common. Severe pain or abnormal color is not normal.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I massage filler?</summary>
+            <div class="faq-answer"><p>Only if instructed by your provider.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>When can I wear makeup?</summary>
+            <div class="faq-answer"><p>Follow provider guidance and avoid unhealed injection sites.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I travel afterward?</summary>
+            <div class="faq-answer"><p>Discuss travel plans and access to follow-up and emergency care.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What about dental work?</summary>
+            <div class="faq-answer"><p>Disclose recent or planned dental procedures, infections and vaccinations.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What are serious risks?</summary>
+            <div class="faq-answer"><p>Vascular blockage, tissue damage, infection, vision loss and stroke are rare but serious risks.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What are emergency warning signs?</summary>
+            <div class="faq-answer"><p>Escalating pain, pale, gray, blue or mottled skin require immediate assessment. Call 911 for vision changes or stroke symptoms.</p></div>
+          </details>
+        </div>
+
+      </section>
+
+      <section class="faq-category" id="sculptra-radiesse-and-collagen-stimulation">
+        <h2><span class="cat-num">07</span>Sculptra, Radiesse and collagen stimulation</h2>
+        <div class="faq-items">
+          <details class="faq-item">
+            <summary>What is Sculptra?</summary>
+            <div class="faq-answer"><p>Poly-L-lactic acid injectable that gradually stimulates collagen production.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How does it differ from filler?</summary>
+            <div class="faq-answer"><p>Hyaluronic acid filler provides immediate volume; Sculptra works gradually.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How many sessions?</summary>
+            <div class="faq-answer"><p>Often two to three, individualized to response and goals.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>When will results appear?</summary>
+            <div class="faq-answer"><p>Over weeks to months.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How long do results last?</summary>
+            <div class="faq-answer"><p>Approximately two years in some patients.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What is the aftercare?</summary>
+            <div class="faq-answer"><p>Follow product-specific massage and recovery instructions from your provider.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What is Radiesse?</summary>
+            <div class="faq-answer"><p>A calcium hydroxylapatite injectable that provides volume correction and supports collagen stimulation.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can these be dissolved?</summary>
+            <div class="faq-answer"><p>Not with hyaluronidase like hyaluronic acid fillers.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Which is best for me?</summary>
+            <div class="faq-answer"><p>Your provider assesses anatomy, skin quality, history and goals.</p></div>
+          </details>
+        </div>
+
+      </section>
+
+      <section class="faq-category" id="microneedling-prp-and-skin-rejuvenation">
+        <h2><span class="cat-num">08</span>Microneedling, PRP and skin rejuvenation</h2>
+        <div class="faq-items">
+          <details class="faq-item">
+            <summary>What is microneedling?</summary>
+            <div class="faq-answer"><p>Fine needles create controlled micro-injuries to stimulate repair.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What concerns can it address?</summary>
+            <div class="faq-answer"><p>Selected acne scars, fine lines and uneven texture.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What is PRP?</summary>
+            <div class="faq-answer"><p>Platelet-rich plasma prepared from your own blood.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Why combine PRP and microneedling?</summary>
+            <div class="faq-answer"><p>It is sometimes used to support repair; evidence varies and the combination is not FDA-approved as a single treatment.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What is RF microneedling?</summary>
+            <div class="faq-answer"><p>Needling combined with radiofrequency energy; risks include burns, scarring and unintended fat loss.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What are exosomes?</summary>
+            <div class="faq-answer"><p>Particles involved in cellular communication. Aesthetic use is emerging and there are no FDA-approved exosome products for skin rejuvenation.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How many sessions?</summary>
+            <div class="faq-answer"><p>Often three or more depending on concerns and healing.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Does it hurt?</summary>
+            <div class="faq-answer"><p>Topical numbing may be used; pressure, warmth or discomfort can occur.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How much downtime?</summary>
+            <div class="faq-answer"><p>Redness, swelling and sensitivity may last several days.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>When can I wear makeup?</summary>
+            <div class="faq-answer"><p>After sufficient barrier recovery, as directed.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>When can I restart retinol or vitamin C?</summary>
+            <div class="faq-answer"><p>After healing and provider approval.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Is it suitable for dark skin?</summary>
+            <div class="faq-answer"><p>Potentially, with careful settings and assessment of pigment and scar risks.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I have it with active acne?</summary>
+            <div class="faq-answer"><p>Inflamed or infected lesions may require treatment first.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>When should I contact AuraMed?</summary>
+            <div class="faq-answer"><p>Worsening pain, spreading redness, pus, fever, blistering or unexpected pigmentation.</p></div>
+          </details>
+        </div>
+
+      </section>
+
+      <section class="faq-category" id="chemical-peels">
+        <h2><span class="cat-num">09</span>Chemical peels</h2>
+        <div class="faq-items">
+          <details class="faq-item">
+            <summary>What is a chemical peel?</summary>
+            <div class="faq-answer"><p>Controlled chemical exfoliation for selected skin concerns.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What types are available?</summary>
+            <div class="faq-answer"><p>Options may include mandelic, lactic and other professional formulations.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What is mandelic acid?</summary>
+            <div class="faq-answer"><p>An alpha hydroxy acid used for superficial exfoliation, acne and uneven tone.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Are peels suitable for darker skin?</summary>
+            <div class="faq-answer"><p>Selected peels may be suitable with careful preparation and concentration selection.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Will I visibly peel?</summary>
+            <div class="faq-answer"><p>Not necessarily; visible peeling is not required for benefit.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How long is recovery?</summary>
+            <div class="faq-answer"><p>Superficial peels may have minimal downtime; stronger peels may cause days or more of sensitivity.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I pull peeling skin?</summary>
+            <div class="faq-answer"><p>No; picking increases scar and pigmentation risks.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I use retinol?</summary>
+            <div class="faq-answer"><p>Follow instructions on stopping and restarting active ingredients.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can peels cure melasma?</summary>
+            <div class="faq-answer"><p>No; melasma often requires ongoing management.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What should I avoid afterward?</summary>
+            <div class="faq-answer"><p>Picking, heat, tanning, harsh products and unnecessary sun exposure. Use recommended moisturizer and sunscreen.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>When should I be concerned?</summary>
+            <div class="faq-answer"><p>Severe burning, blistering, extensive swelling, spreading redness or infection signs.</p></div>
+          </details>
+        </div>
+
+      </section>
+
+      <section class="faq-category" id="dermaplaning-and-facial-enhancements">
+        <h2><span class="cat-num">10</span>Dermaplaning and facial enhancements</h2>
+        <div class="faq-items">
+          <details class="faq-item">
+            <summary>What is dermaplaning?</summary>
+            <div class="faq-answer"><p>Professional exfoliation removing superficial dead skin and fine facial hair.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Will hair grow back thicker?</summary>
+            <div class="faq-answer"><p>No; the follicle is not altered.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Does it hurt?</summary>
+            <div class="faq-answer"><p>Usually comfortable when performed appropriately.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How often?</summary>
+            <div class="faq-answer"><p>Four to six weeks may suit some clients.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I have it with acne?</summary>
+            <div class="faq-answer"><p>Active inflammatory acne, open lesions or compromised skin may require postponement.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What is microdermabrasion?</summary>
+            <div class="faq-answer"><p>Mechanical exfoliation for superficial texture and dullness.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What is a HydroFacial?</summary>
+            <div class="faq-answer"><p>Device-assisted cleansing, exfoliation and hydration.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What is LED therapy?</summary>
+            <div class="faq-answer"><p>Selected wavelengths of light used for specific skincare goals.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What is high-frequency therapy?</summary>
+            <div class="faq-answer"><p>A device-based enhancement sometimes used for congested skin; suitability varies.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What are jelly masks?</summary>
+            <div class="faq-answer"><p>Hydrating, cooling or comfort-focused facial enhancements.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can enhancements be combined?</summary>
+            <div class="faq-answer"><p>When appropriate, without excessive irritation.</p></div>
+          </details>
+        </div>
+
+      </section>
+
+      <section class="faq-category" id="hyperpigmentation-and-melasma">
+        <h2><span class="cat-num">11</span>Hyperpigmentation and melasma</h2>
+        <div class="faq-items">
+          <details class="faq-item">
+            <summary>What causes hyperpigmentation?</summary>
+            <div class="faq-answer"><p>Excess pigment triggered by inflammation, acne, hormones, sun or injury.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How is melasma different?</summary>
+            <div class="faq-answer"><p>Melasma is a specific chronic pigment disorder influenced by hormones, ultraviolet and visible light.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Why is melanated skin susceptible to dark marks?</summary>
+            <div class="faq-answer"><p>Inflammation can trigger post-inflammatory hyperpigmentation.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Do you customize treatments for darker skin?</summary>
+            <div class="faq-answer"><p>Yes, based on pigmentation history, sensitivity and healing.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What helps dark spots?</summary>
+            <div class="faq-answer"><p>Skincare, topical prescriptions, selected peels and microneedling; devices require careful evaluation.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can IPL or laser worsen pigmentation?</summary>
+            <div class="faq-answer"><p>Yes, especially with inappropriate settings or patient selection.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How long does improvement take?</summary>
+            <div class="faq-answer"><p>Often several months, with maintenance for persistent concerns.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Do I need sunscreen on dark skin?</summary>
+            <div class="faq-answer"><p>Yes, broad-spectrum SPF 30 or higher.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can tinted sunscreen help melasma?</summary>
+            <div class="faq-answer"><p>Iron oxide-containing tinted sunscreen may help protect against visible light.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can you prescribe pigment treatments?</summary>
+            <div class="faq-answer"><p>When medically appropriate after evaluation.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Why is home care important?</summary>
+            <div class="faq-answer"><p>It supports the barrier, manages triggers and maintains improvements.</p></div>
+          </details>
+        </div>
+
+      </section>
+
+      <section class="faq-category" id="laser-hair-removal-ipl-and-carbon-peels">
+        <h2><span class="cat-num">12</span>Laser hair removal, IPL and carbon peels</h2>
+        <div class="faq-items">
+          <details class="faq-item">
+            <summary>How does laser hair removal work?</summary>
+            <div class="faq-answer"><p>Light energy targets pigment in hair follicles for long-term reduction.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Is it permanent?</summary>
+            <div class="faq-answer"><p>Long-term reduction, not guaranteed removal of every hair.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How many sessions?</summary>
+            <div class="faq-answer"><p>Multiple sessions and sometimes maintenance because hair grows in cycles.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can darker skin receive laser?</summary>
+            <div class="faq-answer"><p>Yes, with suitable devices, settings and trained operators.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Should I shave first?</summary>
+            <div class="faq-answer"><p>Follow device-specific preparation; waxing and plucking are generally avoided.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What is IPL?</summary>
+            <div class="faq-answer"><p>Broad-spectrum light for selected pigment and redness concerns.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Is IPL suitable for everyone?</summary>
+            <div class="faq-answer"><p>No; skin tone, tanning, pigment disorders and medical history matter.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What is a carbon laser peel?</summary>
+            <div class="faq-answer"><p>Topical carbon combined with compatible laser technology for superficial rejuvenation.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What should I avoid afterward?</summary>
+            <div class="faq-answer"><p>Tanning, heat, irritating skincare and unnecessary sun until recovery.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What complications should I report?</summary>
+            <div class="faq-answer"><p>Blisters, burns, worsening pain, unusual swelling or pigment changes.</p></div>
+          </details>
+        </div>
+
+      </section>
+
+      <section class="faq-category" id="medical-weight-management">
+        <h2><span class="cat-num">13</span>Medical weight management</h2>
+        <div class="faq-items">
+          <details class="faq-item">
+            <summary>What makes your program different?</summary>
+            <div class="faq-answer"><p>Clinical assessment, medication when appropriate, nutrition, activity and monitoring.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What medications are available?</summary>
+            <div class="faq-answer"><p>Options may include GLP-1 and GIP/GLP-1 therapies, depending on eligibility and availability.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How do semaglutide and tirzepatide differ?</summary>
+            <div class="faq-answer"><p>Semaglutide acts on GLP-1 receptors; tirzepatide acts on GIP and GLP-1 receptors.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Do I automatically qualify?</summary>
+            <div class="faq-answer"><p>No. Medical history, BMI where applicable, conditions and contraindications determine eligibility.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How much weight will I lose?</summary>
+            <div class="faq-answer"><p>Results vary; no amount or rate is guaranteed.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How often are injections given?</summary>
+            <div class="faq-answer"><p>Many are weekly; follow your prescription.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Will my dose increase monthly?</summary>
+            <div class="faq-answer"><p>Not necessarily; labeling, tolerance and response guide adjustments.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What are common side effects?</summary>
+            <div class="faq-answer"><p>Nausea, constipation, diarrhea, vomiting, reflux and reduced appetite.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What symptoms are urgent?</summary>
+            <div class="faq-answer"><p>Severe persistent abdominal pain, repeated vomiting, dehydration or serious allergic reactions require urgent evaluation.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can everyone use GLP-1 medication?</summary>
+            <div class="faq-answer"><p>No. Specific thyroid cancer syndromes, pregnancy and other contraindications may exclude treatment.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Do I need labs?</summary>
+            <div class="faq-answer"><p>Testing may be recommended based on medical history and plan.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Do I need exercise?</summary>
+            <div class="faq-answer"><p>Appropriate activity and resistance training support health and muscle preservation.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How can I preserve muscle?</summary>
+            <div class="faq-answer"><p>Adequate nutrition, individualized protein intake and resistance exercise.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What happens when I stop medication?</summary>
+            <div class="faq-answer"><p>Weight regain is possible; discuss maintenance strategies.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can medication be mailed?</summary>
+            <div class="faq-answer"><p>Delivery or pickup may be available subject to pharmacy requirements and law.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What is compounded medication?</summary>
+            <div class="faq-answer"><p>Medication prepared under pharmacy laws for specific patient needs; not an FDA-approved finished drug product.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I return medication?</summary>
+            <div class="faq-answer"><p>Dispensed medication generally cannot be returned for resale; refund eligibility depends on law and agreement.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I use medication during pregnancy or breastfeeding?</summary>
+            <div class="faq-answer"><p>Weight-loss drugs are generally inappropriate during pregnancy; discuss planning and breastfeeding with your provider.</p></div>
+          </details>
+        </div>
+
+      </section>
+
+      <section class="faq-category" id="menopause-and-hormone-wellness">
+        <h2><span class="cat-num">14</span>Menopause and hormone wellness</h2>
+        <div class="faq-items">
+          <details class="faq-item">
+            <summary>Can menopause affect skin?</summary>
+            <div class="faq-answer"><p>Yes, dryness, reduced elasticity, acne and sensitivity may occur.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can AuraMed help?</summary>
+            <div class="faq-answer"><p>Individual consultation can identify appropriate medical evaluation and support.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What are bioidentical hormones?</summary>
+            <div class="faq-answer"><p>Hormones structurally identical to those produced by the body; some are FDA-approved and others compounded.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Are compounded hormones safer?</summary>
+            <div class="faq-answer"><p>Not inherently safer or more effective than approved alternatives.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Does everyone need hormone therapy?</summary>
+            <div class="faq-answer"><p>No; symptoms, history, risks and preferences guide treatment.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What are hormone pellets?</summary>
+            <div class="faq-answer"><p>Implants releasing medication over time; dose adjustment after implantation is difficult.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Does hormone therapy cause weight loss?</summary>
+            <div class="faq-answer"><p>It is not primarily a weight-loss treatment.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What skincare helps mature skin?</summary>
+            <div class="faq-answer"><p>Gentle cleansers, moisturizers, sunscreen and carefully selected actives.</p></div>
+          </details>
+        </div>
+
+      </section>
+
+      <section class="faq-category" id="iv-therapy-and-wellness-injections">
+        <h2><span class="cat-num">15</span>IV therapy and wellness injections</h2>
+        <div class="faq-items">
+          <details class="faq-item">
+            <summary>What is IV hydration?</summary>
+            <div class="faq-answer"><p>Fluid delivered into the bloodstream, sometimes with other ingredients.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Do I need assessment?</summary>
+            <div class="faq-answer"><p>Yes; kidney and heart health, medications and hydration needs matter.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What are the risks?</summary>
+            <div class="faq-answer"><p>Infection, bruising, vein irritation, allergy, fluid overload and electrolyte disturbances.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What are B12 injections?</summary>
+            <div class="faq-answer"><p>Supplementation or treatment of deficiency when appropriate.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What are lipotropic injections?</summary>
+            <div class="faq-answer"><p>Formulations marketed for metabolic support; not guaranteed fat-burning treatments.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What is NAD+?</summary>
+            <div class="faq-answer"><p>A molecule involved in cellular metabolism; evidence for commercial anti-aging claims remains limited.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can IV therapy cure fatigue or improve immunity?</summary>
+            <div class="faq-answer"><p>Not necessarily; fatigue may require medical evaluation.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can injections replace healthy nutrition?</summary>
+            <div class="faq-answer"><p>No.</p></div>
+          </details>
+        </div>
+
+      </section>
+
+      <section class="faq-category" id="o-shot-and-p-shot-sexual-wellness">
+        <h2><span class="cat-num">16</span>O-Shot and P-Shot sexual wellness</h2>
+        <div class="faq-items">
+          <details class="faq-item">
+            <summary>What is the O-Shot?</summary>
+            <div class="faq-answer"><p>An investigational PRP-based procedure marketed for selected female sexual wellness concerns.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What is the P-Shot?</summary>
+            <div class="faq-answer"><p>An investigational PRP-based procedure marketed for selected male sexual wellness concerns.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Are these FDA-approved for sexual dysfunction?</summary>
+            <div class="faq-answer"><p>No.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Are results guaranteed?</summary>
+            <div class="faq-answer"><p>No; evidence remains limited.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can they cure erectile dysfunction or incontinence?</summary>
+            <div class="faq-answer"><p>No cure can be promised; established alternatives and medical evaluation may be appropriate.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Is the consultation confidential?</summary>
+            <div class="faq-answer"><p>Sensitive information is handled according to applicable privacy requirements.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Are they painful?</summary>
+            <div class="faq-answer"><p>Discomfort varies; pain management and risks are discussed beforehand.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>When can I resume sexual activity?</summary>
+            <div class="faq-answer"><p>Follow individualized instructions based on healing and symptoms.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What symptoms should I report?</summary>
+            <div class="faq-answer"><p>Worsening pain, fever, significant bleeding, urinary difficulties, abnormal discharge or infection signs.</p></div>
+          </details>
+        </div>
+
+      </section>
+
+      <section class="faq-category" id="auramed-organics-skincare">
+        <h2><span class="cat-num">17</span>AuraMed Organics skincare</h2>
+        <div class="faq-items">
+          <details class="faq-item">
+            <summary>What is AuraMed Organics?</summary>
+            <div class="faq-answer"><p>Our botanical-inspired skincare collection supporting personalized routines.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Which product should I choose?</summary>
+            <div class="faq-answer"><p>Thirsty Face (hyaluronic acid) supports hydration; Glow Up (vitamin C) supports brightness; Wrinkle Rescue (retinol) targets texture and fine lines; Soft Era moisturizes; Less Grime charcoal cleanser removes surface impurities.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I combine brands?</summary>
+            <div class="faq-answer"><p>Yes, but check compatibility and avoid duplicate irritating actives.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Are botanical products suitable for sensitive skin?</summary>
+            <div class="faq-answer"><p>Some may be; patch testing and individualized selection are recommended.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I use retinol nightly?</summary>
+            <div class="faq-answer"><p>Introduce gradually according to tolerance.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I use retinol during pregnancy?</summary>
+            <div class="faq-answer"><p>Retinoids are generally avoided; discuss alternatives.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Why use hyaluronic acid?</summary>
+            <div class="faq-answer"><p>It attracts water and supports hydration.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can darker skin benefit from vitamin C?</summary>
+            <div class="faq-answer"><p>Yes, antioxidant and potential brightening benefits apply across skin tones.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>When will products work?</summary>
+            <div class="faq-answer"><p>Hydration may improve quickly; texture and pigmentation can take weeks to months.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I return products?</summary>
+            <div class="faq-answer"><p>Unopened, unused products within seven calendar days with proof of purchase; defects and legal exceptions reviewed separately.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What if I have a reaction?</summary>
+            <div class="faq-answer"><p>Stop use and contact us; seek immediate care for serious allergy.</p></div>
+          </details>
+        </div>
+
+      </section>
+
+      <section class="faq-category" id="memberships-loyalty-and-gift-certificates">
+        <h2><span class="cat-num">18</span>Memberships, loyalty and gift certificates</h2>
+        <div class="faq-items">
+          <details class="faq-item">
+            <summary>Do you offer memberships?</summary>
+            <div class="faq-answer"><p>Selected memberships may be available; terms and prices are disclosed before enrollment.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What is Glow Rewards?</summary>
+            <div class="faq-answer"><p>A proposed complimentary loyalty program for eligible purchases and activities.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How do I earn points?</summary>
+            <div class="faq-answer"><p>Once launched, through qualifying purchases and designated activities.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What can I redeem?</summary>
+            <div class="faq-answer"><p>Eligible skincare, nonmedical spa services and enhancements.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Do points expire?</summary>
+            <div class="faq-answer"><p>Proposed expiration is 12 months after earning, subject to final terms.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I earn points on medication?</summary>
+            <div class="faq-answer"><p>Prescription medications and excluded medical services are not eligible under the proposed program.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I share membership?</summary>
+            <div class="faq-answer"><p>Generally nontransferable unless stated otherwise.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Do you sell gift certificates?</summary>
+            <div class="faq-answer"><p>Yes, for eligible products or services.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can gift certificates be used with promotions?</summary>
+            <div class="faq-answer"><p>Purchased certificates and promotional vouchers differ; applicable terms and legal requirements govern.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Do gift certificates expire?</summary>
+            <div class="faq-answer"><p>Proposed policy: purchased certificates do not expire; promotional vouchers may have disclosed restrictions.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can discounts be combined?</summary>
+            <div class="faq-answer"><p>Only if expressly permitted.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How do I cancel membership?</summary>
+            <div class="faq-answer"><p>Use the method in your membership agreement or contact us; commitments and notice are disclosed before enrollment.</p></div>
+          </details>
+        </div>
+
+      </section>
+
+      <section class="faq-category" id="expectations-safety-and-refunds">
+        <h2><span class="cat-num">19</span>Expectations, safety and refunds</h2>
+        <div class="faq-items">
+          <details class="faq-item">
+            <summary>Are treatments risk-free?</summary>
+            <div class="faq-answer"><p>No. Even noninvasive treatments can cause irritation or complications.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Are all treatments FDA-approved?</summary>
+            <div class="faq-answer"><p>Approval depends on the specific product, device and intended use. Off-label or investigational uses will be discussed when relevant.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can you guarantee results?</summary>
+            <div class="faq-answer"><p>No specific cosmetic or medical outcome is guaranteed.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Why do results differ?</summary>
+            <div class="faq-answer"><p>Age, genetics, conditions, medication, history, lifestyle and healing influence outcomes.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Why might I need multiple treatments?</summary>
+            <div class="faq-answer"><p>Many concerns improve gradually and require maintenance.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What if I am unhappy?</summary>
+            <div class="faq-answer"><p>Contact us for assessment, review and appropriate next steps.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I get a refund?</summary>
+            <div class="faq-answer"><p>Completed services are generally not refundable solely for unmet cosmetic expectations. Complications, service deficiencies and legal remedies are reviewed individually.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Are corrective treatments free?</summary>
+            <div class="faq-answer"><p>Not automatically; findings, agreement and legal obligations determine charges.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What if I am medically ineligible for prepaid care?</summary>
+            <div class="faq-answer"><p>Unused balances are reviewed for an appropriate refund or mutually agreed alternative.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I request records?</summary>
+            <div class="faq-answer"><p>Yes, in accordance with applicable privacy and record requirements.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Will photos be posted online?</summary>
+            <div class="faq-answer"><p>Clinical photography is separate from marketing; appropriate authorization is obtained for promotional use.</p></div>
+          </details>
+        </div>
+
+      </section>
+
+      <section class="faq-category" id="complaints-and-customer-service">
+        <h2><span class="cat-num">20</span>Complaints and customer service</h2>
+        <div class="faq-items">
+          <details class="faq-item">
+            <summary>How do I submit a complaint?</summary>
+            <div class="faq-answer"><p>Contact AuraMed with the concern, appointment date and preferred contact method.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What happens next?</summary>
+            <div class="faq-answer"><p>We document and review the concern and determine appropriate clinical or administrative action.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How quickly will you respond?</summary>
+            <div class="faq-answer"><p>Proposed targets are acknowledgment within two business days and a progress update within ten business days when needed.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What if it is a medical complication?</summary>
+            <div class="faq-answer"><p>Clinical concerns are prioritized. Do not use routine complaint channels for emergencies.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Will I be penalized for complaining?</summary>
+            <div class="faq-answer"><p>No. Clients may raise concerns respectfully without retaliation.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can another specialist review my concern?</summary>
+            <div class="faq-answer"><p>You may request additional review, subject to clinical needs and availability.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I contact a regulator?</summary>
+            <div class="faq-answer"><p>Yes. Nothing prevents you from exercising legal rights or contacting Kansas regulatory authorities.</p></div>
+          </details>
+        </div>
+
+      </section>
+
+      <section class="faq-category" id="contact-auramed">
+        <h2><span class="cat-num">21</span>Contact AuraMed</h2>
+        <div class="faq-items">
+          <details class="faq-item">
+            <summary>Where are you located?</summary>
+            <div class="faq-answer"><p>9561 W. 87th Street, Overland Park, KS 66212.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How can I contact you?</summary>
+            <div class="faq-answer"><p>Call 816-705-6199 or visit https://auramedspaandwellness.com/.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What are your hours?</summary>
+            <div class="faq-answer"><p>Check the current booking calendar or contact our team.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Do you accept walk-ins?</summary>
+            <div class="faq-answer"><p>Advance booking is recommended; same-day availability varies.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Do you offer virtual consultations?</summary>
+            <div class="faq-answer"><p>Selected visits may be available subject to clinical appropriateness, licensing and location.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Do you accept insurance?</summary>
+            <div class="faq-answer"><p>Cosmetic services are generally self-pay. Contact us to confirm arrangements before booking.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What if I have an emergency?</summary>
+            <div class="faq-answer"><p>Call 911 or seek immediate emergency medical care. Website messages, email and social media are not emergency channels.</p></div>
+          </details>
+        </div>
+        <div class="doc-note"><strong>Clinical disclaimer</strong>This information is educational and does not constitute individualized medical advice, diagnosis or treatment. Eligibility, risks, recovery and outcomes vary. Follow your treating provider&#39;s instructions. Medical procedures require appropriate assessment and separate informed consent. In an emergency, call 911.</div>
+      </section>
+</main>
+
+<script>
+  // Search and the open/close buttons. The page works without this: every question is in the
+  // markup and <details> opens on its own.
+  (function () {
+    var search = document.getElementById("faqSearch");
+    var items = Array.prototype.slice.call(document.querySelectorAll(".faq-item"));
+    var categories = Array.prototype.slice.call(document.querySelectorAll(".faq-category"));
+    var empty = document.getElementById("faqEmpty");
+    var toc = document.querySelector(".toc");
+
+    function setAll(open) {
+      items.forEach(function (d) { if (d.style.display !== "none") d.open = open; });
+    }
+    document.getElementById("expandAll").addEventListener("click", function () { setAll(true); });
+    document.getElementById("collapseAll").addEventListener("click", function () { setAll(false); });
+
+    // Each question also carries its category name, so searching "botox" finds everything in
+    // the Botox category, not only the questions that happen to repeat the word.
+    items.forEach(function (d) {
+      var cat = d.closest(".faq-category");
+      var heading = cat ? cat.querySelector("h2").textContent : "";
+      d.dataset.haystack = (heading + " " + d.textContent).toLowerCase();
+    });
+
+    search.addEventListener("input", function () {
+      var q = search.value.trim().toLowerCase();
+      var shown = 0;
+      items.forEach(function (d) {
+        var hit = !q || d.dataset.haystack.indexOf(q) !== -1;
+        d.style.display = hit ? "" : "none";
+        if (hit) shown++;
+        if (q && hit) d.open = true;
+        if (!q) d.open = false;
+      });
+      categories.forEach(function (c) {
+        var any = c.querySelectorAll('.faq-item:not([style*="none"])').length;
+        c.style.display = any ? "" : "none";
+      });
+      empty.style.display = shown ? "none" : "block";
+      if (toc) toc.style.display = q ? "none" : "";
+    });
+  })();
+</script>
+
+<div id="siteFooter"></div>
+</body>
+</html>

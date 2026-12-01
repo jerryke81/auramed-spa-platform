@@ -1048,3 +1048,49 @@ before: gift cards cannot be bought online, the cart has no checkout and keeps i
   house clinic block (Suzanne Gunn FNP, 9561 W. 87th St, Overland Park KS 66212, (816) 705-6199, opening hours).
 - Migration `20261210090000_booking_reminders`: one new table, nothing else. Tests: `test/reminders.test.js`
   (9 cases, logic only). 320 passing.
+
+## Real logos, the FAQ page and the Terms page (added 2026-12-01, branch `logos-faq-terms`)
+- **Source material is git-ignored.** The client folder `client-assets/` holds the logos, the two source
+  PDFs **and a customer database PDF**, so the whole folder is in `.gitignore`. Never commit it. The logos are
+  copied into `public/images/` and the two pages are generated from the PDFs, so the repo carries the output
+  and not the client data.
+- **Logos.** `public/images/logo.png` (dark, 800x200) in every header, `footer-logo-inverted.png` (white,
+  800x200) in every footer, the admin sidebar and the email header, `auramed-favicon.png` (200x200) as the
+  favicon. Changed in the **shared files only**, not in 60 pages: `public/js/site-chrome.js` (header and
+  footer for every public and account page) and `public/admin/admin.js` (admin sidebar). Both also **inject
+  the `<link rel="icon">` into `<head>` at runtime**, which is why no page needed its own tag. The three
+  exceptions, which do not load either file, carry the tag directly: `admin/forgot-password.html`,
+  `admin/reset-password.html`, and `admin/login.html` (which also shows the dark logo in its login box).
+  Sizes live in `site-frame.css` (`.site-header .logo img`, `.site-footer .footer-brand img`) and
+  `admin-shell.css` (`.sidebar-brand img`). **Checked in a real browser on five pages:** the dark logo sits
+  on a light header (luminance 0.97) and the white one on the dark green footer (0.15), both fully loaded.
+- **Email header.** `brandMark()` in `emailTemplates.js` uses the inverted logo at an absolute
+  `${SITE_URL}/images/footer-logo-inverted.png`, because mail clients cannot follow a relative path. With no
+  SITE_URL (a local run) it falls back to the wordmark the layout always used, so nothing breaks offline.
+- **FAQ and Terms are generated, not hand-written.** `scripts/parse-content-pdfs.js` parses
+  `pdftotext -layout` output and `scripts/build-content-pages.js` writes `public/faq.html` and
+  `public/terms.html`. Re-run after any PDF change:
+  `pdftotext -layout "<pdf>" faq.txt` then `node scripts/build-content-pages.js faq.txt terms.txt`.
+  The builder **refuses to write** unless it parses exactly 223 questions in 21 categories, so a parsing
+  regression cannot quietly publish a half-empty page.
+  - The FAQ's structure: categories are `NN / Name` at the left margin, and **every question is one line
+    ending in a question mark** (the document has exactly 223, matching its own stated count). That is the
+    rule the parser uses; an earlier attempt to split on blank lines gave 149, because several categories run
+    their questions together with no blank line between them.
+  - Design: the site's own palette and fonts, the shared header and footer, native `<details>` so questions
+    expand with no JavaScript, a contents grid, and a search box. **`site-chrome.css` sets a dark colour on
+    every h1 and h2**, so the dark hero has to say `color: #fff` explicitly or the heading is invisible.
+    Search matches the category name as well as the question, so "botox" finds all 17, not just the 3 that
+    repeat the word.
+  - **Wording is verified, not assumed:** a check re-parses the PDFs, pulls the text back out of the
+    generated HTML and compares every question, answer, heading and paragraph. It matched exactly.
+- **The FAQ PDF's last page is an internal review page** that says "Remove this page before public posting".
+  `INTERNAL_NOTES` in the builder keeps that note, "Internal publication review" and the "Benchmark
+  resources" note off the site. The clinical disclaimer on the same page is real patient-facing copy and is
+  kept. **That page also lists content the client still has to approve: see the report.**
+- **Links.** Footer: "FAQ" and "Terms of Care" now point at the two pages (both were dead `#` links, as was
+  the header Matrix drop-down). Contact page points at the FAQ above the form. "By booking you accept our
+  Terms" on `appointment.html`, "By ordering you accept our Terms" in the cart checkout panel, and "By buying
+  you accept our Terms" on the gift card form.
+- **No sitemap exists** in this repo, so there was nothing to add the two pages to.
+- No migration. No payment or checkout logic was touched. Tests: 320, unchanged.
