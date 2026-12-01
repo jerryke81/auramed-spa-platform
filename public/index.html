@@ -159,35 +159,111 @@
             color: var(--primary);
         }
 
-        /* Hero Section */
+        /* Hero Section. The banner is a muted looping video with the original photograph beneath
+           it as the poster and the fallback, and a dark wash on the left so the words read. */
         .hero {
             height: 100vh;
             display: flex;
             align-items: center;
             padding: 0 4rem;
             position: relative;
-            background: linear-gradient(to right, rgba(250,248,245,0.92) 32%, rgba(250,248,245,0.12) 100%),
-                        url('/images/home/photo-1540555700478-4be289fbecef.jpeg') center/cover no-repeat;
+            overflow: hidden; /* the video is deliberately oversized, so it must be clipped */
+            background: var(--primary); /* behind everything, for the instant before the poster paints */
             margin-top: 0;
+        }
+
+        .hero-media {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            z-index: 0;
+        }
+
+        /* The original banner image. It is the poster while the video loads and the fallback if
+           the video never arrives, so it sits underneath and is never removed. */
+        .hero-poster {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center;
+        }
+
+        /* A 16:9 frame scaled to COVER the banner at any shape of screen: at least as wide as the
+           section and at least as tall, centred, so it crops instead of letterboxing. This is what
+           keeps black bars off it. */
+        .hero-video {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 100vw;
+            height: 56.25vw;      /* 100 / (16/9) */
+            min-height: 100vh;
+            min-width: 177.78vh;  /* 100 * (16/9) */
+            border: 0;
+            pointer-events: none; /* a banner, not a player: clicks belong to the page */
+        }
+
+        /* Until the script gives it a source there is nothing to show, so keep the empty frame
+           out of the way and let the poster through. */
+        .hero-video:not([src]) { display: none; }
+
+        /* Dark on the left, fading smoothly to clear towards the right, so the text is readable
+           and the video is still visible where the words are not. */
+        .hero-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            background: linear-gradient(to right,
+                rgba(12, 20, 16, 0.90) 0%,
+                rgba(12, 20, 16, 0.82) 20%,
+                rgba(12, 20, 16, 0.55) 45%,
+                rgba(12, 20, 16, 0.20) 70%,
+                rgba(12, 20, 16, 0.00) 88%);
         }
 
         .hero-content {
             max-width: 650px;
             z-index: 2;
+            position: relative;
         }
 
+        /* Light type, because the banner is now dark behind the words. */
         .hero h1 {
             font-size: 4rem;
             line-height: 1.15;
             margin-bottom: 1.5rem;
+            color: #ffffff;
         }
 
         .hero p {
             font-size: 1.1rem;
-            color: var(--text-muted);
+            color: rgba(255, 255, 255, 0.84);
             margin-bottom: 2.5rem;
             font-weight: 300;
             max-width: 500px;
+        }
+
+        /* The page-wide button is dark green on light, and its hover turns the text dark, which
+           would disappear against the video. In the banner it is gold on dark instead. */
+        .hero .cta-btn {
+            background-color: var(--accent);
+            color: var(--primary);
+            border-color: var(--accent);
+        }
+
+        .hero .cta-btn:hover {
+            background-color: transparent;
+            color: var(--accent);
+        }
+
+        /* Anyone who asks for less motion gets the photograph. The script also never fetches the
+           video for them, so this is only a second line of defence. */
+        @media (prefers-reduced-motion: reduce) {
+            .hero-video { display: none !important; }
         }
 
         /* Philosophy Focus Section */
@@ -858,6 +934,16 @@
 
         @media(max-width: 768px) {
             nav, header .cta-btn { display: none; }
+            /* One column on a phone, so the words sit over the middle of the frame: the wash has
+               to carry further across and a little down the whole frame to stay readable. */
+            .hero-overlay {
+                background:
+                    linear-gradient(to bottom, rgba(12, 20, 16, 0.45) 0%, rgba(12, 20, 16, 0.45) 100%),
+                    linear-gradient(to right,
+                        rgba(12, 20, 16, 0.88) 0%,
+                        rgba(12, 20, 16, 0.74) 55%,
+                        rgba(12, 20, 16, 0.55) 100%);
+            }
             .grid-container, .metrics-grid-five, .testimonials-grid, .footer-grid { grid-template-columns: 1fr; }
             /* One column on a phone: the card grows to fit its text, and every photo keeps the
                same fixed height and crop, so the four cards still match each other. */
@@ -886,12 +972,36 @@
 
     <!-- Hero Showcase Block -->
     <section class="hero">
+        <div class="hero-media">
+            <img class="hero-poster" src="/images/home/photo-1540555700478-4be289fbecef.jpeg" alt="" aria-hidden="true">
+            <!-- The source is held in data-src and set by the script below, so nothing is
+                 fetched for a visitor who prefers reduced motion. -->
+            <iframe class="hero-video" id="heroVideo"
+                data-src="https://www.youtube.com/embed/1-odlCeNAdA?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=1-odlCeNAdA&amp;controls=0&amp;playsinline=1&amp;modestbranding=1&amp;rel=0&amp;showinfo=0&amp;disablekb=1&amp;fs=0&amp;iv_load_policy=3"
+                title="AuraMed Spa and Wellness" allow="autoplay; encrypted-media" frameborder="0"
+                aria-hidden="true" tabindex="-1"></iframe>
+        </div>
+        <div class="hero-overlay"></div>
         <div class="hero-content">
             <h1>Advanced Aesthetics, Naturally Inspired.</h1>
             <p>Elevating personal well-being by merging trauma-conscious botanical therapies with cutting-edge medical precision.</p>
             <a href="#" class="cta-btn">Explore Modalities</a>
         </div>
     </section>
+    <script>
+      // Start the banner video, unless the visitor has asked for less motion: then the poster
+      // image is left showing and the video is never even requested.
+      (function () {
+        var frame = document.getElementById("heroVideo");
+        if (!frame || frame.getAttribute("src")) return;
+        try {
+          if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        } catch (e) {
+          return; // cannot tell what they prefer, so do the quiet thing
+        }
+        frame.setAttribute("src", frame.getAttribute("data-src"));
+      })();
+    </script>
 
     <!-- Philosophy Focus Block -->
     <section class="philosophy">
