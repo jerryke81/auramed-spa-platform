@@ -45,8 +45,28 @@ const MemberAuth = (function () {
 
   // Send to login (and back again afterwards) if not signed in. Call at the top of
   // every page that needs an account: /account/*, booking, shop cart.
+  // An account the clinic created (the client import) must choose its own password before
+  // anything else. Every portal page calls requireAuth, so this one check covers all of them;
+  // the password page itself is excluded or it would send itself round in a circle.
+  function enforcePasswordChange(me) {
+    if (!me || me.mustChangePassword !== true) return false;
+    if (/\/account\/password\.html$/.test(window.location.pathname)) return false;
+    window.location.href = "/account/password.html?first=1";
+    return true;
+  }
+
   function requireAuth() {
     if (!getToken()) { goToLogin(); return false; }
+    // Every portal page calls this, so asking once here covers all of them. It is deliberately
+    // not awaited: the page carries on drawing and is replaced if the client has to set a
+    // password. Only /account pages are guarded, so a logged-in client can still browse the
+    // shop; the password page is skipped or it would redirect to itself.
+    if (/^\/account\//.test(window.location.pathname) && !/password\.html$/.test(window.location.pathname)) {
+      fetch("/api/account/me", { headers: { Authorization: "Bearer " + getToken() } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (me) { enforcePasswordChange(me); })
+        .catch(function () { /* a network problem must not lock anyone out */ });
+    }
     return true;
   }
 
@@ -94,7 +114,7 @@ const MemberAuth = (function () {
   }
 
   return {
-    getToken, setSession, clearSession, isLoggedIn, logout, requireAuth, authFetch,
+    getToken, setSession, clearSession, isLoggedIn, logout, requireAuth, authFetch, enforcePasswordChange,
     safeRedirect, currentRedirectParam, loginUrl, registerUrl, goToLogin,
     showName, setName, getName, esc, formatDateTime, formatDate,
   };

@@ -501,6 +501,28 @@ function welcomeEmail(d) {
   };
 }
 
+// For a client whose account the clinic created, rather than one who registered themselves, so
+// it cannot reuse the WELCOME wording ("thank you for creating your account").
+// d: { name, email, tempPassword, loginUrl }
+// The temporary password is in the email body because that is the point of it; it is NEVER put
+// in the Email Log, which stores the subject only, and never anywhere else.
+function importedWelcomeEmail(d) {
+  return {
+    subject: `We've set up your ${CLINIC.brand} account`,
+    html: layout({
+      preheader: "Your account is ready. Please choose your own password.",
+      heading: `We've set up your ${CLINIC.brand} account`,
+      bodyHtml: `<p style="margin:0 0 8px;">Hello ${esc(firstName(d.name))},</p>
+      <p style="margin:0 0 8px;">You are already one of our clients, so we have set up an online account for you. From it you can book appointments, see your visits and shop with us.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" style="margin:18px 0;border-left:3px solid ${GOLD};width:100%;"><tbody>${
+        row("Your login", esc(d.email)) + row("Temporary password", `<span style="font-family:monospace;font-size:15px;letter-spacing:1px;">${esc(d.tempPassword)}</span>`)
+      }</tbody></table>
+      <p style="margin:0;">For your security, you'll be asked to choose your own password when you first sign in.</p>
+      ${button(d.loginUrl, "Log in")}`,
+    }),
+  };
+}
+
 // d: { name, treatmentName, requestedDatetime }. Only the treatment and the requested time, never health details.
 function requestReceivedEmail(d) {
   return {
@@ -555,7 +577,7 @@ module.exports = {
   confirmationEmail, declineEmail, reminderEmail, thankYouEmail, testEmail,
   newRequestStaffEmail, bookingAssignedSpecialistEmail,
   passwordResetEmail, rescheduledEmail, rescheduledStaffEmail, reviewRequestEmail,
-  campaignEmail, welcomeEmail, requestReceivedEmail, enquiryReplyEmail,
+  campaignEmail, welcomeEmail, importedWelcomeEmail, requestReceivedEmail, enquiryReplyEmail,
   cancellationConfirmedEmail, cancellationRejectedEmail, cancellationRequestAdminEmail, membershipPaidStaffEmail,
   giftCardEmail, giftCardReceiptEmail, orderConfirmationEmail, newOrderStaffEmail,
 };

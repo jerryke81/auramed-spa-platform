@@ -75,6 +75,11 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Login failed");
         MemberAuth.setSession(data.token);
+        // An account the clinic set up (the client import) chooses its own password first.
+        if (data.mustChangePassword === true) {
+          window.location.href = "/account/password.html?first=1";
+          return;
+        }
         // If they arrived here mid-booking or mid-shop, send them back to finish it
         // (same-site paths only, so a crafted link cannot send them elsewhere).
         window.location.href = MemberAuth.currentRedirectParam() || "/account/dashboard.html";
