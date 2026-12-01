@@ -188,6 +188,7 @@ model Booking {
   questionnaire BookingQuestionnaire?
   completedBy AdminUser? @relation("BookingCompletedBy", fields: [completedById], references: [id], onDelete: SetNull)
   rescheduleLogs BookingRescheduleLog[]
+  reminders  BookingReminder[]
   cancellationRequests CancellationRequest[]
 
   @@index([specialistId, requestedDatetime])
@@ -504,6 +505,23 @@ model PasswordResetToken {
 
 // One row per reschedule: who, when, old and new time.
 // actorRole: SUPER_ADMIN | STAFF | SPECIALIST | CLIENT.
+// One row per reminder actually claimed for a booking, so a reminder can never go out twice.
+// The unique index on (bookingId, offset) is the guard: the row is written before the email is
+// sent, so two job ticks running together cannot both send the same one.
+model BookingReminder {
+  id        String   @id @default(cuid())
+  bookingId String
+  offset    String   // TWO_WEEKS | ONE_WEEK | ONE_DAY | THREE_HOURS
+  dueAt     DateTime // the appointment start, less the offset
+  sentAt    DateTime @default(now())
+  status    String   @default("PENDING") // PENDING | SENT | FAILED | SKIPPED, as sendEmail reported
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingId, offset])
+  @@index([bookingId])
+}
+
 model BookingRescheduleLog {
   id          String   @id @default(cuid())
   bookingId   String

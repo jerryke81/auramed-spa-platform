@@ -139,22 +139,44 @@ function declineEmail(b) {
   };
 }
 
+// b: the usual booking email data, plus two optional fields used by the automatic reminders:
+//   lead    "tomorrow", "in one week" and so on, to say which reminder this is
+//   subject its own subject line. Without them this is the reminder staff send by hand, unchanged.
 function reminderEmail(b) {
   // Only show preparation notes when the treatment actually has some on file.
   const req = (b.requirements || "").trim();
   const prep = req
     ? `<p style="margin:16px 0 4px;font-weight:600;">Before you come</p><p style="margin:0;">${escMultiline(req)}</p>`
     : "";
+  const opening = b.lead
+    ? `<p style="margin:0;">Your appointment with us is ${esc(b.lead)}. Here are the details:</p>`
+    : `<p style="margin:0;">This is a friendly reminder of your appointment with us:</p>`;
   return {
-    subject: "A reminder of your upcoming appointment",
+    subject: b.subject || "A reminder of your upcoming appointment",
     html: layout({
       preheader: "Your appointment is coming up.",
       heading: "Your appointment is coming up",
       bodyHtml: `<p style="margin:0 0 8px;">Hello ${esc(firstName(b.name))},</p>
-      <p style="margin:0;">This is a friendly reminder of your appointment with us:</p>
+      ${opening}
       ${detailsTable(b)}
       ${prep}
       <p style="margin:16px 0 0;">If you can no longer make it, please call us as soon as you can. We look forward to seeing you.</p>`,
+    }),
+  };
+}
+
+// Sent once, when a session is marked complete at checkout. d: { name, treatmentName }
+function thankYouEmail(d) {
+  const what = (d.treatmentName || "").trim();
+  return {
+    subject: "Thank you for visiting us",
+    html: layout({
+      preheader: `Thank you for visiting ${CLINIC.brand}.`,
+      heading: "Thank you for visiting us",
+      bodyHtml: `<p style="margin:0 0 8px;">Hello ${esc(firstName(d.name))},</p>
+      <p style="margin:0 0 8px;">Thank you for visiting ${esc(CLINIC.brand)}${what ? ` for your ${esc(what)}` : ""}. Serving you is always a pleasure.</p>
+      <p style="margin:0;">We hope you are feeling well cared for. If anything at all comes up after your visit, please call us and we will help.</p>
+      <p style="margin:16px 0 0;">We look forward to welcoming you back.</p>`,
     }),
   };
 }
@@ -521,7 +543,7 @@ function rescheduledStaffEmail(d) {
 
 module.exports = {
   CLINIC, esc, formatWhen, bookingToEmailData, centralStamp,
-  confirmationEmail, declineEmail, reminderEmail, testEmail,
+  confirmationEmail, declineEmail, reminderEmail, thankYouEmail, testEmail,
   newRequestStaffEmail, bookingAssignedSpecialistEmail,
   passwordResetEmail, rescheduledEmail, rescheduledStaffEmail, reviewRequestEmail,
   campaignEmail, welcomeEmail, requestReceivedEmail, enquiryReplyEmail,

@@ -8,6 +8,7 @@ const { clinicLocalToUtc } = require("../lib/clinicTime");
 const { completeBooking, rescheduleBooking, sendFailure } = require("../lib/bookingActions");
 const { notifyRescheduled } = require("../lib/rescheduleNotify");
 const { sendReviewRequest } = require("../lib/reviewRequest");
+const { sendThankYou } = require("../lib/thankYou");
 const referrals = require("../lib/referrals");
 const questionnaire = require("../lib/questionnaire");
 const { pickSpecialist } = require("../lib/autoAssign");
@@ -210,7 +211,9 @@ router.patch("/:id/decline", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), a
 router.post("/:id/complete", requireAuth, requireRole("SUPER_ADMIN", "STAFF"), async (req, res) => {
   const r = await completeBooking(req.params.id, { role: req.user.role, id: req.user.sub }, req.body && req.body.notes);
   if (sendFailure(res, r)) return;
-  // Ask the client for feedback. Not awaited: completing is saved, and an email problem must never undo or slow it.
+  // Thank the client, then ask for feedback. Neither is awaited: completing is saved, and an
+  // email problem must never undo or slow it. The thank-you goes out once per booking.
+  sendThankYou(req.params.id, req.user.sub).catch(() => {});
   sendReviewRequest(req.params.id, req.user.sub).catch(() => {});
   res.json({ ok: true, completedAt: r.booking.completedAt });
 });

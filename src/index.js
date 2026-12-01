@@ -63,4 +63,5 @@ const port = process.env.PORT || 4000;
 app.listen(port, () => {
   console.log(`Spa platform API running on http://localhost:${port}`);
   require("./lib/campaignJob").start(); // the weekly email campaign (does nothing while its switch is off)
+  require("./lib/reminderJob").start(); // appointment reminders: 2 weeks, 1 week, 1 day and 3 hours before
 });

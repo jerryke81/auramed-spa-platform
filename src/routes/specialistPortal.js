@@ -10,6 +10,7 @@ const { listSessions, getSession, clientNameOf, clientEmailOf, clientPhoneOf, tr
 const { completeBooking, rescheduleBooking, sendFailure } = require("../lib/bookingActions");
 const { notifyRescheduled } = require("../lib/rescheduleNotify");
 const { sendReviewRequest } = require("../lib/reviewRequest");
+const { sendThankYou } = require("../lib/thankYou");
 const questionnaire = require("../lib/questionnaire");
 const { describeError } = require("../lib/safeLog");
 
@@ -114,7 +115,9 @@ router.get("/sessions/:id", async (req, res) => {
 router.post("/bookings/:id/complete", async (req, res) => {
   const r = await completeBooking(req.params.id, { role: "SPECIALIST", id: req.adminUserId }, req.body && req.body.notes, own(req));
   if (sendFailure(res, r)) return;
-  sendReviewRequest(req.params.id, req.adminUserId).catch(() => {}); // see bookings.js: never blocks completing
+  // Thank the client and ask for feedback. See bookings.js: neither ever blocks completing.
+  sendThankYou(req.params.id, req.adminUserId).catch(() => {});
+  sendReviewRequest(req.params.id, req.adminUserId).catch(() => {});
   res.json({ ok: true, completedAt: r.booking.completedAt });
 });
 
