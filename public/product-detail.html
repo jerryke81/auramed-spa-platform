@@ -36,6 +36,7 @@
   <div id="siteFooter"></div>
 
   <script src="/account/account.js"></script>
+  <script src="/js/product-format.js"></script>
   <script src="/js/site-chrome.js"></script>
   <script>
     const productId = new URLSearchParams(window.location.search).get("id");
@@ -51,7 +52,8 @@
       info.appendChild(el("span", "tag", p.category));
       info.appendChild(el("h1", null, p.name));
       info.appendChild(el("div", "price", "$" + Number(p.priceUsd).toFixed(2)));
-      info.appendChild(el("div", "volume", p.weightValue + " " + String(p.weightUnit).toLowerCase()));
+      const size = ProductFormat.measurement(p);
+      if (size) info.appendChild(el("div", "volume", size));
       info.appendChild(el("p", "description", p.description));
       const actions = el("div", "actions");
       const soldOut = p.stock === 0;

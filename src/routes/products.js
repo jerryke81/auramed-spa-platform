@@ -5,7 +5,9 @@ const { issueOf } = require("../lib/shopCheckout");
 
 const router = express.Router();
 
-const VALID_WEIGHT_UNITS = ["KG", "LITER", "GRAMS"];
+const VALID_WEIGHT_UNITS = ["KG", "LITER", "GRAMS"]; // retired; kept so an older client sending them still works
+// Optional measurement. The codes and their labels live in public/js/product-format.js: keep the two in step.
+const VALID_UNITS = ["mg", "g", "kg", "t", "lb", "ml", "l"];
 // Product.images is a short text column (191 characters) holding a JSON list, and Product.description is a
 // TEXT column (65,535 bytes, roughly 10,000 words). These checks give a clear 400 instead of a database error.
 const IMAGES_MAX = 191;
@@ -17,6 +19,7 @@ function parseProduct(b, partial) {
   b = b || {};
   const data = {};
   const want = (key) => !(partial && b[key] === undefined);
+  const blank = (v) => v === undefined || v === null || (typeof v === "string" && v.trim() === "");
 
   for (const [key, label] of [["name", "a name"], ["category", "a category"]]) {
     if (!want(key)) continue;
@@ -25,16 +28,51 @@ function parseProduct(b, partial) {
     if (v.length > 191) return { error: `The ${key} is too long (up to 191 characters).` };
     data[key] = v;
   }
-  for (const [key, label] of [["weightValue", "weight or volume"], ["priceUsd", "price"]]) {
-    if (!want(key)) continue;
-    const raw = b[key];
+  if (want("priceUsd")) {
+    const raw = b.priceUsd;
     const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;
-    if (!Number.isFinite(n) || n < 0 || n > 1e9) return { error: `Please enter a valid ${label}.` };
-    data[key] = n;
+    if (!Number.isFinite(n) || n < 0 || n > 1e9) return { error: "Please enter a valid price." };
+    data.priceUsd = n;
+  }
+  // Optional measurement: a size number and a unit, shown as "50 ml". Both may be left blank,
+  // and one without the other is refused so a product never shows a number with no unit.
+  if (want("sizeValue")) {
+    const raw = b.sizeValue;
+    if (blank(raw)) data.sizeValue = null;
+    else {
+      const n = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw.trim()) : NaN;
+      if (!Number.isFinite(n) || n <= 0 || n > 1e9) return { error: "Please enter the size as a number greater than zero, or leave it blank." };
+      data.sizeValue = n;
+    }
+  }
+  if (want("unit")) {
+    if (blank(b.unit)) data.unit = null;
+    else {
+      const code = String(b.unit).trim().toLowerCase();
+      if (!VALID_UNITS.includes(code)) return { error: `Please choose a unit: ${VALID_UNITS.join(", ")}.` };
+      data.unit = code;
+    }
+  }
+  // Both measurement fields are sent together by the admin form, so the pair can be checked here.
+  // A size with no unit (or a unit with no size) would show as "50" or a bare unit, so it is refused.
+  if ("sizeValue" in data && "unit" in data && (data.sizeValue === null) !== (data.unit === null)) {
+    return { error: "Please give both a size and a unit, or leave both blank." };
+  }
+
+  // The old weight pair is retired but still accepted, so nothing breaks if it is sent.
+  if (want("weightValue")) {
+    const raw = b.weightValue;
+    if (blank(raw)) data.weightValue = null;
+    else {
+      const n = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw.trim()) : NaN;
+      if (!Number.isFinite(n) || n < 0 || n > 1e9) return { error: "Please enter a valid weight or volume." };
+      data.weightValue = n;
+    }
   }
   if (want("weightUnit")) {
-    if (!VALID_WEIGHT_UNITS.includes(b.weightUnit)) return { error: `Please choose a unit: ${VALID_WEIGHT_UNITS.join(", ")}.` };
-    data.weightUnit = b.weightUnit;
+    if (blank(b.weightUnit)) data.weightUnit = null;
+    else if (!VALID_WEIGHT_UNITS.includes(b.weightUnit)) return { error: `Please choose a unit: ${VALID_WEIGHT_UNITS.join(", ")}.` };
+    else data.weightUnit = b.weightUnit;
   }
   if (want("description")) {
     const v = typeof b.description === "string" ? b.description.trim() : "";
@@ -191,3 +229,4 @@ router.delete("/:id", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) 
 
 module.exports = router;
 module.exports.parseProduct = parseProduct;
+module.exports.VALID_UNITS = VALID_UNITS;

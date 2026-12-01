@@ -23,7 +23,7 @@
 
       <div class="table-wrap">
         <table>
-          <thead><tr><th></th><th>Name</th><th>Category</th><th>Volume</th><th>Price</th><th></th></tr></thead>
+          <thead><tr><th></th><th>Name</th><th>Category</th><th>Size</th><th>Price</th><th></th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
@@ -56,19 +56,15 @@
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label>Weight / Volume</label>
-            <input type="number" id="weightValue" step="0.01" required placeholder="30">
+            <label>Size (optional)</label>
+            <input type="number" id="sizeValue" step="0.01" min="0" placeholder="50">
           </div>
           <div class="form-group">
-            <label>Unit</label>
-            <select id="weightUnit" required>
-              <option value="" disabled selected>— select —</option>
-              <option value="KG">Kg</option>
-              <option value="LITER">Liter</option>
-              <option value="GRAMS">Grams</option>
-            </select>
+            <label>Unit (optional)</label>
+            <select id="unit"></select>
           </div>
         </div>
+        <p style="font-size:0.75rem; color:var(--text-muted); margin:-0.5rem 0 1rem;">Shown to clients as, for example, 50 ml. Leave both blank if the product has no measurement.</p>
         <div class="form-group">
           <label>Price (USD)</label>
           <input type="number" id="priceUsd" step="0.01" required placeholder="45">
@@ -90,10 +86,16 @@
     </div>
   </div>
 
+  <script src="/js/product-format.js"></script>
   <script src="/admin/admin.js"></script>
   <script>
     AdminAuth.requireAuth(["SUPER_ADMIN"]);
     AdminAuth.renderSidebar("products.html");
+
+    // One unit list, shared with the shop card and the product page (/js/product-format.js).
+    document.getElementById("unit").innerHTML =
+      '<option value="">— none —</option>' +
+      ProductFormat.UNITS.map((u) => `<option value="${u.code}">${u.label} (${u.short})</option>`).join("");
 
     const rowsEl = document.getElementById("rows");
     const emptyState = document.getElementById("emptyState");
@@ -125,8 +127,12 @@
       if (product) {
         document.getElementById("name").value = product.name;
         document.getElementById("category").value = product.category;
-        document.getElementById("weightValue").value = product.weightValue;
-        document.getElementById("weightUnit").value = product.weightUnit;
+        // Products saved before these fields existed fall back to the old weight pair.
+        const legacyUnit = ProductFormat.LEGACY_UNITS[String(product.weightUnit || "").toUpperCase()] || "";
+        const unit = product.unit || legacyUnit;
+        const size = product.sizeValue != null ? product.sizeValue : (unit ? product.weightValue : null);
+        document.getElementById("sizeValue").value = size != null ? size : "";
+        document.getElementById("unit").value = ProductFormat.unitOf(unit) ? String(unit).toLowerCase() : "";
         document.getElementById("priceUsd").value = product.priceUsd;
         document.getElementById("description").value = product.description;
         existingImage = firstImage(product.images) || "";
@@ -157,7 +163,7 @@
           <td>${img ? `<img src="${img}" alt="" style="width:40px; height:40px; border-radius:6px; object-fit:cover;">` : "—"}</td>
           <td>${p.name}</td>
           <td>${p.category}</td>
-          <td>${p.weightValue} ${p.weightUnit.toLowerCase()}</td>
+          <td>${ProductFormat.measurement(p) || "&mdash;"}</td>
           <td>$${p.priceUsd}${p.stock === 0 ? '<br><small style="color:var(--danger)">Out of stock</small>' : p.stock != null ? '<br><small>' + p.stock + ' left</small>' : ''}</td>
           <td style="white-space:nowrap;">
             <button class="btn btn-outline btn-small" onclick="editProduct('${p.id}')">Edit</button>
@@ -194,8 +200,8 @@
         const payload = {
           name: document.getElementById("name").value,
           category: document.getElementById("category").value,
-          weightValue: parseFloat(document.getElementById("weightValue").value),
-          weightUnit: document.getElementById("weightUnit").value,
+          sizeValue: document.getElementById("sizeValue").value.trim(),
+          unit: document.getElementById("unit").value,
           priceUsd: parseFloat(document.getElementById("priceUsd").value),
           description: document.getElementById("description").value,
           stock: document.getElementById("stock").value.trim() === "" ? null : document.getElementById("stock").value.trim(),

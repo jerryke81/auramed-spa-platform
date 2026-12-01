@@ -92,8 +92,12 @@ model Product {
   name        String
   images      String     // JSON array of image paths
   category    String
-  weightValue Float
-  weightUnit  String     // KG | LITER | GRAMS
+  weightValue Float?     // retired, kept so products saved before `unit`/`sizeValue` still read
+  weightUnit  String?    // retired: KG | LITER | GRAMS
+  // Optional measurement shown as "50 ml" on the shop card and the product page.
+  // Unit codes: mg | g | kg | t | lb | ml | l  (see public/js/product-format.js for the labels)
+  unit        String?
+  sizeValue   Float?
   description String     @db.Text
   priceUsd    Float
   stock       Int?       // units left; blank means stock is not tracked. 0 shows as out of stock
