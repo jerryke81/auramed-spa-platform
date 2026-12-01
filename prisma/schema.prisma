@@ -66,6 +66,7 @@ model Specialist {
 
   treatments TreatmentSpecialist[]
   bookings   Booking[]
+  treatmentForms TreatmentForm[]
   login      AdminUser?           // the portal login for this specialist, if one has been created
 }
 
@@ -139,6 +140,7 @@ model Member {
   createdAt                     DateTime @default(now())
 
   bookings            Booking[]
+  treatmentForms      TreatmentForm[]
   orders              Order[]
   loyaltyTransactions LoyaltyTransaction[]
   memberships         Membership[]
@@ -189,6 +191,7 @@ model Booking {
   completedBy AdminUser? @relation("BookingCompletedBy", fields: [completedById], references: [id], onDelete: SetNull)
   rescheduleLogs BookingRescheduleLog[]
   reminders  BookingReminder[]
+  treatmentForms TreatmentForm[]
   cancellationRequests CancellationRequest[]
 
   @@index([specialistId, requestedDatetime])
@@ -508,6 +511,30 @@ model PasswordResetToken {
 // One row per reminder actually claimed for a booking, so a reminder can never go out twice.
 // The unique index on (bookingId, offset) is the guard: the row is written before the email is
 // sent, so two job ticks running together cannot both send the same one.
+// A provider's clinical record for one treatment at one booking. HOLDS CLINICAL DATA: `data`
+// is only ever returned by the single-record endpoint, never in a list. One per booking per
+// form type (the unique index), and only the specialist it belongs to may edit it.
+model TreatmentForm {
+  id           String   @id @default(cuid())
+  bookingId    String
+  memberId     String   // the patient, so a client's records can be found without the booking
+  specialistId String   // whose record it is; the only one who may edit it
+  formType     String   // a key from src/lib/treatmentForms.js
+  data         String   @db.Text // JSON of the filled values
+  createdById  String?  // AdminUser who saved it (a specialist, Staff or the Super Admin)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
+
+  booking    Booking    @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  member     Member     @relation(fields: [memberId], references: [id])
+  specialist Specialist @relation(fields: [specialistId], references: [id])
+
+  @@unique([bookingId, formType])
+  @@index([memberId])
+  @@index([specialistId])
+  @@index([createdAt])
+}
+
 model BookingReminder {
   id        String   @id @default(cuid())
   bookingId String

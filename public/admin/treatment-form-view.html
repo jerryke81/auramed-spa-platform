@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Treatment Form | AuraMed</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root { --green: #1c2b24; --gold: #d4af37; --muted: #6b7a72; --line: #d9d6ca; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Inter', system-ui, sans-serif; color: var(--green); background: #ecebe4; font-size: 14px; }
+    .sheet { max-width: 820px; margin: 24px auto; background: #fff; padding: 32px 36px; border-radius: 8px; }
+    .bar { max-width: 820px; margin: 16px auto 0; display: flex; gap: 0.6rem; justify-content: flex-end; }
+    .btn { font: inherit; font-size: 0.88rem; padding: 0.5rem 1.1rem; border-radius: 6px; border: 1px solid var(--green); background: var(--green); color: #fff; cursor: pointer; text-decoration: none; }
+    .btn.ghost { background: #fff; color: var(--green); }
+    .brand { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 3px solid var(--gold); padding-bottom: 12px; margin-bottom: 18px; }
+    .brand img { height: 40px; width: auto; }
+    .brand .kind { text-align: right; font-size: 0.74rem; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+    h1 { font-size: 1.25rem; margin: 0 0 2px; font-weight: 600; }
+    .who { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px 22px; background: #f6f3ea; border-left: 3px solid var(--gold); padding: 12px 14px; margin-bottom: 18px; }
+    .who div { font-size: 0.86rem; }
+    .who span.l { color: var(--muted); display: block; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.5px; }
+    h2 { font-size: 0.86rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 20px 0 6px; border-bottom: 1px solid var(--line); padding-bottom: 4px; font-weight: 600; }
+    .hint { font-size: 0.78rem; color: var(--muted); margin: 0 0 8px; }
+    .f { margin: 9px 0; }
+    .f .l { font-size: 0.76rem; color: var(--muted); display: block; margin-bottom: 1px; }
+    .f .v { white-space: pre-wrap; min-height: 1.1em; border-bottom: 1px dotted var(--line); padding-bottom: 3px; }
+    .f .v.empty { color: #b9b9b0; }
+    .checks { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 8px 0; }
+    .chk { font-size: 0.88rem; }
+    .chk .mark { display: inline-block; width: 14px; height: 14px; border: 1px solid var(--green); border-radius: 2px; text-align: center; line-height: 13px; font-size: 11px; margin-right: 5px; vertical-align: -2px; }
+    .chk.on .mark { background: var(--green); color: #fff; }
+    .foot { margin-top: 26px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 0.75rem; color: var(--muted); display: flex; justify-content: space-between; gap: 1rem; }
+    .err { max-width: 820px; margin: 24px auto; background: #fff; padding: 24px; border-radius: 8px; color: #a83c3c; }
+    @media print {
+      body { background: #fff; }
+      .bar { display: none; }
+      .sheet { margin: 0; padding: 0; border-radius: 0; max-width: none; }
+      h2 { break-after: avoid; }
+      .f, .chk { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bar" id="bar">
+    <a class="btn ghost" href="/admin/treatment-forms.html">Back to the list</a>
+    <button class="btn" type="button" id="printBtn">Print</button>
+  </div>
+  <div class="sheet" id="sheet">Loading...</div>
+
+  <script src="/admin/admin.js"></script>
+  <script>
+    AdminAuth.requireAuth(["SUPER_ADMIN", "STAFF", "SPECIALIST"]);
+
+    const $ = (id) => document.getElementById(id);
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const id = new URLSearchParams(location.search).get("id");
+
+    // "1990-01-01T00:00:00Z" -> "01/01/1990", with no time-zone conversion.
+    function calendarDate(value) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ""));
+      return m ? m[3] + "/" + m[2] + "/" + m[1] : "Not recorded";
+    }
+
+    $("printBtn").addEventListener("click", () => window.print());
+
+    // Everything is built with textContent: this is clinical data and is never written as HTML.
+    function render(r) {
+      const sheet = $("sheet");
+      sheet.textContent = "";
+      document.title = r.form.name + " | " + r.patient.name + " | AuraMed";
+
+      const brand = el("div", "brand");
+      const logo = document.createElement("img");
+      logo.src = "/images/logo.png"; logo.alt = "AuraMed Spa and Wellness";
+      brand.appendChild(logo);
+      const kind = el("div", "kind");
+      kind.appendChild(el("div", null, r.form.heading));
+      brand.appendChild(kind);
+      sheet.appendChild(brand);
+
+      sheet.appendChild(el("h1", null, r.form.name));
+
+      const who = el("div", "who");
+      const pair = (label, value) => {
+        const d = document.createElement("div");
+        d.appendChild(el("span", "l", label));
+        d.appendChild(document.createTextNode(value || "Not recorded"));
+        who.appendChild(d);
+      };
+      pair("Patient", r.patient.name);
+      pair("Phone", r.patient.phone);
+      pair("Email", r.patient.email);
+      // A date of birth is a calendar date, not an instant: converting it to clinic time would
+      // shift a midnight date back a day (1990-01-01 printing as 31/12/1989).
+      if (r.patient.dob) pair("Date of birth", calendarDate(r.patient.dob));
+      pair("Treatment", r.treatment);
+      pair("Specialist", r.specialist);
+      pair("Appointment", r.appointmentAt ? AdminAuth.formatDateTime(r.appointmentAt) : "Not recorded");
+      pair("Form saved", AdminAuth.formatDateTime(r.savedAt));
+      sheet.appendChild(who);
+
+      r.form.groups.forEach((g) => {
+        sheet.appendChild(el("h2", null, g.group));
+        if (g.hint) sheet.appendChild(el("p", "hint", g.hint));
+        const checks = g.fields.filter((f) => f.type === "CHECKBOX");
+        if (checks.length) {
+          const row = el("div", "checks");
+          checks.forEach((f) => {
+            const c = el("span", "chk" + (f.value ? " on" : ""));
+            c.appendChild(el("span", "mark", f.value ? "✓" : ""));
+            c.appendChild(document.createTextNode(f.label));
+            row.appendChild(c);
+          });
+          sheet.appendChild(row);
+        }
+        g.fields.filter((f) => f.type !== "CHECKBOX").forEach((f) => {
+          const w = el("div", "f");
+          w.appendChild(el("span", "l", f.label));
+          const v = el("div", "v" + (f.value ? "" : " empty"), f.value || "Not recorded");
+          w.appendChild(v);
+          sheet.appendChild(w);
+        });
+      });
+
+      const foot = el("div", "foot");
+      foot.appendChild(el("span", null, r.form.footer));
+      foot.appendChild(el("span", null, "Printed " + AdminAuth.formatDateTime(new Date())));
+      sheet.appendChild(foot);
+    }
+
+    (async function load() {
+      if (!id) { $("sheet").textContent = "No form was chosen."; return; }
+      try {
+        render(await AdminAuth.authFetch("/api/treatment-forms/" + encodeURIComponent(id)));
+      } catch (e) {
+        $("sheet").textContent = "";
+        $("sheet").appendChild(el("p", "err", e.message || "We could not open that treatment form."));
+      }
+    })();
+  </script>
+</body>
+</html>

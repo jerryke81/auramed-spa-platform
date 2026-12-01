@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Treatment Forms | AuraMed Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <link rel="stylesheet" href="/admin/admin-shell.css">
+  <style>
+    .filters { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-end; margin-bottom: 1.2rem; }
+    .filters .f { display: flex; flex-direction: column; gap: 0.2rem; }
+    .filters label { font-size: 0.75rem; color: var(--text-muted); }
+    .filters input { padding: 0.45rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; font: inherit; font-size: 0.88rem; }
+    .count { color: var(--text-muted); font-size: 0.85rem; margin-bottom: 0.6rem; }
+    td a.form-link { color: var(--accent); text-decoration: underline; font-weight: 500; }
+  </style>
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+    <main class="admin-main">
+      <div class="admin-header">
+        <div>
+          <h1>Treatment Forms</h1>
+          <p>Clinical records saved by a specialist against a booking. Open a form to read or print it. Specialists see only their own.</p>
+        </div>
+      </div>
+
+      <div class="filters">
+        <div class="f"><label for="fName">Name</label><input type="search" id="fName" placeholder="Patient name" autocomplete="off"></div>
+        <div class="f"><label for="fTreatment">Treatment</label><input type="search" id="fTreatment" placeholder="Treatment" autocomplete="off"></div>
+        <div class="f"><label for="fFrom">From</label><input type="date" id="fFrom"></div>
+        <div class="f"><label for="fTo">To</label><input type="date" id="fTo"></div>
+        <button class="btn btn-outline" id="clearBtn" type="button">Clear</button>
+      </div>
+
+      <p class="count" id="count"></p>
+      <div id="msg" style="display:none; margin-bottom:1rem; padding:0.7rem 1rem; border-radius:8px; font-size:0.88rem;"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Date</th><th>Treatment</th><th>Specialist</th><th>Form</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p id="emptyState" style="display:none; color:var(--text-muted); padding:1.5rem 0;">No treatment forms yet.</p>
+    </main>
+  </div>
+
+  <script src="/admin/admin.js"></script>
+  <script>
+    AdminAuth.requireAuth(["SUPER_ADMIN", "STAFF", "SPECIALIST"]);
+    AdminAuth.renderSidebar("treatment-forms.html");
+
+    const $ = (id) => document.getElementById(id);
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    let timer = null;
+
+    function show(ok, text) {
+      const m = $("msg");
+      m.textContent = text; m.style.display = text ? "block" : "none";
+      m.style.background = ok ? "#eef5ee" : "#fbeeee";
+      m.style.border = "1px solid " + (ok ? "#3c7a4f" : "#a83c3c");
+    }
+
+    async function load() {
+      const q = new URLSearchParams();
+      if ($("fName").value.trim()) q.set("name", $("fName").value.trim());
+      if ($("fTreatment").value.trim()) q.set("treatment", $("fTreatment").value.trim());
+      if ($("fFrom").value) q.set("from", $("fFrom").value);
+      if ($("fTo").value) q.set("to", $("fTo").value);
+      try {
+        const r = await AdminAuth.authFetch("/api/treatment-forms" + (q.toString() ? "?" + q : ""));
+        render(r.forms || []);
+        show(true, "");
+      } catch (e) { show(false, e.message); }
+    }
+
+    // Built with textContent: a patient's name is never written as HTML.
+    function render(forms) {
+      const tbody = $("rows");
+      tbody.textContent = "";
+      $("emptyState").style.display = forms.length ? "none" : "block";
+      $("count").textContent = forms.length ? forms.length + (forms.length === 1 ? " form" : " forms") : "";
+      forms.forEach((f) => {
+        const tr = document.createElement("tr");
+        tr.appendChild(el("td", null, f.name));
+        tr.appendChild(el("td", null, AdminAuth.formatDateTime(f.date)));
+        tr.appendChild(el("td", null, f.treatment));
+        tr.appendChild(el("td", null, f.specialist));
+        // Only the word "Form" is a link, as asked.
+        const last = document.createElement("td");
+        const a = el("a", "form-link", "Form");
+        a.href = "/admin/treatment-form-view.html?id=" + encodeURIComponent(f.id);
+        last.appendChild(a);
+        tr.appendChild(last);
+        tbody.appendChild(tr);
+      });
+    }
+
+    ["fName", "fTreatment"].forEach((id) =>
+      $(id).addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(load, 300); }));
+    ["fFrom", "fTo"].forEach((id) => $(id).addEventListener("change", load));
+    $("clearBtn").addEventListener("click", () => {
+      ["fName", "fTreatment", "fFrom", "fTo"].forEach((id) => { $(id).value = ""; });
+      load();
+    });
+
+    load();
+  </script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+[
+  {
+    "key": "CUSTOMIZED_FACIAL",
+    "name": "Customized facial",
+    "pdfTitle": "Customized facial",
+    "sections": [
+      "Skin type / Fitzpatrick / concerns / baseline findings",
+      "Cleanser / exfoliant / mask / serum / SPF (names)",
+      "Extractions / massage / LED or other device settings / duration",
+      "Areas treated or avoided / modifications / response"
+    ]
+  },
+  {
+    "key": "ONCOLOGY_SENSITIVE_FACIAL",
+    "name": "Oncology & sensitive skin facial",
+    "pdfTitle": "Oncology & sensitive skin facial",
+    "sections": [
+      "Cancer treatment status / skin integrity / relevant restrictions",
+      "Clearance if indicated / clinician / date / precautions",
+      "Products used / sensitivity / areas avoided / gentle techniques",
+      "Duration / modifications / skin response / referral if indicated"
+    ]
+  },
+  {
+    "key": "MICRONEEDLING_PRP",
+    "name": "Microneedling with PRP",
+    "pdfTitle": "Microneedling with PRP",
+    "sections": [
+      "Indication / Fitzpatrick / baseline skin / anesthetic dose",
+      "Device / cartridge lot / depth by region / passes / endpoint",
+      "PRP kit / lot / expiry / blood volume / preparation / yield",
+      "PRP volume / route / adjuncts / skin prep / settings if RF"
+    ]
+  },
+  {
+    "key": "BOTOX_NEUROMODULATORS",
+    "name": "Botox & neuromodulators",
+    "pdfTitle": "Botox & neuromodulators",
+    "sections": [
+      "Product / manufacturer / lot / expiry / reconstitution date",
+      "Diluent / dilution / concentration (units per mL) / anesthetic",
+      "Units by site and side (map) / needle gauge / depth / technique",
+      "Total units administered / discarded / baseline asymmetry / skin prep"
+    ]
+  },
+  {
+    "key": "DERMAL_FILLERS",
+    "name": "Dermal fillers",
+    "pdfTitle": "Dermal fillers",
+    "sections": [
+      "Product / manufacturer / lot / expiry / syringe count",
+      "Volume by site and side (map) / total mL / discarded mL",
+      "Needle or cannula / gauge / length / plane / technique / prep",
+      "Anesthetic / dose / baseline asymmetry / post-treatment perfusion"
+    ]
+  },
+  {
+    "key": "SCULPTRA",
+    "name": "Sculptra",
+    "pdfTitle": "Sculptra / PLLA",
+    "sections": [
+      "Product / lot / expiry / vial count / preparation date and time",
+      "Diluent / reconstitution volume / anesthetic and dose",
+      "Volume by site and side / plane / needle or cannula / technique",
+      "Total volume administered / discarded / skin prep / perfusion"
+    ]
+  },
+  {
+    "key": "O_SHOT_PRP",
+    "name": "O-Shot | PRP screening",
+    "pdfTitle": "O-Shot / PRP",
+    "sections": [
+      "Indication / baseline symptoms / relevant examination",
+      "PRP kit / lot / expiry / blood volume / preparation / yield",
+      "Anesthetic / dose / prep / injection sites / volume by site",
+      "Technique / gauge / depth / total mL / chaperone offered or present"
+    ]
+  },
+  {
+    "key": "P_SHOT_PRP",
+    "name": "P-Shot | PRP screening",
+    "pdfTitle": "P-Shot / PRP",
+    "sections": [
+      "Indication / baseline symptoms / relevant examination",
+      "PRP kit / lot / expiry / blood volume / preparation / yield",
+      "Anesthetic / dose / prep / injection sites / volume by site",
+      "Technique / gauge / depth / total mL / chaperone offered or present"
+    ]
+  },
+  {
+    "key": "CHEMICAL_PEELS",
+    "name": "Chemical peels",
+    "pdfTitle": "Chemical peel",
+    "sections": [
+      "Indication / Fitzpatrick / pigment risk / baseline skin",
+      "Peel product / lot / expiry / concentration / pH if available",
+      "Skin prep / areas / layers / contact time / observed endpoint",
+      "Neutralization or removal / finishing products / skin response"
+    ]
+  },
+  {
+    "key": "MEDICAL_WEIGHT_LOSS",
+    "name": "Medical weight loss",
+    "pdfTitle": "Medical weight management",
+    "sections": [
+      "Weight / BMI / BP / pulse / change since prior visit",
+      "Medication / concentration / dose / route / frequency / last dose",
+      "Lot / expiry if administered / adherence / adverse effects / labs",
+      "Nutrition / hydration / activity / dose decision and rationale"
+    ]
+  },
+  {
+    "key": "DERMAPLANING",
+    "name": "Dermaplaning",
+    "pdfTitle": "Dermaplaning",
+    "sections": [
+      "Skin type / Fitzpatrick / baseline findings / areas avoided",
+      "Blade type / lot if applicable / skin preparation",
+      "Technique / areas treated / adjuncts / finishing products",
+      "Skin response / abrasions / modifications / duration"
+    ]
+  }
+]

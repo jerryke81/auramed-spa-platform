@@ -160,6 +160,7 @@ const AdminAuth = (function () {
     { section: "Bookings", items: [
       { href: "bookings.html", label: "Booking Queue", icon: "clock", roles: BOTH, badge: "queue" },
       { href: "sessions.html", label: "Sessions", icon: "layers", roles: ALL3 },
+      { href: "treatment-forms.html", label: "Treatment Forms", icon: "layers", roles: ALL3 },
       { href: "enquiries.html", label: "Enquiries", icon: "chat", roles: BOTH },
     ] },
     { section: "Manage", items: [

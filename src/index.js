@@ -53,6 +53,7 @@ app.use("/api/blog", require("./routes/blog"));
 app.use("/api/campaign", require("./routes/campaign"));
 app.use("/api/pretreatment", require("./routes/pretreatment"));
 app.use("/api/specialist-portal", require("./routes/specialistPortal"));
+app.use("/api/treatment-forms", require("./routes/treatmentForms"));
 
 // Basic error handler
 // Unexpected errors: Prisma "not found", "still linked" and "too long" become 404, 409 and 400; anything else
