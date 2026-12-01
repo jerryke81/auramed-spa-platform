@@ -1005,3 +1005,46 @@ before: gift cards cannot be bought online, the cart has no checkout and keeps i
   `test/clientMember.test.js` (an existing PREMIUM member stays active, cannot renew, and can buy once it ends;
   the fees endpoint). The membership tests were renamed from PREMIUM/VIP to the two packages that replace them;
   their seeded prices were left as they were, since each test seeds its own `MembershipFee` rows.
+
+## Appointment reminders and the thank-you note (added 2026-12-01, branch `reminders-and-thank-you`)
+- **Automatic reminders.** `src/lib/reminders.js` plus the job in `src/lib/reminderJob.js`, started from
+  `src/index.js` beside the campaign job. Every **12 minutes** it looks at CONFIRMED bookings starting within
+  the next 14 days and sends whatever is due: **two weeks, one week, one day and three hours** before the
+  start. Times in the email are Central (`emailTemplates` formats every date in `America/Chicago`).
+  `REMINDER_JOB=off` stops a copy of the app (a local one) from sending.
+- **All the rules live in one pure function**, `dueOffsets(booking, now, alreadySent)`, so they are tested
+  without a database (`test/reminders.test.js`):
+  - CONFIRMED only. Cancelled, declined, pending and completed get nothing.
+  - Nothing once the appointment has started (a minute before is still fine).
+  - **A reminder whose moment passed before the booking was confirmed is skipped for good.**
+    `eligibleFrom` is the later of `createdAt` and `confirmedAt`, so a booking made two days ahead gets the
+    one-day and three-hour reminders only, and confirming a 30-day-old request ten days before the start does
+    not release the two-week one. Without that gate every overdue offset would fire at once on the next tick.
+- **No duplicates, ever.** New table `BookingReminder` with a **unique index on (bookingId, offset)**. The row
+  is written BEFORE the email is sent, so it is the claim: two ticks running together cannot both send, the
+  second insert hits P2002 and that offset is left alone. The row then records the outcome
+  (SENT/FAILED/SKIPPED). **A failed reminder is not retried** so the same one can never arrive twice; the
+  reason is in the Email Log. If a reminder matters more than that, add a bounded retry, but accept the risk.
+- Reminders are logged as the existing type **`REMINDER`**, so staff see automatic and hand-sent reminders
+  together in the Email Log. **Side effect to know about:** the 12-hour cooldown on the manual
+  "Send reminder" button (`REMINDER_COOLDOWN_MS` in `bookings.js`) now also counts automatic ones, so staff
+  may see "A reminder was already sent recently" with no sender name. They can still force it.
+- A **reschedule** moves `requestedDatetime`, so later reminders follow the new time, but offsets already sent
+  are not re-sent for the new date. The RESCHEDULED email covers the change.
+- **Thank-you note.** `src/lib/thankYou.js`, type `THANK_YOU`, template `thankYouEmail`. Sent when a booking
+  is marked complete, from both callers (`bookings.js` and `specialistPortal.js`), fire-and-forget beside the
+  existing review request, so completing a session never waits for or fails on email. **Once per booking:**
+  `shouldSendThankYou` (pure, tested) refuses when a `THANK_YOU` EmailLog row with status SENT already exists.
+  A FAILED or SKIPPED attempt does not block a later one, so a note that was skipped while email was off can
+  still go out. Completing is itself idempotent, so this is a second belt as much as the first.
+- `reminderEmail` gained two optional fields, `lead` and `subject`, used only by the automatic reminders
+  ("Your appointment is tomorrow"). Called without them it is byte-for-byte the reminder staff send by hand.
+- **The WELCOME email was already working and was not rebuilt.** `notifyWelcome` on
+  `POST /api/account/register` (`src/routes/account.js`), type WELCOME, covered by `test/customerEmails.test.js`
+  (sent to the new client only, logged, survives a Brevo failure and EMAIL_ENABLED off). Subject
+  "Welcome to AuraMed"; body: "Hello <first name>," then "Thank you for creating your account with us. We are
+  delighted to have you, and we look forward to caring for you." and "When you are ready, you can choose a
+  treatment and request a time that suits you."; a "Book an appointment" button to `/appointment.html`; the
+  house clinic block (Suzanne Gunn FNP, 9561 W. 87th St, Overland Park KS 66212, (816) 705-6199, opening hours).
+- Migration `20261210090000_booking_reminders`: one new table, nothing else. Tests: `test/reminders.test.js`
+  (9 cases, logic only). 320 passing.
