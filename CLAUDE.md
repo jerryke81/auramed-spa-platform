@@ -799,6 +799,15 @@ Source: the client's spec. Logic in `src/lib/autoAssign.js` (`pickSpecialist`), 
 ## Payments: deposits, refunds, coupons, membership auto-activation (added 2026-11-29, branch `payments-core`)
 Source: the client's answers. **PayPal Checkout (Orders v2) only** (PayPal account, debit or credit card, paid on PayPal's own page, so card
 data never reaches this server). USD. No Stripe. No tax lines anywhere (the client does tax in their own books).
+- **Do not put `landing_page` in the order's `application_context` (learned the hard way, 2026-12-01).** Commit `e16692f` added
+  `landing_page: "GUEST_CHECKOUT"` to `createOrder` to put PayPal's card form before its login box. The live PayPal account rejected
+  **every** order from the moment it deployed: deposits worked 4/4 before the 2026-11-29 21:17 restart and failed 3/3 after it, each one
+  surfacing to the client as "We could not start the payment. Please try again in a moment." The field is reverted. The buyer still gets the
+  card option, they just pick it on PayPal's page. If guest card checkout is wanted again, use `payment_source.paypal.experience_context`
+  (the supported v2 shape; order-level `application_context` is deprecated) and prove it with a live create-only order first.
+  Second lesson: `createOrder` used to throw a fixed string, so PayPal's status, error name and reason were discarded and the live failure
+  could not be diagnosed from the log at all. It now throws through `problem(r, ...)` like `captureOrder` and `refundCapture`, carrying
+  PayPal's HTTP status, error name, `debug_id` and detail. Never log credentials or the access token; the response body holds neither.
 - **The switch.** `PAYMENTS_ENABLED` is OFF unless it is exactly `true` (`paymentsEnabled()` in `src/lib/paymentRules.js`). Off means the site
   behaves as before payments existed: no deposit, `POST /api/bookings` works as it did, no online cancelling, coupons are not applied,
   memberships are bought as pending requests and activated by hand with "Mark paid and activate". It also needs `PAYPAL_CLIENT_ID`,

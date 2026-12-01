@@ -71,25 +71,80 @@ test("amounts sent by the browser are ignored", async () => {
   assert.equal(db.payment[0].amountCents, 3000);
 });
 
-test("the PayPal order asks for guest card checkout: landing_page GUEST_CHECKOUT and user_action PAY_NOW, nothing else changed", async () => {
+test("the PayPal order sends the known-good application_context: no landing_page, nothing else changed", async () => {
   reset();
   const r = await call("POST", "/api/payments/deposit/start", { token: CLIENT(), body: requestBody() });
   assert.equal(r.status, 201);
   const create = pp.calls.find((c) => c.method === "POST" && c.path === "/v2/checkout/orders");
   assert.ok(create, "an order was created");
-  // The whole context, so a stray field or a lost one fails here.
+  // The whole context, so a stray field or a lost one fails here. landing_page GUEST_CHECKOUT made the live
+  // account reject every order, so its absence is the thing under test.
   assert.deepEqual(create.body.application_context, {
     return_url: "https://site.example.test/api/payments/deposit/return",
     cancel_url: "https://site.example.test/api/payments/deposit/cancel",
-    landing_page: "GUEST_CHECKOUT",
     user_action: "PAY_NOW",
     shipping_preference: "NO_SHIPPING",
   });
-  // Unchanged by the guest-checkout switch: intent, the amount and the custom id.
+  assert.equal(create.body.application_context.landing_page, undefined, "no landing_page is asked for");
+  // Unchanged: intent, the amount and the custom id.
   assert.equal(create.body.intent, "CAPTURE");
   assert.deepEqual(create.body.purchase_units[0].amount, { currency_code: "USD", value: "30.00" });
   assert.equal(create.body.purchase_units[0].custom_id, db.payment[0].id);
   assert.equal(create.body.payment_source, undefined, "no payment_source: the buyer still chooses on PayPal's page");
+});
+
+// Without this, every PayPal rejection looked identical in the log and the reason was lost.
+test("a non-2xx PayPal response throws and logs its status, error name, debug id and reason, never a secret", async () => {
+  reset();
+  const real = global.fetch;
+  const realErr = console.error;
+  const logged = [];
+  console.error = (...a) => { logged.push(a.map((x) => (x && x.stack) || String(x)).join(" ")); };
+  global.fetch = async (url, opts) => (String(url).endsWith("/v2/checkout/orders")
+    ? {
+      ok: false, status: 422, json: async () => ({
+        name: "UNPROCESSABLE_ENTITY",
+        message: "The requested action could not be performed.",
+        debug_id: "d1f2e3c4b5a6",
+        details: [{ field: "/application_context/landing_page", issue: "LANDING_PAGE_NOT_SUPPORTED", description: "The landing page is not supported for this merchant." }],
+      }),
+    }
+    : real(url, opts));
+  try {
+    const r = await call("POST", "/api/payments/deposit/start", { token: CLIENT(), body: requestBody() });
+    assert.equal(r.status, 502);
+    assert.match(r.json.error, /could not start the payment/, "the client still sees the same plain message");
+    const line = logged.find((l) => l.includes("could not start a PayPal order"));
+    assert.ok(line, "the failure was logged");
+    assert.match(line, /HTTP 422/, "the status is logged");
+    assert.match(line, /UNPROCESSABLE_ENTITY/, "PayPal's error name is logged");
+    assert.match(line, /debug_id=d1f2e3c4b5a6/, "the debug id is logged, for PayPal support");
+    assert.match(line, /not supported for this merchant/, "PayPal's own reason is logged");
+    assert.ok(!/secret|tkn|Bearer|Basic |CLIENT_SECRET/.test(line), "no credentials or token in the log");
+    assert.equal(db.payment[0].status, "FAILED");
+    assert.equal(db.booking.length, 0);
+  } finally { global.fetch = real; console.error = realErr; }
+});
+
+test("a 2xx PayPal response with no approval link also throws, and says so", async () => {
+  reset();
+  const real = global.fetch;
+  const realErr = console.error;
+  const logged = [];
+  console.error = (...a) => { logged.push(a.map((x) => (x && x.stack) || String(x)).join(" ")); };
+  global.fetch = async (url, opts) => (String(url).endsWith("/v2/checkout/orders")
+    ? { ok: true, status: 201, json: async () => ({ id: "ORD-NOLINK", status: "PAYER_ACTION_REQUIRED", links: [{ rel: "self", href: "https://api-m.sandbox.paypal.com/x" }] }) }
+    : real(url, opts));
+  try {
+    const r = await call("POST", "/api/payments/deposit/start", { token: CLIENT(), body: requestBody() });
+    assert.equal(r.status, 502);
+    const line = logged.find((l) => l.includes("could not start a PayPal order"));
+    assert.ok(line, "the failure was logged");
+    assert.match(line, /HTTP 201 NO_APPROVAL_LINK/);
+    assert.match(line, /carried no approval link/);
+    assert.equal(db.payment[0].status, "FAILED");
+    assert.equal(db.booking.length, 0);
+  } finally { global.fetch = real; console.error = realErr; }
 });
 
 test("with payments on, a request cannot be made without a deposit: POST /api/bookings answers 402", async () => {

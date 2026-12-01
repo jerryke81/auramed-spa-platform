@@ -54,12 +54,21 @@ async function createOrder({ amountCents, description, customId, returnUrl, canc
       description: String(description || "AuraMed").slice(0, 120),
       amount: { currency_code: "USD", value: usd(amountCents) },
     }],
-    // landing_page GUEST_CHECKOUT puts PayPal's card form first, so a buyer with no PayPal account sees
-    // "Pay with Debit or Credit Card" rather than the login box. user_action PAY_NOW keeps the final button "Pay Now".
-    application_context: { return_url: returnUrl, cancel_url: cancelUrl, landing_page: "GUEST_CHECKOUT", user_action: "PAY_NOW", shipping_preference: "NO_SHIPPING" },
+    // user_action PAY_NOW keeps the final button "Pay Now". No landing_page: asking for GUEST_CHECKOUT here
+    // made the live account reject every order (see the Payments section of CLAUDE.md), so the buyer picks
+    // card or PayPal account on PayPal's own page, as they did before.
+    application_context: { return_url: returnUrl, cancel_url: cancelUrl, user_action: "PAY_NOW", shipping_preference: "NO_SHIPPING" },
   }, requestId);
   const link = (r.data.links || []).find((l) => l.rel === "approve" || l.rel === "payer-action");
-  if (!r.ok || !r.data.id || !link) throw new Error("PayPal could not start the payment");
+  // Carry PayPal's own words so a rejected order is diagnosable from the log. Everything here comes from the
+  // response body (status, name, debug_id, details); our credentials and the access token are never in it.
+  if (!r.ok || !r.data.id || !link) {
+    const d = r.data || {};
+    const name = d.name ? String(d.name).slice(0, 60) : (r.ok ? "NO_APPROVAL_LINK" : "UNKNOWN");
+    const dbg = d.debug_id ? ` debug_id=${String(d.debug_id).slice(0, 40)}` : "";
+    const why = problem(r, r.ok ? "the response carried no approval link" : "PayPal gave no reason");
+    throw new Error(`PayPal could not start the payment (HTTP ${r.status} ${name}${dbg}): ${why}`);
+  }
   return { id: r.data.id, approvalUrl: link.href };
 }
 
