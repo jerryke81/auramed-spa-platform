@@ -26,9 +26,9 @@
       </div>
       <div id="couponMsg" role="status" aria-live="polite" style="min-height:1.2em;margin:6px 0;font-size:0.8rem;"></div>
       <ul id="payLines" style="list-style:none;margin:0 0 0.6rem;padding:0;"></ul>
-      <p style="margin:0;font-size:0.78rem;opacity:0.8;">We take your deposit securely through PayPal. You can pay with PayPal, a debit card or a credit card. Your request reaches our team only once the deposit is paid. The balance is paid at the clinic.</p>`;
+      <p style="margin:0;font-size:0.78rem;opacity:0.8;">Secure payment. Pay with PayPal, debit card or credit card. Your request reaches our team only once the deposit is paid. The balance is paid at the clinic.</p>`;
     strip.insertAdjacentElement("afterend", panel);
-    $("submitBtn").textContent = "Pay Deposit and Request Appointment";
+    $("submitBtn").textContent = "Pay now and request appointment";
     $("couponApply").addEventListener("click", applyCoupon);
     $("couponCode").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); applyCoupon(); } });
   }

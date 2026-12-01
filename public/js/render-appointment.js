@@ -210,9 +210,10 @@
       submitBtn.disabled = true;
       submitBtn.textContent = "Sending Request...";
 
+      // With payments on, the request is made by paying the deposit: the server works out the amount and sends us to PayPal.
+      const paying = !!(window.BookingPayments && BookingPayments.enabled);
+
       try {
-        // With payments on, the request is made by paying the deposit: the server works out the amount and sends us to PayPal.
-        const paying = !!(window.BookingPayments && BookingPayments.enabled);
         const result = await MemberAuth.authFetch(paying ? "/api/payments/deposit/start" : "/api/bookings", {
           method: "POST",
           body: JSON.stringify({
@@ -229,7 +230,7 @@
         });
 
         if (paying && result.approvalUrl) {
-          submitBtn.textContent = "Taking you to PayPal...";
+          submitBtn.textContent = "Taking you to checkout...";
           window.location.href = result.approvalUrl;
           return;
         }
@@ -252,7 +253,8 @@
         errorBanner.textContent = err.message || "Something went wrong — please try again.";
         errorBanner.style.display = "block";
         submitBtn.disabled = false;
-        submitBtn.textContent = "Request Appointment";
+        // With deposits on, the button carries the paying label the deposit panel set.
+        submitBtn.textContent = paying ? "Pay now and request appointment" : "Request Appointment";
       }
     });
   });

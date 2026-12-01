@@ -160,11 +160,11 @@
 
         const sum = el("ul", "sum"); sum.id = "sum"; box.appendChild(sum);
         const msg = el("p", "err"); msg.id = "coErr"; msg.style.display = "none"; box.appendChild(msg);
-        const pay = el("button", "pay-btn", "Pay with PayPal"); pay.type = "button"; pay.id = "payBtn"; pay.disabled = blocked;
+        const pay = el("button", "pay-btn", "Pay now"); pay.type = "button"; pay.id = "payBtn"; pay.disabled = blocked;
         pay.addEventListener("click", startPayment);
         box.appendChild(pay);
         if (blocked) box.appendChild(el("p", "hint", "Please fix the items marked above, and then you can pay."));
-        box.appendChild(el("p", "hint", "You pay securely on PayPal with PayPal, a debit card or a credit card."));
+        box.appendChild(el("p", "hint", "Secure payment. Pay with PayPal, debit card or credit card."));
         root.appendChild(box);
         paintSummary();
         if (!blocked) refreshQuote();
@@ -205,7 +205,7 @@
         msg.style.display = "none";
         const body = { fulfilment: f.fulfilment, couponCode: f.coupon || undefined };
         if (f.fulfilment === "DELIVERY") { body.regionId = f.regionId; body.address = { street: f.street, town: f.town, phone: f.phone }; }
-        pay.disabled = true; pay.textContent = "Taking you to PayPal...";
+        pay.disabled = true; pay.textContent = "Taking you to checkout...";
         try {
           const r = await MemberAuth.authFetch("/api/shop/checkout/start", { method: "POST", body: JSON.stringify(body) });
           if (r.approvalUrl) { window.location.href = r.approvalUrl; return; }
@@ -213,7 +213,7 @@
         } catch (e) {
           if (e.sessionEnded) return MemberAuth.goToLogin();
           msg.textContent = e.message; msg.style.display = "block";
-          pay.disabled = false; pay.textContent = "Pay with PayPal";
+          pay.disabled = false; pay.textContent = "Pay now";
           call("GET", "/api/products/cart"); // the cart may have changed (an item sold out): show it as it is now
         }
       }
