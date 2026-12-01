@@ -8,7 +8,12 @@ const { db, pp, ctl, call, SUPER, STAFF, CLIENT, reset, settle, webhook } = H;
 test.before(H.listen);
 test.after(H.close);
 
-const ADDRESS = { street: "12 Kimathi Street", town: "Nairobi", phone: "+254 700 111 222" };
+const ADDRESS = { street: "9561 W. 87th St", apartment: "Suite 2", city: "Overland Park", zip: "66212", phone: "816-705-6199" };
+// What the API gives back for that address: the stored names, plus the state it was priced from.
+const addressAsStored = (stateCode) => ({
+  street: ADDRESS.street, apartment: ADDRESS.apartment, town: ADDRESS.city,
+  postalCode: ADDRESS.zip, stateCode, phone: ADDRESS.phone,
+});
 
 function seed(opts) {
   reset(opts);
@@ -17,15 +22,18 @@ function seed(opts) {
     { id: "p2", name: "Rose Cleanser", priceUsd: 19.99, stock: 3, images: "[]" },
     { id: "p3", name: "Night Cream", priceUsd: 10, stock: 0, images: "[]" },          // sold out
   );
+  // Shipping is priced per US state from Kansas City. r3 is an older free-text region, kept but
+  // inactive, which is exactly what the migration does to the ones that are not states.
   db.shippingRegion.push(
-    { id: "r1", name: "Nairobi", rateCents: 750, isActive: true },
-    { id: "r2", name: "Mombasa", rateCents: 1500, isActive: true },
-    { id: "r3", name: "Old Route", rateCents: 400, isActive: false },
+    { id: "r1", name: "Kansas", stateCode: "KS", zone: 1, rateCents: 750, isActive: true },
+    { id: "r2", name: "California", stateCode: "CA", zone: 5, rateCents: 1500, isActive: true },
+    { id: "r3", name: "Hawaii", stateCode: "HI", zone: 5, rateCents: 400, isActive: false },
+    { id: "r4", name: "Old Route", stateCode: null, zone: null, rateCents: 400, isActive: false },
   );
 }
 const add = (productId, quantity = 1, token = CLIENT()) => call("POST", "/api/products/cart/add", { token, body: { productId, quantity } });
 const cart = (token = CLIENT()) => call("GET", "/api/products/cart", { token });
-const delivery = (over = {}) => ({ fulfilment: "DELIVERY", regionId: "r1", address: ADDRESS, ...over });
+const delivery = (over = {}) => ({ fulfilment: "DELIVERY", stateCode: "KS", address: ADDRESS, ...over });
 const start = (body, token = CLIENT()) => call("POST", "/api/shop/checkout/start", { token, body });
 const quote = (body, token = CLIENT()) => call("POST", "/api/shop/checkout/quote", { token, body });
 // A paid order, the real way: cart, start, PayPal return.
@@ -65,12 +73,12 @@ test("region input is validated: name, rate, duplicates, empty edits, unknown id
   assert.equal((await post({ name: "", rateUsd: "5" })).status, 400);
   assert.equal((await post({ name: "x".repeat(121), rateUsd: "5" })).status, 400);
   for (const bad of ["", "abc", "-1", "7.555", "1,5", "5 dollars", null, undefined, "1e2", "9999999"]) assert.equal((await post({ name: "New place", rateUsd: bad })).status, 400, "rate " + JSON.stringify(bad));
-  assert.equal((await post({ name: "Nairobi", rateUsd: "5" })).status, 409, "duplicate name");
+  assert.equal((await post({ name: "Kansas", rateUsd: "5" })).status, 409, "duplicate name");
   assert.equal((await call("PATCH", "/api/shipping-regions/r1", { token: SUPER(), body: {} })).status, 400);
-  assert.equal((await call("PATCH", "/api/shipping-regions/r1", { token: SUPER(), body: { name: "Mombasa" } })).status, 409);
+  assert.equal((await call("PATCH", "/api/shipping-regions/r1", { token: SUPER(), body: { name: "California" } })).status, 409);
   assert.equal((await call("PATCH", "/api/shipping-regions/r1", { token: SUPER(), body: { isActive: "yes" } })).status, 400);
   assert.equal((await call("PATCH", "/api/shipping-regions/nope", { token: SUPER(), body: { isActive: false } })).status, 404);
-  assert.equal(db.shippingRegion.find((r) => r.id === "r1").name, "Nairobi");
+  assert.equal(db.shippingRegion.find((r) => r.id === "r1").name, "Kansas");
 });
 
 test("Staff can only view the regions; clients, specialists and logged-out callers cannot use the admin table", async () => {
@@ -78,12 +86,12 @@ test("Staff can only view the regions; clients, specialists and logged-out calle
   const view = await call("GET", "/api/shipping-regions", { token: STAFF() });
   assert.equal(view.status, 200);
   assert.equal(view.json.canEdit, false);
-  assert.equal(view.json.regions.length, 3, "Staff see inactive ones too, marked as such");
+  assert.equal(view.json.regions.length, 4, "Staff see inactive ones too, marked as such");
   assert.equal(view.json.regions.find((r) => r.id === "r3").isActive, false);
   assert.equal((await call("GET", "/api/shipping-regions", { token: SUPER() })).json.canEdit, true);
   assert.equal((await call("POST", "/api/shipping-regions", { token: STAFF(), body: { name: "X", rateUsd: "1" } })).status, 403);
   assert.equal((await call("PATCH", "/api/shipping-regions/r1", { token: STAFF(), body: { rateUsd: "1" } })).status, 403);
-  assert.equal(db.shippingRegion.length, 3);
+  assert.equal(db.shippingRegion.length, 4);
   assert.equal(db.shippingRegion[0].rateCents, 750);
   for (const [token, want] of [[CLIENT(), 403], [H.tok("sp1", "SPECIALIST"), 403], [null, 401]]) {
     assert.equal((await call("GET", "/api/shipping-regions", { token })).status, want);
@@ -95,10 +103,10 @@ test("the checkout dropdown lists only ACTIVE regions, with their rates, and upd
   seed();
   const r = await call("GET", "/api/shop/regions", { token: CLIENT() });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.json.regions, [{ id: "r2", name: "Mombasa", rateUsd: "15.00" }, { id: "r1", name: "Nairobi", rateUsd: "7.50" }]);
+  assert.deepEqual(r.json.regions, [{ id: "r2", stateCode: "CA", name: "California", rateUsd: "15.00" }, { id: "r1", stateCode: "KS", name: "Kansas", rateUsd: "7.50" }]);
   assert.ok(!r.text.includes("Old Route"), "an inactive region is never offered");
   await call("PATCH", "/api/shipping-regions/r2", { token: SUPER(), body: { isActive: false } });
-  assert.deepEqual((await call("GET", "/api/shop/regions", { token: CLIENT() })).json.regions.map((x) => x.name), ["Nairobi"]);
+  assert.deepEqual((await call("GET", "/api/shop/regions", { token: CLIENT() })).json.regions.map((x) => x.name), ["Kansas"]);
   assert.equal((await call("GET", "/api/shop/regions")).status, 401);
   assert.equal((await call("GET", "/api/shop/regions", { token: STAFF() })).status, 403);
 });
@@ -107,14 +115,14 @@ test("delivery needs a region from that list and a full address; an inactive, un
   seed();
   await add("p1");
   for (const [over, label] of [
-    [{ regionId: "r3" }, "inactive region"], [{ regionId: "nope" }, "unknown region"], [{ regionId: "" }, "no region"], [{ regionId: undefined }, "region missing"],
-    [{ regionId: { id: "r1" } }, "region as an object"],
+    [{ stateCode: "HI" }, "inactive state"], [{ stateCode: "ZZ" }, "unknown state"], [{ stateCode: "" }, "no state"], [{ stateCode: undefined }, "state missing"],
+    [{ stateCode: { code: "KS" } }, "state as an object"],
   ]) {
     const r = await start(delivery(over));
     assert.equal(r.status, 400, label);
-    assert.match(r.json.error, /delivery region/, label);
+    assert.match(r.json.error, /state/i, label);
   }
-  for (const address of [undefined, null, {}, { ...ADDRESS, street: "" }, { ...ADDRESS, town: "  " }, { ...ADDRESS, phone: "" }, { ...ADDRESS, phone: "call me" }, { ...ADDRESS, street: "x".repeat(201) }, { ...ADDRESS, town: "x".repeat(121) }]) {
+  for (const address of [undefined, null, {}, { ...ADDRESS, street: "" }, { ...ADDRESS, city: "  " }, { ...ADDRESS, zip: "" }, { ...ADDRESS, zip: "ABCDE" }, { ...ADDRESS, phone: "" }, { ...ADDRESS, phone: "call me" }, { ...ADDRESS, street: "x".repeat(201) }, { ...ADDRESS, city: "x".repeat(121) }]) {
     assert.equal((await start(delivery({ address }))).status, 400, JSON.stringify(address));
   }
   assert.equal((await start({ fulfilment: "COURIER" })).status, 400);
@@ -129,7 +137,7 @@ test("pickup needs no region and no address, and charges no shipping", async () 
   const q = await quote({ fulfilment: "PICKUP" });
   assert.equal(q.status, 200);
   assert.deepEqual([q.json.subtotalUsd, q.json.shippingUsd, q.json.totalUsd, q.json.region], ["45.00", "0.00", "45.00", null]);
-  const q2 = await quote({ fulfilment: "PICKUP", regionId: "r2", address: ADDRESS });
+  const q2 = await quote({ fulfilment: "PICKUP", stateCode: "CA", address: ADDRESS });
   assert.equal(q2.json.shippingUsd, "0.00", "a region sent with a pickup is ignored");
 });
 
@@ -141,7 +149,7 @@ test("totals are worked out on the server to the cent: items, coupon on the item
   const d = await quote(delivery());
   assert.deepEqual([d.json.subtotalUsd, d.json.discountUsd, d.json.shippingUsd, d.json.totalUsd], ["109.99", "0.00", "7.50", "117.49"]);
   assert.deepEqual(d.json.items.map((i) => [i.name, i.quantity, i.unitUsd, i.lineUsd]), [["Vitamin C Serum", 2, "45.00", "90.00"], ["Rose Cleanser", 1, "19.99", "19.99"]]);
-  assert.equal((await quote(delivery({ regionId: "r2" }))).json.totalUsd, "124.99");
+  assert.equal((await quote(delivery({ stateCode: "CA" }))).json.totalUsd, "124.99");
   assert.equal((await quote({ fulfilment: "PICKUP" })).json.totalUsd, "109.99");
   db.coupon.push({ id: "k1", code: "SAVE10", percent: 10, isActive: true });
   const c = await quote(delivery({ couponCode: "save10" }));
@@ -175,8 +183,9 @@ test("a paid order is saved with its items and prices at purchase time, shipping
   assert.ok(order);
   assert.deepEqual([order.status, order.fulfilment, order.memberId], ["NEW", "DELIVERY", "c1"]);
   assert.deepEqual([order.subtotalCents, order.discountCents, order.shippingCents, order.totalCents], [10999, 1100, 750, 10649]);
-  assert.deepEqual([order.shippingRegionId, order.shippingRegionName, order.couponId, order.couponCode], ["r1", "Nairobi", "k1", "SAVE10"]);
-  assert.deepEqual([order.shipStreet, order.shipTown, order.shipPhone], [ADDRESS.street, ADDRESS.town, ADDRESS.phone]);
+  assert.deepEqual([order.shippingRegionId, order.shippingRegionName, order.couponId, order.couponCode], ["r1", "Kansas", "k1", "SAVE10"]);
+  assert.deepEqual([order.shipStreet, order.shipApartment, order.shipTown, order.shipPostalCode, order.shipStateCode, order.shipPhone],
+    [ADDRESS.street, ADDRESS.apartment, ADDRESS.city, ADDRESS.zip, "KS", ADDRESS.phone], "the order keeps the state, the address and what was charged");
   assert.ok(order.placedAt);
   const lines = db.orderItem.filter((i) => i.orderId === order.id);
   assert.deepEqual(lines.map((i) => [i.productName, i.quantity, i.unitCents]), [["Vitamin C Serum", 2, 4500], ["Rose Cleanser", 1, 1999]]);
@@ -194,9 +203,9 @@ test("later price and region changes never alter a placed order", async () => {
   const { order } = await paidOrder();
   db.product.find((p) => p.id === "p1").priceUsd = 999;
   db.product.find((p) => p.id === "p1").name = "Renamed";
-  await call("PATCH", "/api/shipping-regions/r1", { token: SUPER(), body: { rateUsd: "50", name: "Nairobi CBD" } });
+  await call("PATCH", "/api/shipping-regions/r1", { token: SUPER(), body: { rateUsd: "50", name: "Kansas (revised)" } });
   const view = await call("GET", `/api/orders/${order.id}`, { token: SUPER() });
-  assert.deepEqual([view.json.subtotalUsd, view.json.shippingUsd, view.json.totalUsd, view.json.region], ["109.99", "7.50", "117.49", "Nairobi"]);
+  assert.deepEqual([view.json.subtotalUsd, view.json.shippingUsd, view.json.totalUsd, view.json.region], ["109.99", "7.50", "117.49", "Kansas"]);
   assert.deepEqual(view.json.items.map((i) => [i.name, i.unitUsd]), [["Vitamin C Serum", "45.00"], ["Rose Cleanser", "19.99"]]);
 });
 
@@ -207,14 +216,14 @@ test("the client is emailed a confirmation and the clinic team a notification, a
   assert.equal(toClient.length, 1);
   assert.equal(toClient[0].subject, "Your AuraMed order is confirmed");
   const html = toClient[0].htmlContent;
-  for (const want of ["Vitamin C Serum", "x 2", "Rose Cleanser", "$109.99", "$7.50", "$117.49", "12 Kimathi Street", "Nairobi", "Suzanne Gunn FNP"]) assert.ok(html.includes(want), "client email has " + want);
+  for (const want of ["Vitamin C Serum", "x 2", "Rose Cleanser", "$109.99", "$7.50", "$117.49", "9561 W. 87th St", "Overland Park", "Suzanne Gunn FNP"]) assert.ok(html.includes(want), "client email has " + want);
   assert.ok(!/\btax\b/i.test(html.replace(/<[^>]+>/g, " ")), "no tax lines");
   // the same recipients as a new booking request: every Super Admin and Staff login
   const staff = pp.emails.filter((e) => e.subject === "A new shop order has been placed");
   assert.deepEqual(staff.map((e) => e.to[0].email).sort(), ["admin@example.test", "staff@example.test"]);
   assert.match(staff[0].htmlContent, /Amina Otieno/);
   assert.match(staff[0].htmlContent, /Vitamin C Serum x 2/);
-  assert.match(staff[0].htmlContent, /Delivery, Nairobi/);
+  assert.match(staff[0].htmlContent, /Delivery, Kansas/);
   assert.ok(!/\$\d/.test(staff[0].htmlContent), "no amounts in the staff email");
   assert.deepEqual(db.emailLog.map((l) => l.type).sort(), ["NEW_ORDER_STAFF", "NEW_ORDER_STAFF", "ORDER_CONFIRMATION"]);
 });
@@ -424,15 +433,15 @@ test("a shop order appears on the Payments page", async () => {
 
 test("Super Admin and Staff list and open orders; an open cart is not an order", async () => {
   seed();
-  const { order } = await paidOrder(delivery({ regionId: "r2" }));
+  const { order } = await paidOrder(delivery({ stateCode: "CA" }));
   await add("p1", 1); // a new open cart
   for (const token of [SUPER(), STAFF()]) {
     const list = await call("GET", "/api/orders", { token });
     assert.equal(list.status, 200);
     assert.equal(list.json.length, 1);
     const o = list.json[0];
-    assert.deepEqual([o.id, o.status, o.fulfilment, o.region, o.client.name, o.client.phone], [order.id, "NEW", "DELIVERY", "Mombasa", "Amina Otieno", "555-0101"]);
-    assert.deepEqual(o.address, ADDRESS);
+    assert.deepEqual([o.id, o.status, o.fulfilment, o.region, o.client.name, o.client.phone], [order.id, "NEW", "DELIVERY", "California", "Amina Otieno", "555-0101"]);
+    assert.deepEqual(o.address, addressAsStored("CA"));
     assert.deepEqual(o.items.map((i) => [i.name, i.quantity]), [["Vitamin C Serum", 2], ["Rose Cleanser", 1]]);
     assert.deepEqual(o.statuses, ["NEW", "SHIPPED", "COMPLETED"]);
     assert.equal((await call("GET", `/api/orders/${order.id}`, { token })).status, 200);
@@ -454,7 +463,7 @@ test("the Super Admin sees the amounts on an order; Staff see what they need to 
   const staffRes = await call("GET", `/api/orders/${order.id}`, { token: STAFF() });
   const s = staffRes.json;
   assert.deepEqual(s.items.map((i) => [i.name, i.quantity]), [["Vitamin C Serum", 2], ["Rose Cleanser", 1]]);
-  assert.deepEqual(s.address, ADDRESS);
+  assert.deepEqual(s.address, addressAsStored("KS"));
   for (const bad of ["Usd", "SAVE10", "109.99", "106.49", "7.50", "45.00", "19.99", "discount", "total", "captureId", "payment"]) assert.ok(!staffRes.text.includes(bad), "Staff response must not contain " + bad);
   const staffList = await call("GET", "/api/orders", { token: STAFF() });
   assert.ok(!staffList.text.includes("Usd"));

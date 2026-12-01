@@ -57,7 +57,7 @@
       return `<tr class="detail"><td colspan="${isSuper ? 7 : 6}">
         <strong>Items</strong><ul>${o.items.map((i) => `<li>${esc(i.name)} x ${i.quantity}${isSuper ? ` &middot; $${esc(i.unitUsd)} each, $${esc(i.lineUsd)}` : ""}</li>`).join("")}</ul>
         ${o.client ? `<strong>Client</strong> ${esc(o.client.name)} &middot; ${esc(o.client.email)} &middot; ${esc(o.client.phone)}<br>` : ""}
-        ${o.address ? `<strong>Deliver to</strong> ${esc(o.address.street)}, ${esc(o.address.town)} &middot; ${esc(o.address.phone)}` : "<strong>Pickup at the spa</strong>"}
+        ${o.address ? `<strong>Deliver to</strong> ${esc(o.address.street)}${o.address.apartment ? ", " + esc(o.address.apartment) : ""}, ${esc(o.address.town)}${o.address.stateCode ? ", " + esc(o.address.stateCode) : ""}${o.address.postalCode ? " " + esc(o.address.postalCode) : ""} &middot; ${esc(o.address.phone)}` : "<strong>Pickup at the spa</strong>"}
         ${isSuper ? `<br><strong>Items</strong> $${esc(o.subtotalUsd)}${o.couponCode ? ` &middot; coupon ${esc(o.couponCode)} -$${esc(o.discountUsd)}` : ""} &middot; <strong>Shipping</strong> $${esc(o.shippingUsd)} &middot; <strong>Total</strong> $${esc(o.totalUsd)}` : ""}
       </td></tr>`;
     }

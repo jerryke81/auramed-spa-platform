@@ -69,7 +69,7 @@
       const err = document.getElementById("err");
       const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
       const usd = (n) => "$" + Number(n).toFixed(2);
-      const state = { checkoutOn: false, regions: [], form: { fulfilment: "DELIVERY", regionId: "", street: "", town: "", phone: "", coupon: "" }, quote: null, quoteError: "", couponMsg: null, seq: 0 };
+      const state = { checkoutOn: false, regions: [], form: { fulfilment: "DELIVERY", stateCode: "", street: "", apartment: "", town: "", postalCode: "", phone: "", coupon: "" }, quote: null, quoteError: "", couponMsg: null, seq: 0 };
 
       const FLASH = {
         paid: ["ok", "Thank you. Your order is confirmed and we have emailed you the details."],
@@ -135,17 +135,21 @@
         box.appendChild(choice);
 
         if (f.fulfilment === "DELIVERY") {
-          const wrap = el("div", "field"); const l = el("label", null, "Delivery region"); l.htmlFor = "region";
+          // Shipping is priced per state from Kansas City. The rate beside each state is what the
+          // server will charge; the amount on the order is always worked out there, not here.
+          const wrap = el("div", "field"); const l = el("label", null, "State"); l.htmlFor = "region";
           const sel = el("select"); sel.id = "region";
-          const first = el("option", null, "Choose your region"); first.value = ""; sel.appendChild(first);
-          state.regions.forEach((r) => { const o = el("option", null, r.name + " (" + usd(r.rateUsd) + ")"); o.value = r.id; if (r.id === f.regionId) o.selected = true; sel.appendChild(o); });
-          sel.addEventListener("change", () => { f.regionId = sel.value; refreshQuote(); });
+          const first = el("option", null, "Choose your state"); first.value = ""; sel.appendChild(first);
+          state.regions.forEach((r) => { const o = el("option", null, r.name + " (" + usd(r.rateUsd) + ")"); o.value = r.stateCode; if (r.stateCode === f.stateCode) o.selected = true; sel.appendChild(o); });
+          sel.addEventListener("change", () => { f.stateCode = sel.value; refreshQuote(); });
           wrap.appendChild(l); wrap.appendChild(sel); box.appendChild(wrap);
           if (!state.regions.length) box.appendChild(el("p", "hint", "We are not delivering anywhere online just now. Please choose pickup, or call us."));
           const s = field("Street address", "street", f.street, { maxLength: 200, autocomplete: "street-address" }); s.input.addEventListener("input", () => { f.street = s.input.value; });
-          const t = field("Town", "town", f.town, { maxLength: 120, autocomplete: "address-level2" }); t.input.addEventListener("input", () => { f.town = t.input.value; });
+          const ap = field("Apartment, suite or unit (optional)", "apartment", f.apartment, { maxLength: 120, autocomplete: "address-line2" }); ap.input.addEventListener("input", () => { f.apartment = ap.input.value; });
+          const t = field("City", "town", f.town, { maxLength: 120, autocomplete: "address-level2" }); t.input.addEventListener("input", () => { f.town = t.input.value; });
+          const z = field("ZIP code", "zip", f.postalCode, { maxLength: 10, autocomplete: "postal-code", inputMode: "numeric" }); z.input.addEventListener("input", () => { f.postalCode = z.input.value; });
           const p = field("Phone", "phone", f.phone, { maxLength: 40, type: "tel", autocomplete: "tel" }); p.input.addEventListener("input", () => { f.phone = p.input.value; });
-          [s, t, p].forEach((x) => box.appendChild(x.wrap));
+          [s, ap, t, z, p].forEach((x) => box.appendChild(x.wrap));
         } else {
           box.appendChild(el("p", "hint", "There is no shipping charge. We will let you know when your order is ready to collect."));
         }
@@ -182,16 +186,16 @@
         if (!q) return;
         li("Items", usd(q.subtotalUsd));
         if (q.coupon && Number(q.discountUsd) > 0) li("Coupon " + q.coupon.code + " (" + q.coupon.percent + "% off)", "-" + usd(q.discountUsd));
-        li(q.fulfilment === "DELIVERY" ? "Delivery" + (q.region ? " (" + q.region.name + ")" : "") : "Pickup", q.fulfilment === "DELIVERY" ? usd(q.shippingUsd) : "No charge");
+        li(q.fulfilment === "DELIVERY" ? "Shipping" + (q.region ? " (" + q.region.name + ")" : "") : "Pickup", q.fulfilment === "DELIVERY" ? usd(q.shippingUsd) : "No charge");
         li("Total", usd(q.totalUsd), "total");
       }
 
       async function refreshQuote(fromApply) {
         const f = state.form; const mine = ++state.seq;
         const cm = document.getElementById("couponMsg");
-        if (f.fulfilment === "DELIVERY" && !f.regionId) { state.quote = null; paintSummary(); if (cm) cm.textContent = ""; return; }
+        if (f.fulfilment === "DELIVERY" && !f.stateCode) { state.quote = null; paintSummary(); if (cm) cm.textContent = ""; return; }
         try {
-          const q = await MemberAuth.authFetch("/api/shop/checkout/quote", { method: "POST", body: JSON.stringify({ fulfilment: f.fulfilment, regionId: f.regionId || undefined, couponCode: f.coupon || undefined }) });
+          const q = await MemberAuth.authFetch("/api/shop/checkout/quote", { method: "POST", body: JSON.stringify({ fulfilment: f.fulfilment, stateCode: f.stateCode || undefined, couponCode: f.coupon || undefined }) });
           if (mine !== state.seq) return;
           state.quote = q; paintSummary();
           if (cm) { cm.style.color = ""; cm.textContent = q.coupon ? "Coupon applied." : ""; }
@@ -207,7 +211,10 @@
         const f = state.form; const pay = document.getElementById("payBtn"); const msg = document.getElementById("coErr");
         msg.style.display = "none";
         const body = { fulfilment: f.fulfilment, couponCode: f.coupon || undefined };
-        if (f.fulfilment === "DELIVERY") { body.regionId = f.regionId; body.address = { street: f.street, town: f.town, phone: f.phone }; }
+        if (f.fulfilment === "DELIVERY") {
+          body.stateCode = f.stateCode;
+          body.address = { street: f.street, apartment: f.apartment, city: f.town, zip: f.postalCode, phone: f.phone };
+        }
         pay.disabled = true; pay.textContent = "Taking you to checkout...";
         try {
           const r = await MemberAuth.authFetch("/api/shop/checkout/start", { method: "POST", body: JSON.stringify(body) });
