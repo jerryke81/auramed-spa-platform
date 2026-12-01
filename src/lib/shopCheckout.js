@@ -17,10 +17,14 @@ const FULFILMENTS = ["DELIVERY", "PICKUP"];
 const PHONE_RE = /^[0-9+()\-.\s]{5,40}$/;
 const STATUSES = { DELIVERY: ["NEW", "SHIPPED", "COMPLETED"], PICKUP: ["NEW", "READY_FOR_PICKUP", "COMPLETED"] };
 
-// Regions the client may choose from: only active ones.
+// The states a client may choose from: only active ones. Shipping is priced per state from
+// Kansas City, so a row without a stateCode is an older free-text region and is not offered.
 async function activeRegions() {
   const rows = await prisma.shippingRegion.findMany({ where: { isActive: true }, orderBy: { name: "asc" } });
-  return rows.sort((a, b) => a.name.localeCompare(b.name)).map((r) => ({ id: r.id, name: r.name, rateUsd: usd(r.rateCents) }));
+  return rows
+    .filter((r) => !!r.stateCode)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((r) => ({ id: r.id, stateCode: r.stateCode, name: r.name, rateUsd: usd(r.rateCents) }));
 }
 
 async function loadCart(memberId) {
@@ -46,23 +50,38 @@ function cartProblems(items) {
 
 const lineCents = (l) => toCents(l.product.priceUsd) * l.quantity;
 
+// Pickup is free and needs nothing. Delivery needs a state and an address. The state is a
+// 2-letter code; the browser also used to send a regionId and that still works, but the rate is
+// NEVER taken from the browser either way: price() looks it up.
 function parseCheckout(b) {
   b = b || {};
   const fulfilment = String(b.fulfilment || "").toUpperCase();
   if (!FULFILMENTS.includes(fulfilment)) return { error: "Please choose Delivery or Pickup." };
-  if (fulfilment === "PICKUP") return { clean: { fulfilment, regionId: null, address: null } };
+  if (fulfilment === "PICKUP") return { clean: { fulfilment, stateCode: null, regionId: null, address: null } };
+
+  const stateCode = typeof b.stateCode === "string" ? b.stateCode.trim().toUpperCase() : "";
   const regionId = typeof b.regionId === "string" ? b.regionId : "";
-  if (!regionId) return { error: "Please choose your delivery region from the list." };
+  if (!stateCode && !regionId) return { error: "Please choose your state from the list." };
+  if (stateCode && !/^[A-Z]{2}$/.test(stateCode)) return { error: "Please choose your state from the list." };
+
   const a = b.address && typeof b.address === "object" ? b.address : {};
-  const street = typeof a.street === "string" ? a.street.trim() : "";
-  const town = typeof a.town === "string" ? a.town.trim() : "";
-  const phone = typeof a.phone === "string" ? a.phone.trim() : "";
+  const text = (v) => (typeof v === "string" ? v.trim() : "");
+  const street = text(a.street);
+  const apartment = text(a.apartment);
+  const town = text(a.town) || text(a.city);
+  const postalCode = text(a.postalCode) || text(a.zip);
+  const phone = text(a.phone);
+
   if (!street) return { error: "Please enter your street address." };
   if (street.length > 200) return { error: "The street address is too long." };
-  if (!town) return { error: "Please enter your town." };
-  if (town.length > 120) return { error: "The town is too long." };
+  if (apartment.length > 120) return { error: "The apartment or suite is too long." };
+  if (!town) return { error: "Please enter your city." };
+  if (town.length > 120) return { error: "The city is too long." };
+  if (!postalCode) return { error: "Please enter your ZIP code." };
+  if (!/^\d{5}(-\d{4})?$/.test(postalCode)) return { error: "Please enter a ZIP code as 5 digits, for example 66212." };
   if (!PHONE_RE.test(phone)) return { error: "Please enter a phone number we can reach you on." };
-  return { clean: { fulfilment, regionId, address: { street, town, phone } } };
+
+  return { clean: { fulfilment, stateCode: stateCode || null, regionId, address: { street, apartment, town, postalCode, phone } } };
 }
 
 // Works out everything the client will pay. -> { error: {status, body} } | { items, region, coupon, totals, clean }
@@ -78,10 +97,16 @@ async function price(memberId, body) {
 
   let region = null;
   if (parsed.clean.fulfilment === "DELIVERY") {
-    const r = await prisma.shippingRegion.findUnique({ where: { id: parsed.clean.regionId } });
-    // Only an active region the Super Admin entered can be chosen; anything else is refused, whatever the browser sent.
-    if (!r || !r.isActive) return { error: { status: 400, body: { error: "Please choose your delivery region from the list.", code: "REGION" } } };
-    region = { id: r.id, name: r.name, rateCents: r.rateCents };
+    // THE RATE COMES FROM HERE, never from the request. The browser says which state; the
+    // amount charged is this row's rateCents.
+    const r = parsed.clean.stateCode
+      ? await prisma.shippingRegion.findUnique({ where: { stateCode: parsed.clean.stateCode } })
+      : await prisma.shippingRegion.findUnique({ where: { id: parsed.clean.regionId } });
+    // A state that is missing, switched off, or not a state at all is refused, whatever was sent.
+    if (!r || !r.isActive) {
+      return { error: { status: 400, body: { error: "We are not delivering to that state at the moment. Please choose another state, or choose pickup.", code: "REGION" } } };
+    }
+    region = { id: r.id, stateCode: r.stateCode || null, name: r.name, rateCents: r.rateCents };
   }
   let coupon = null;
   if (body && body.couponCode && String(body.couponCode).trim()) {
@@ -108,7 +133,7 @@ async function quote(memberId, body) {
   if (p.error) return p;
   return {
     items: linesView(p.lines), ...totalsView(p.totals), fulfilment: p.clean.fulfilment,
-    region: p.region ? { id: p.region.id, name: p.region.name } : null,
+    region: p.region ? { id: p.region.id, stateCode: p.region.stateCode, name: p.region.name, rateUsd: usd(p.region.rateCents) } : null,
     coupon: p.coupon ? { code: p.coupon.code, percent: p.coupon.percent } : null,
   };
 }
@@ -131,7 +156,12 @@ async function createPlacedOrder(tx, memberId, d, extra) {
       shippingRegionId: d.region ? d.region.id : null, shippingRegionName: d.region ? d.region.name : null,
       shippingCents: d.shippingCents, subtotalCents: d.subtotalCents, discountCents: d.discountCents, totalCents: d.totalCents,
       couponId: extra.couponId || null, couponCode: d.couponCode || null,
-      shipStreet: d.address ? d.address.street : null, shipTown: d.address ? d.address.town : null, shipPhone: d.address ? d.address.phone : null,
+      shipStreet: d.address ? d.address.street : null,
+      shipApartment: d.address ? d.address.apartment || null : null,
+      shipTown: d.address ? d.address.town : null,
+      shipPostalCode: d.address ? d.address.postalCode : null,
+      shipStateCode: d.region ? d.region.stateCode : null,
+      shipPhone: d.address ? d.address.phone : null,
     },
   });
   for (const it of d.items) {
@@ -234,7 +264,7 @@ async function notifyOrder(orderId) {
       name: `${member.firstName} ${member.lastName}`.trim(), items,
       subtotalUsd: usd(order.subtotalCents), discountUsd: usd(order.discountCents || 0), couponCode: order.couponCode,
       shippingUsd: usd(order.shippingCents || 0), totalUsd: usd(order.totalCents), fulfilment: order.fulfilment, regionName: order.shippingRegionName,
-      address: { street: order.shipStreet, town: order.shipTown, phone: order.shipPhone },
+      address: { street: order.shipStreet, apartment: order.shipApartment, town: order.shipTown, postalCode: order.shipPostalCode, stateCode: order.shipStateCode, phone: order.shipPhone },
     });
     await sendEmail({ to: member.email, toName: `${member.firstName} ${member.lastName}`.trim(), subject, html, type: "ORDER_CONFIRMATION" });
     await notifyNewOrder({ clientName: `${member.firstName} ${member.lastName}`.trim(), fulfilment: order.fulfilment, regionName: order.shippingRegionName, items: order.items.map((i) => ({ name: i.productName, quantity: i.quantity })) });
@@ -252,7 +282,10 @@ function orderView(o, items, member, isSuper) {
     statuses: STATUSES[o.fulfilment] || [],
     client: member ? { name: `${member.firstName} ${member.lastName}`.trim(), email: member.email, phone: member.mobile } : null,
     region: o.shippingRegionName || null,
-    address: o.fulfilment === "DELIVERY" ? { street: o.shipStreet, town: o.shipTown, phone: o.shipPhone } : null,
+    state: o.shipStateCode || null,
+    address: o.fulfilment === "DELIVERY"
+      ? { street: o.shipStreet, apartment: o.shipApartment || null, town: o.shipTown, postalCode: o.shipPostalCode || null, stateCode: o.shipStateCode || null, phone: o.shipPhone }
+      : null,
     items: items.map((i) => ({ name: i.productName, quantity: i.quantity, ...(isSuper ? { unitUsd: usd(i.unitCents || 0), lineUsd: usd((i.unitCents || 0) * i.quantity) } : {}) })),
   };
   if (isSuper) {

@@ -223,7 +223,10 @@ model Order {
   couponId           String?
   couponCode         String?   @db.VarChar(40)
   shipStreet         String?   @db.VarChar(200)
-  shipTown           String?   @db.VarChar(120)
+  shipApartment      String?   @db.VarChar(120) // apartment, suite or unit
+  shipTown           String?   @db.VarChar(120) // the city
+  shipPostalCode     String?   @db.VarChar(20)
+  shipStateCode      String?   @db.VarChar(2)   // the state the shipping was priced from
   shipPhone          String?   @db.VarChar(40)
   statusUpdatedAt    DateTime?
   statusUpdatedById  String?
@@ -814,6 +817,13 @@ model ShippingRegion {
   name        String   @unique @db.VarChar(120)
   rateCents   Int
   isActive    Boolean  @default(true)
+  // Since 2026-12-01 shipping is priced per US state from Kansas City. A row with a stateCode is
+  // one of the 50 states or DC; a row without one is an older free-text region, kept but
+  // deactivated. zone is the distance band the seeded rate came from, and rateNote carries
+  // "Estimate, replace with carrier rate" until a real carrier chart is imported.
+  stateCode   String?  @unique @db.VarChar(2)
+  zone        Int?
+  rateNote    String?  @db.VarChar(120)
   createdById String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @default(now()) @updatedAt

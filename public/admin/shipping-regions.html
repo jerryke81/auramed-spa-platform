@@ -16,6 +16,20 @@
     .notice.ok { background: rgba(60,122,79,0.12); color: var(--success); }
     .notice.err { background: rgba(168,60,60,0.12); color: var(--danger); }
     .banner { background: #faf8f4; border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem 0.9rem; font-size: 0.85rem; margin-bottom: 1rem; }
+    .rate-input { width: 6.5rem; padding: 0.35rem 0.5rem; border: 1px solid var(--border); border-radius: 6px; font: inherit; font-size: 0.88rem; }
+    .est { font-size: 0.72rem; color: var(--text-muted); display: block; margin-top: 2px; }
+    .zone-pill { font-size: 0.72rem; color: var(--text-muted); }
+    .dirty .rate-input { border-color: var(--accent); background: #fffdf5; }
+    .importer { border: 1px solid var(--border); border-radius: 10px; padding: 1rem; margin-bottom: 1.25rem; background: #fcfbf8; }
+    .importer h2 { font-size: 1rem; margin: 0 0 0.3rem; }
+    .importer p { font-size: 0.85rem; color: var(--text-muted); margin: 0 0 0.6rem; }
+    .importer textarea { width: 100%; min-height: 120px; box-sizing: border-box; padding: 0.6rem; border: 1px solid var(--border); border-radius: 8px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; }
+    .preview { margin-top: 0.9rem; font-size: 0.88rem; }
+    .preview table { width: 100%; }
+    .preview h3 { font-size: 0.85rem; margin: 0.8rem 0 0.3rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); }
+    .preview .bad { color: var(--danger); }
+    .sum { display: flex; flex-wrap: wrap; gap: 0.5rem 1.2rem; margin: 0.4rem 0 0.2rem; font-size: 0.88rem; }
+    .sum b { font-weight: 600; }
   </style>
 </head>
 <body>
@@ -25,24 +39,35 @@
       <div class="admin-header">
         <div>
           <h1>Shipping Regions</h1>
-          <p>The regions clients can choose when they ask for delivery, and the shipping rate for each. Only active regions are offered at checkout.</p>
+          <p>Shipping is priced per state from Kansas City. Edit a rate in the table and press Save rates. Only active states are offered at checkout.</p>
         </div>
       </div>
       <div class="banner" id="viewOnly" style="display:none">You can view this table. Only the Super Admin can add or change regions.</div>
       <div id="notice" role="status" aria-live="polite"></div>
 
-      <form id="form" class="form-row" autocomplete="off" style="display:none">
-        <div><label for="name">Region name</label><input id="name" maxlength="120" required></div>
-        <div><label for="rate">Shipping rate (USD)</label><input id="rate" inputmode="decimal" required style="width:8rem" placeholder="7.50"></div>
-        <button class="btn" type="submit" id="save">Add region</button>
-        <button class="btn btn-outline" type="button" id="cancelEdit" style="display:none">Cancel edit</button>
-      </form>
+      <div class="importer" id="importer" style="display:none">
+        <h2>Paste carrier chart</h2>
+        <p>Two columns, state and rate, with or without a header. The state can be a name or a two-letter code. You will see what changes before anything is saved.</p>
+        <textarea id="csv" spellcheck="false" placeholder="state,rate&#10;Kansas,9.25&#10;MO,9.25&#10;New York,21.00"></textarea>
+        <div class="form-row" style="margin:0.6rem 0 0">
+          <div><label for="csvFile">or choose a CSV file</label><input type="file" id="csvFile" accept=".csv,text/csv,text/plain"></div>
+          <button class="btn btn-outline" type="button" id="previewBtn">Preview changes</button>
+          <button class="btn" type="button" id="applyBtn" style="display:none">Apply these changes</button>
+          <button class="btn btn-outline" type="button" id="clearBtn" style="display:none">Clear</button>
+        </div>
+        <div class="preview" id="preview"></div>
+      </div>
+
+      <div class="form-row" id="saveBar" style="display:none">
+        <button class="btn" type="button" id="saveRates" disabled>Save rates</button>
+        <span class="zone-pill" id="dirtyCount"></span>
+      </div>
 
       <div class="table-wrap"><table>
-        <thead><tr><th>Region</th><th>Rate</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th>State</th><th>Code</th><th>Zone</th><th>Rate (USD)</th><th>Status</th><th></th></tr></thead>
         <tbody id="rows"></tbody>
       </table></div>
-      <div class="empty-state" id="empty" style="display:none">No regions yet. Clients cannot choose delivery until you add one.</div>
+      <div class="empty-state" id="empty" style="display:none">No states yet. Run the shipping migration to seed them.</div>
     </main>
   </div>
 
@@ -52,53 +77,139 @@
     AdminAuth.renderSidebar("shipping-regions.html");
     const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const notice = (kind, text) => { document.getElementById("notice").innerHTML = text ? `<div class="notice ${kind}">${esc(text)}</div>` : ""; };
-    let regions = [], canEdit = false, editing = null;
+    let regions = [], canEdit = false, zones = {}, dirty = new Map();
 
     async function load() {
       try {
         const d = await AdminAuth.authFetch("/api/shipping-regions");
-        regions = d.regions; canEdit = d.canEdit;
-        document.getElementById("form").style.display = canEdit ? "" : "none";
+        regions = d.regions; canEdit = d.canEdit; zones = d.zones || {};
+        dirty.clear();
+        document.getElementById("importer").style.display = canEdit ? "" : "none";
+        document.getElementById("saveBar").style.display = canEdit ? "" : "none";
         document.getElementById("viewOnly").style.display = canEdit ? "none" : "block";
         document.getElementById("empty").style.display = regions.length ? "none" : "block";
-        document.getElementById("rows").innerHTML = regions.map((r) => `<tr>
-          <td><strong>${esc(r.name)}</strong></td>
-          <td>$${esc(r.rateUsd)}</td>
+        renderRows();
+        markDirty();
+      } catch (e) { notice("err", "We could not load the states. " + e.message); }
+    }
+
+    function renderRows() {
+      document.getElementById("rows").innerHTML = regions.map((r) => {
+        const legacy = !r.stateCode;
+        return `<tr data-id="${esc(r.id)}">
+          <td><strong>${esc(r.name)}</strong>${legacy ? ' <span class="zone-pill">(older region, not a state)</span>' : ""}${r.rateNote ? `<span class="est">${esc(r.rateNote)}</span>` : ""}</td>
+          <td>${esc(r.stateCode || "—")}</td>
+          <td><span class="zone-pill" title="${esc(zones[r.zone] || "")}">${r.zone ? "Zone " + r.zone : "—"}</span></td>
+          <td>${canEdit ? `<input class="rate-input" inputmode="decimal" data-rate="${esc(r.id)}" value="${esc(r.rateUsd)}">` : "$" + esc(r.rateUsd)}</td>
           <td>${r.isActive ? '<span class="badge badge-confirmed">Active</span>' : '<span class="badge badge-draft">Inactive</span>'}</td>
-          <td style="white-space:nowrap">${canEdit ? `<button class="btn btn-small btn-outline" data-edit="${esc(r.id)}">Edit</button> <button class="btn btn-small btn-outline" data-toggle="${esc(r.id)}" data-active="${r.isActive}">${r.isActive ? "Deactivate" : "Activate"}</button>` : ""}</td></tr>`).join("");
-      } catch (e) { notice("err", "We could not load the regions. " + e.message); }
+          <td style="white-space:nowrap">${canEdit ? `<button class="btn btn-small btn-outline" data-toggle="${esc(r.id)}" data-active="${r.isActive}">${r.isActive ? "Deactivate" : "Activate"}</button>` : ""}</td></tr>`;
+      }).join("");
     }
 
-    function setEditing(r) {
-      editing = r ? r.id : null;
-      document.getElementById("name").value = r ? r.name : "";
-      document.getElementById("rate").value = r ? r.rateUsd : "";
-      document.getElementById("save").textContent = r ? "Save changes" : "Add region";
-      document.getElementById("cancelEdit").style.display = r ? "" : "none";
+    function markDirty() {
+      const n = dirty.size;
+      document.getElementById("saveRates").disabled = n === 0;
+      document.getElementById("dirtyCount").textContent = n ? `${n} ${n === 1 ? "rate" : "rates"} changed and not yet saved` : "";
+      regions.forEach((r) => {
+        const tr = document.querySelector(`tr[data-id="${CSS.escape(r.id)}"]`);
+        if (tr) tr.classList.toggle("dirty", dirty.has(r.id));
+      });
     }
 
-    document.getElementById("form").addEventListener("submit", async (ev) => {
-      ev.preventDefault();
-      const body = { name: document.getElementById("name").value, rateUsd: document.getElementById("rate").value.trim() };
+    // Inline editing: a changed rate is held until Save rates, so one slip does not save at once.
+    document.getElementById("rows").addEventListener("input", (ev) => {
+      const input = ev.target.closest("[data-rate]");
+      if (!input) return;
+      const id = input.dataset.rate;
+      const original = (regions.find((r) => r.id === id) || {}).rateUsd;
+      const now = input.value.trim();
+      if (now === String(original)) dirty.delete(id); else dirty.set(id, now);
+      markDirty();
+    });
+
+    document.getElementById("saveRates").addEventListener("click", async () => {
+      const btn = document.getElementById("saveRates");
+      btn.disabled = true;
+      let saved = 0;
+      const failures = [];
+      for (const [id, rateUsd] of [...dirty.entries()]) {
+        const name = (regions.find((r) => r.id === id) || {}).name || id;
+        try {
+          await AdminAuth.authFetch(`/api/shipping-regions/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ rateUsd }) });
+          saved++;
+        } catch (e) { failures.push(name + ": " + e.message); }
+      }
+      if (failures.length) notice("err", `Saved ${saved}. These did not save. ${failures.join(" ")}`);
+      else notice("ok", `Saved ${saved} ${saved === 1 ? "rate" : "rates"}.`);
+      load();
+    });
+
+    document.getElementById("rows").addEventListener("click", async (ev) => {
+      const b = ev.target.closest("button[data-toggle]");
+      if (!b) return;
       try {
-        if (editing) await AdminAuth.authFetch(`/api/shipping-regions/${encodeURIComponent(editing)}`, { method: "PATCH", body: JSON.stringify(body) });
-        else await AdminAuth.authFetch("/api/shipping-regions", { method: "POST", body: JSON.stringify(body) });
-        notice("ok", editing ? "The region was updated." : "The region was added.");
-        setEditing(null); load();
+        await AdminAuth.authFetch(`/api/shipping-regions/${encodeURIComponent(b.dataset.toggle)}`, { method: "PATCH", body: JSON.stringify({ isActive: b.dataset.active !== "true" }) });
+        notice("", ""); load();
       } catch (e) { notice("err", e.message); }
     });
-    document.getElementById("cancelEdit").addEventListener("click", () => setEditing(null));
-    document.addEventListener("click", async (ev) => {
-      const b = ev.target.closest("button");
-      if (!b) return;
-      if (b.dataset.edit) { setEditing(regions.find((r) => r.id === b.dataset.edit)); window.scrollTo({ top: 0, behavior: "smooth" }); }
-      if (b.dataset.toggle) {
-        try {
-          await AdminAuth.authFetch(`/api/shipping-regions/${encodeURIComponent(b.dataset.toggle)}`, { method: "PATCH", body: JSON.stringify({ isActive: b.dataset.active !== "true" }) });
-          notice("", ""); load();
-        } catch (e) { notice("err", e.message); }
-      }
+
+    // ---- paste carrier chart ----
+    const csvBox = document.getElementById("csv");
+    const previewBox = document.getElementById("preview");
+
+    document.getElementById("csvFile").addEventListener("change", async (ev) => {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      csvBox.value = await file.text();
+      previewBox.textContent = "";
+      document.getElementById("applyBtn").style.display = "none";
     });
+
+    const rowsTable = (title, list, cells, cls) => list.length
+      ? `<h3${cls ? ` class="${cls}"` : ""}>${esc(title)} (${list.length})</h3><div class="table-wrap"><table><tbody>${list.map(cells).join("")}</tbody></table></div>`
+      : "";
+
+    function showPreview(d) {
+      const c = d.counts;
+      previewBox.innerHTML =
+        `<div class="sum">
+           <span><b>${c.willChange}</b> will change</span>
+           <span><b>${c.alreadyRight}</b> already right</span>
+           <span><b>${c.leftAlone}</b> left alone</span>
+           <span class="${c.unmatched ? "bad" : ""}"><b>${c.unmatched}</b> could not be used</span>
+           ${d.duplicates ? `<span><b>${d.duplicates}</b> repeated in the chart, last value used</span>` : ""}
+         </div>` +
+        rowsTable("Changing", d.changes, (r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.code)}</td><td>$${esc(r.fromUsd)} &rarr; <strong>$${esc(r.toUsd)}</strong></td></tr>`) +
+        rowsTable("Rows we could not use", d.unmatched, (u) => `<tr><td>line ${esc(u.line)}</td><td>${esc(u.state) || "(blank)"}</td><td>${esc(u.rate) || "(blank)"}</td><td class="bad">${esc(u.reason)}</td></tr>`) +
+        rowsTable("Left alone, not in the chart", d.missingFromChart, (r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.code)}</td><td>$${esc(r.rateUsd)}</td></tr>`);
+      document.getElementById("applyBtn").style.display = c.willChange ? "" : "none";
+      document.getElementById("clearBtn").style.display = "";
+    }
+
+    document.getElementById("previewBtn").addEventListener("click", async () => {
+      notice("", "");
+      try {
+        showPreview(await AdminAuth.authFetch("/api/shipping-regions/import/preview", { method: "POST", body: JSON.stringify({ csv: csvBox.value }) }));
+      } catch (e) { previewBox.textContent = ""; notice("err", e.message); }
+    });
+
+    document.getElementById("applyBtn").addEventListener("click", async () => {
+      if (!confirm("Apply these rates? The states listed as changing will be updated.")) return;
+      try {
+        const d = await AdminAuth.authFetch("/api/shipping-regions/import/apply", { method: "POST", body: JSON.stringify({ csv: csvBox.value }) });
+        notice("ok", d.message);
+        csvBox.value = ""; previewBox.textContent = "";
+        document.getElementById("applyBtn").style.display = "none";
+        load();
+      } catch (e) { notice("err", e.message); }
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      csvBox.value = ""; previewBox.textContent = "";
+      document.getElementById("applyBtn").style.display = "none";
+      document.getElementById("clearBtn").style.display = "none";
+    });
+
     load();
   </script>
 </body>
