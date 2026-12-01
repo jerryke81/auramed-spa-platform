@@ -16,6 +16,20 @@
   function del(k) { try { localStorage.removeItem(k); } catch (e) {} }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 
+  // The favicon is added from here, so every page that loads this script gets it without
+  // each one having to carry the tag. The admin pages do the same from /admin/admin.js.
+  function favicon() {
+    try {
+      if (document.querySelector('link[rel="icon"]')) return;
+      var link = document.createElement("link");
+      link.rel = "icon";
+      link.type = "image/png";
+      link.href = "/images/auramed-favicon.png";
+      (document.head || document.documentElement).appendChild(link);
+    } catch (e) { /* a missing favicon must never break a page */ }
+  }
+  favicon();
+
   var BREAKPOINT = 1060; // keep in step with site-frame.css
   var cartCount = null;  // unknown until the cart has been fetched
   var header = null;
@@ -25,7 +39,7 @@
     if (el && el.dataset.active) return el.dataset.active;
     var p = location.pathname.toLowerCase();
     if (/^\/(shop|product-detail|cart)\.html/.test(p)) return "shop";
-    if (/^\/(blog|blog-post|before-and-after|results|gift-cards)\.html/.test(p)) return "matrix";
+    if (/^\/(blog|blog-post|before-and-after|results|gift-cards|faq|terms)\.html/.test(p)) return "matrix";
     if (/^\/(treatments|treatment-detail|procedure-1)\.html/.test(p)) return "treatments";
     if (/^\/(team|specialist-detail|suzanne)\.html/.test(p)) return "team";
     if (/^\/who-we-are\.html/.test(p)) return "who";
@@ -62,14 +76,14 @@
     return '<header class="site-header" id="siteHdr">' +
       '<div class="hdr-util" id="hdrUtil">' + authHtml(false) + "</div>" +
       '<div class="hdr-main">' +
-        '<a href="/index.html" class="logo">AURAMED<span>Spa &amp; Wellness</span></a>' +
+        '<a href="/index.html" class="logo"><img src="/images/logo.png" alt="AuraMed Spa and Wellness"></a>' +
         '<button type="button" class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="siteMenu" aria-label="Open menu"><span></span><span></span><span></span></button>' +
         '<nav id="siteMenu" aria-label="Main"><ul>' +
           '<li><a href="/who-we-are.html"' + cls(a === "who") + ">Who We Are</a></li>" +
           '<li><a href="/treatments.html"' + cls(a === "treatments") + ">Treatments</a></li>" +
           '<li><a href="/shop.html"' + cls(a === "shop") + ">Shop</a></li>" +
           '<li class="dropdown"><a href="#" class="dd-parent"' + cls(a === "matrix") + ' aria-haspopup="true">Matrix &#9662;</a>' +
-            '<div class="dropdown-menu"><a href="/blog.html">Blog</a><a href="#">FAQs</a><a href="#">Terms</a><a href="/before-and-after.html">Before and After</a><a href="/gift-cards.html">Gift Cards</a></div></li>' +
+            '<div class="dropdown-menu"><a href="/blog.html">Blog</a><a href="/faq.html">FAQ</a><a href="/terms.html">Terms</a><a href="/before-and-after.html">Before and After</a><a href="/gift-cards.html">Gift Cards</a></div></li>' +
           '<li><a href="/team.html"' + cls(a === "team") + ">Our Team</a></li>" +
           '<li><a href="/contact.html"' + cls(a === "contact") + ">Get In Touch</a></li>" +
           authHtml(true) +
@@ -82,14 +96,14 @@
   var footerHtml =
     '<footer class="site-footer">' +
       '<div class="footer-grid">' +
-        '<div class="footer-brand"><h3>AURAMED</h3><p>Setting a premium standard in clinical medspa environments through plant-powered biological treatments and meticulous precision.</p></div>' +
+        '<div class="footer-brand"><img src="/images/footer-logo-inverted.png" alt="AuraMed Spa and Wellness"><p>Setting a premium standard in clinical medspa environments through plant-powered biological treatments and meticulous precision.</p></div>' +
         '<div class="footer-column"><h4>Navigation</h4><ul>' +
           '<li><a href="/who-we-are.html">Who We Are</a></li><li><a href="/treatments.html">Treatments</a></li>' +
           '<li><a href="/shop.html">Shop Products</a></li><li><a href="/appointment.html">Online Booking</a></li>' +
         '</ul></div>' +
         '<div class="footer-column"><h4>Matrix</h4><ul>' +
-          '<li><a href="/blog.html">Blog</a></li><li><a href="#">FAQs</a></li>' +
-          '<li><a href="/before-and-after.html">Before and After</a></li><li><a href="/gift-cards.html">Gift Cards</a></li><li><a href="#">Terms of Care</a></li>' +
+          '<li><a href="/blog.html">Blog</a></li><li><a href="/faq.html">FAQ</a></li>' +
+          '<li><a href="/before-and-after.html">Before and After</a></li><li><a href="/gift-cards.html">Gift Cards</a></li><li><a href="/terms.html">Terms of Care</a></li>' +
         '</ul></div>' +
         '<div class="footer-newsletter"><h4>Stay Informed</h4><p>Subscribe to receive aesthetic research updates and priority scheduling access.</p>' +
           '<div class="newsletter-form"><input type="email" placeholder="Your Email Address" aria-label="Your email address"><button type="button">Join</button></div></div>' +

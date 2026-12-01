@@ -82,6 +82,18 @@ function clinicBlock() {
   </div>`;
 }
 
+// The logo in the email header. The header is dark green, so it is the inverted (white) file.
+// Mail clients cannot follow a relative path, so this needs the absolute site address: without
+// one (a local run with no SITE_URL) it falls back to the wordmark this always used.
+function brandMark() {
+  const base = siteBase();
+  if (!base) {
+    return `<div style="color:${GOLD};font-size:20px;letter-spacing:3px;font-weight:700;">AURAMED</div>
+      <div style="color:#d9e0dc;font-size:12px;letter-spacing:1px;margin-top:2px;">Spa &amp; Wellness</div>`;
+  }
+  return `<img src="${esc(base)}/images/footer-logo-inverted.png" alt="${esc(CLINIC.brand)}" width="200" style="display:block;width:200px;max-width:100%;height:auto;border:0;">`;
+}
+
 function layout({ preheader, heading, bodyHtml }) {
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>${esc(heading)}</title></head>
@@ -89,10 +101,7 @@ function layout({ preheader, heading, bodyHtml }) {
 <span style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(preheader)}</span>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ecebe4;"><tr><td align="center" style="padding:20px 10px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:10px;overflow:hidden;">
-    <tr><td style="background:${GREEN};padding:22px 28px;border-bottom:3px solid ${GOLD};">
-      <div style="color:${GOLD};font-size:20px;letter-spacing:3px;font-weight:700;">AURAMED</div>
-      <div style="color:#d9e0dc;font-size:12px;letter-spacing:1px;margin-top:2px;">Spa &amp; Wellness</div>
-    </td></tr>
+    <tr><td style="background:${GREEN};padding:22px 28px;border-bottom:3px solid ${GOLD};">${brandMark()}</td></tr>
     <tr><td style="padding:28px;color:${GREEN};font-size:15px;line-height:1.65;">
       <h1 style="margin:0 0 14px;font-size:22px;font-weight:600;color:${GREEN};">${esc(heading)}</h1>
       ${bodyHtml}

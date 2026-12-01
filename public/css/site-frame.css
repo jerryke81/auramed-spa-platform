@@ -62,6 +62,12 @@ footer.site-footer { background: var(--sf-primary); color: #fff; padding: 6rem 4
 }
 .site-footer h3, .site-footer h4 { font-weight: 400; margin: 0; }
 .site-footer .footer-brand h3 { font-family: 'Playfair Display', serif; color: #fff; font-size: 1.8rem; letter-spacing: 2px; margin-bottom: 1rem; }
+/* The real logos. The header sits on a light background and takes the dark logo; the footer is
+   dark green and takes the inverted one. Both files are 800x200, so height alone sets the size. */
+.site-header .logo img { display: block; height: 46px; width: auto; max-width: 100%; }
+.site-footer .footer-brand img { display: block; height: 52px; width: auto; max-width: 220px; margin-bottom: 1rem; }
+@media (max-width: 1060px) { .site-header .logo img { height: 38px; } }
+@media (max-width: 480px) { .site-header .logo img { height: 32px; } }
 .site-footer .footer-brand p { color: rgba(255,255,255,0.6); font-weight: 300; font-size: 0.95rem; max-width: 320px; }
 .site-footer h4 { color: var(--sf-accent); font-family: 'Inter', sans-serif; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 2px; margin-bottom: 1.5rem; }
 .site-footer ul { list-style: none; display: flex; flex-direction: column; gap: 0.8rem; margin: 0; padding: 0; }

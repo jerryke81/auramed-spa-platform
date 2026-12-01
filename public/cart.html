@@ -165,6 +165,9 @@
         box.appendChild(pay);
         if (blocked) box.appendChild(el("p", "hint", "Please fix the items marked above, and then you can pay."));
         box.appendChild(el("p", "hint", "Secure payment. Pay with PayPal, debit card or credit card."));
+        const terms = el("p", "hint"); terms.appendChild(document.createTextNode("By ordering you accept our "));
+        const tl = el("a", null, "Terms"); tl.href = "/terms.html"; terms.appendChild(tl); terms.appendChild(document.createTextNode("."));
+        box.appendChild(terms);
         root.appendChild(box);
         paintSummary();
         if (!blocked) refreshQuote();

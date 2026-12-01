@@ -222,6 +222,19 @@ const AdminAuth = (function () {
     } catch (e) { /* badges are decoration; never break a page over them */ }
   }
 
+  // The favicon, added from here so every admin page gets it without carrying the tag itself.
+  // The public and account pages do the same from /js/site-chrome.js.
+  (function favicon() {
+    try {
+      if (document.querySelector('link[rel="icon"]')) return;
+      const link = document.createElement("link");
+      link.rel = "icon";
+      link.type = "image/png";
+      link.href = "/images/auramed-favicon.png";
+      (document.head || document.documentElement).appendChild(link);
+    } catch (e) { /* a missing favicon must never break a page */ }
+  })();
+
   function renderSidebar(activePage, options) {
     const role = getRole();
     const container = document.getElementById("adminSidebar");
@@ -242,7 +255,7 @@ const AdminAuth = (function () {
 
     container.className = "sidebar";
     container.innerHTML = `
-      <div class="sidebar-brand"><h1>AURAMED</h1><p>SPA &amp; WELLNESS</p></div>
+      <div class="sidebar-brand"><img src="/images/footer-logo-inverted.png" alt="AuraMed Spa and Wellness"></div>
       <div class="sidebar-nav">${navHtml}</div>
       <div class="sidebar-footer">
         Signed in as<strong>${String(role || "").replace(/_/g, " ")}</strong>
