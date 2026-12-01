@@ -45,11 +45,12 @@ const MAPPING = {
   BOTOX_NEUROMODULATORS: ["Botox", "Neuromodulators (Botox, Dysport, Jeuveau, Letybo)"],
   DERMAL_FILLERS: ["Hyaluronic Fillers (Restylane, Radiesse)", "Natural PRP Filler"],
   SCULPTRA: ["Sculptra Aesthetic"],
-  // The clinic has ONE treatment covering both shots, so only one of the two questionnaires can
-  // be attached to it. The O-Shot screening is used because it is the one with pregnancy and
-  // postpartum questions. See the report: this needs the client's decision.
-  O_SHOT_PRP: ["O & P Shot With PRP"],
-  P_SHOT_PRP: [],
+  // Split into two treatments on 2026-12-01 (scripts/split-oshot-pshot.js), so each shot now
+  // carries its own screening: the PDF's two are genuinely different, one asking about
+  // pregnancy and pelvic surgery and the other about prostate surgery and erectile function.
+  // Run scripts/split-oshot-pshot.js first on a database still holding the combined treatment.
+  O_SHOT_PRP: ["O-Shot with PRP"],
+  P_SHOT_PRP: ["P-Shot with PRP"],
   CHEMICAL_PEELS: ["Botanical-Based Chemical Peels"],
   MEDICAL_WEIGHT_LOSS: ["Medical Weight Loss + Peptide Therapy"],
   DERMAPLANING: ["Dermaplaning"],
