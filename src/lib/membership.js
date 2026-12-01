@@ -2,7 +2,24 @@
 // easy to test. "Member" is never stored on a client: it is derived here from
 // Membership rows and the clock, so it is correct even if no job ever runs.
 
-const TIERS = ["PREMIUM", "VIP"];
+// The packages on sale, cheapest first. The stored tier IS the name shown to clients, so
+// every page that already printed `tier` keeps working without a lookup table.
+const TIERS = ["BOTANICAL BALANCE", "GLOW RITUAL", "RADIANCE LUXURY"];
+
+// The monthly charge for each package. The seeded MembershipFee rows are this times the
+// number of months; after that the prices are whatever Super Admin has saved, so these
+// values are the starting point and not the authority.
+const MONTHLY_USD = {
+  "BOTANICAL BALANCE": "59.00",
+  "GLOW RITUAL": "159.00",
+  "RADIANCE LUXURY": "259.00",
+};
+
+// Retired on 2026-12-01. Existing members keep theirs until it ends and nothing is rewritten,
+// but these cannot be bought or renewed. RETIRED_SUCCESSOR is what we offer them next.
+const RETIRED_TIERS = ["PREMIUM", "VIP"];
+const RETIRED_SUCCESSOR = { PREMIUM: "BOTANICAL BALANCE", VIP: "GLOW RITUAL" };
+
 const DURATIONS = [1, 3, 6, 12]; // months
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EXPIRED_RECENTLY_DAYS = 30;
@@ -91,6 +108,30 @@ function isValidPackage(tier, months) {
   return TIERS.includes(tier) && DURATIONS.includes(Number(months));
 }
 
+// A tier that is no longer on sale but may still be on a client's membership row.
+function isRetiredTier(tier) {
+  return RETIRED_TIERS.includes(tier);
+}
+
+// Every tier we recognise, on sale or not. Used for display, never to let a purchase through.
+function isKnownTier(tier) {
+  return TIERS.includes(tier) || isRetiredTier(tier);
+}
+
+// What a member on a retired package is offered when theirs ends.
+function successorOf(tier) {
+  return RETIRED_SUCCESSOR[tier] || null;
+}
+
+// The seeded price for a package: the monthly charge times the number of months.
+// Returns null for a tier with no monthly charge, so the caller can skip it.
+function seedPrice(tier, months) {
+  const monthly = MONTHLY_USD[tier];
+  if (!monthly || !DURATIONS.includes(Number(months))) return null;
+  const cents = Math.round(Number(monthly) * 100) * Number(months);
+  return (cents / 100).toFixed(2);
+}
+
 // Strict price check for the fees form: a positive number, at most 2 decimals,
 // returned as a string like "25.00" (Prisma Decimal accepts strings). No float maths on money.
 function parsePrice(value) {
@@ -102,6 +143,7 @@ function parsePrice(value) {
 }
 
 module.exports = {
-  TIERS, DURATIONS, EXPIRED_RECENTLY_DAYS,
+  TIERS, DURATIONS, EXPIRED_RECENTLY_DAYS, MONTHLY_USD, RETIRED_TIERS, RETIRED_SUCCESSOR,
   addMonths, addDays, daysLeft, stateOf, summarize, planActivation, isValidPackage, parsePrice,
+  isRetiredTier, isKnownTier, successorOf, seedPrice,
 };

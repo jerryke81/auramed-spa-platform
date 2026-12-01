@@ -1,5 +1,7 @@
 /**
  * Renders product cards into .shop-grid from GET /api/products.
+ * Needs /js/product-format.js for the size and the 25-word description.
+ * The card shows a short description only: the full text is on the product's View page.
  * Note: the previous static build had a "Skin Type" meta field per product
  * that isn't part of the Product model — dropped here rather than invented.
  */
@@ -11,6 +13,9 @@
 
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+  // "50 ml", or nothing at all when no size and unit have been saved for the product.
+  const measure = (p) => ProductFormat.measurement(p);
+
   function cardHtml(p) {
     return `
       <article class="product-card">
@@ -20,10 +25,10 @@
         <div class="product-details-box">
           <span class="product-tag">Category: ${esc(p.category)}</span>
           <h2>${esc(p.name)}</h2>
-          <div class="product-meta-strip">
-            <div class="meta-item"><span class="meta-label">Volume</span><span class="meta-value">${esc(p.weightValue)}${esc(String(p.weightUnit).toLowerCase())}</span></div>
-          </div>
-          <p class="product-description">${esc(p.description)}</p>
+          ${measure(p) ? `<div class="product-meta-strip">
+            <div class="meta-item"><span class="meta-label">Size</span><span class="meta-value">${esc(measure(p))}</span></div>
+          </div>` : ""}
+          <p class="product-description">${esc(ProductFormat.shortDescription(p.description))}</p>
           <div class="product-price">$${p.priceUsd}</div>
           <div class="product-actions">
             ${p.stock === 0 ? '<span class="cta-btn" style="opacity:0.5;cursor:default;" aria-disabled="true">Out of stock</span>' : `<a href="#" class="cta-btn" onclick="addToCart('${p.id}'); return false;">Add to Cart</a>`}

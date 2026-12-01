@@ -40,7 +40,7 @@ Read that file before making architectural changes.
 - **Auth:** JWT (`jsonwebtoken`) + bcrypt password hashing
 - **Payments:** PayPal only (client decision — do not add Stripe)
 - **Frontend:** merged into this repo under `public/` — 9 static HTML pages
-  (index, treatments, procedure-1, shop, team, suzanne, results, who-we-are,
+  (index, treatments, procedure-1, shop, team, suzanne, before-and-after, who-we-are,
   contact, appointment) built premium-editorial style (Playfair Display +
   Inter, forest green/gold/cream palette). Served directly by Express via
   `express.static("public")`. `procedure-1.html` and `suzanne.html` are
@@ -624,7 +624,7 @@ Source: the client's spec. Logic in `src/lib/autoAssign.js` (`pickSpecialist`), 
   products, treatments already had it; blog is new). Staff can upload (blog photos), and the stored file extension now
   comes from the checked image type, not the uploaded filename. Static marketing images are not editable from the
   admin: home, who-we-are, results and the team hero are fixed in the HTML. The files that 404 on the live site are
-  the `results.html` before/after gallery (8), the `team.html` hero (1), and the unused templates `suzanne.html`
+  the `before-and-after.html` (was `results.html`) gallery (8), the `team.html` hero (1), and the unused templates `suzanne.html`
   (`/images/team/evelyn-thorne.png`) and `procedure-1.html`; the client supplies replacements.
 - **Errors.** `src/lib/errorHandler.js` (used by `src/index.js`): Prisma P2025 (missing item) is a 404, P2003 (still
   linked, for example a treatment with bookings) is a 409, P2000 (too long) is a 400, anything else a 500 logged
@@ -940,3 +940,68 @@ before: gift cards cannot be bought online, the cart has no checkout and keeps i
 - **Not built:** a "my orders" page for clients, refunds of shop orders, paying with a gift card online, editing a gift card's recipient, tax.
 - Migration `20261208090000_gift_cards_shop` is additive (nullable columns on `Product`, `Order`, `OrderItem`; new tables `ShippingRegion`,
   `GiftCard`, `GiftCardRedemption`). Tests (PayPal and Brevo mocked): `test/giftCards.test.js`, `test/shopCheckout.test.js`.
+
+## Home cards, Pay now, Before and After, product size, membership rename (added 2026-12-01, branch `site-and-membership-updates`)
+- **Home page modality cards.** The four Clinical Modalities photos (Face, Skin, Body, Wellness) were different
+  heights: `.treatment-card img` had `height: 60%` of the card and the default `flex-shrink: 1`, so a longer
+  description squeezed one card's photo shorter than its neighbours'. The photo is now `flex: 0 0 auto` with a
+  fixed `height: 300px` (240px below 768px, where the card height goes `auto` so the text still fits), and
+  `.treatment-info` is `flex: 1 1 auto; min-height: 0`. Checked in headless Chrome: all four render 282x300 at
+  1366px and 247x240 at 390px, `object-fit: cover`, flush with the top of the card, from source images whose
+  natural sizes are 600x400, 600x378 and 600x698. No sideways scrolling at 390px.
+- **"Pay now" everywhere.** The shop checkout (`cart.html`), gift cards (`gift-cards.html`) and the booking
+  deposit (`payment-panel.js`, button was "Pay Deposit and Request Appointment") now read **Pay now**, and the
+  "taking you away" labels read "Taking you to checkout...". The copy beside each is one sentence:
+  "Secure payment. Pay with PayPal, debit card or credit card." **Label and copy only: no payment logic,
+  `src/lib/paypal.js` and the checkout routes are untouched.** One real bug fixed while here: on a failed submit
+  `render-appointment.js` reset the button to "Request Appointment" even with deposits on, so `paying` moved out
+  of the `try` block and the reset keeps the paying label.
+- **"Our Results" is now "Before and After"**: menu, footer, `<h1>` and `<title>`. `public/results.html` is
+  `public/before-and-after.html`, and `/results.html` and `/results` answer **301** to it from `RENAMED_PAGES`
+  in `src/index.js`, registered before `express.static` so a renamed page always redirects. Put any future page
+  rename in that map. The home page's own "Our Results Speak For Themselves" section is marketing copy, not the
+  menu item, and was left alone (it links nowhere; worth pointing at the new page if the client wants that).
+- **Product measurement.** `Product.unit` (`mg | g | kg | t | lb | ml | l`) and `Product.sizeValue`, both
+  optional, shown as "50 ml" on the shop card, the product page and the admin table. The admin form has a number
+  input and a dropdown with the full names (Milligram, Gram, Kilogram, Tonne, Pound, Millilitre, Litre). One of
+  the pair without the other is a 400: a product never shows a bare number or a bare unit. `weightValue` and
+  `weightUnit` are **retired, not dropped**: both are now nullable, the API still accepts them, and
+  `public/js/product-format.js` falls back to them (KG/GRAMS/LITER map to kg/g/l) so a product saved before this
+  still reads. `VALID_UNITS` in `src/routes/products.js` and `ProductFormat.UNITS` must stay in step.
+- **Shop cards show 25 words.** `ProductFormat.shortDescription` cuts a listing description to 25 words and adds
+  an ellipsis (whitespace collapsed first, so a line break is not a word). The full text is only on the product's
+  View page, which is unchanged. `product-format.js` is a plain browser script that also `module.exports`, so the
+  tests run the same code the pages do.
+- **Memberships renamed and repriced.** PREMIUM and VIP are retired. On sale: **BOTANICAL BALANCE $59**,
+  **GLOW RITUAL $159**, **RADIANCE LUXURY $259** a month, with the privileges the client gave, seeded into
+  `MembershipTier` and editable at admin > Membership Fees.
+  - **The stored `tier` IS the name shown to clients** ("BOTANICAL BALANCE", with the space). That is why every
+    page that already printed `tier` needed no lookup table. `MONTHLY_USD` in `src/lib/membership.js` holds the
+    monthly charge; `seedPrice(tier, months)` is the charge times the months, worked out in whole cents.
+  - **Durations stay 1/3/6/12 months** and the seeded longer prices are straight multiples with no bulk discount
+    (so 12 months of BOTANICAL BALANCE is $708). **This is an assumption**: the client said "monthly charges" and
+    gave one price per package. If they want monthly only, cut `DURATIONS` to `[1]`; if they want a discount for
+    longer terms, Super Admin edits the price grid. Nothing else changes either way.
+  - **Existing members keep working and nothing was migrated.** `RETIRED_TIERS` and `RETIRED_SUCCESSOR` in
+    `membership.js`: a PREMIUM or VIP `Membership` row is untouched, stays ACTIVE to its own end date at the
+    price paid, and shows under its own name in the Members panel. It cannot be bought or renewed
+    (`isValidPackage` only allows the three on sale), and the 409 for a tier change while active now says the
+    package is no longer sold and names the successor. `membershipView` carries `tierRetired` and
+    `tierSuccessor`, which the membership page and the account dashboard use to word it honestly.
+    **Mapping, for the record: PREMIUM → BOTANICAL BALANCE, VIP → GLOW RITUAL** (entry and step up; RADIANCE
+    LUXURY is new). That mapping is only what we *offer* them next. **No existing row is rewritten, so nobody is
+    moved onto a tier they did not pay for.** Rewriting them needs the client's say-so.
+  - `GET /api/account/membership/plans` gains `onSale` and `monthlyUsd` per plan, and appends the client's own
+    retired package with no prices so they can still read their privileges. `GET /api/memberships/fees` gains
+    `monthlyUsd` and `retiredTiers` (listed only while a member is still on one); a retired package's privileges
+    can be corrected, its prices cannot be set.
+- **Migrations** `20261209090000_product_measurement` and `20261209090100_membership_tiers_rename`. Additive
+  apart from making the two weight columns nullable and deleting the retired `MembershipFee` rows (price
+  configuration, not history). **Back up the live database first**, on the VPS:
+  `mysqldump -u <user> -p --single-transaction --routines <database> > ~/backups/auramed-$(date +%F-%H%M).sql`
+  then `npx prisma migrate deploy` (or `migrate dev`, per the deploy flow) and `pm2 restart auramed`.
+- Tests: `npm test`, 311 passing. New cases in `test/contentFixes.test.js` (measurement, the 25-word cut, the
+  legacy fallback), `test/membership.test.js` (the three packages, the seeded prices, retired packages) and
+  `test/clientMember.test.js` (an existing PREMIUM member stays active, cannot renew, and can buy once it ends;
+  the fees endpoint). The membership tests were renamed from PREMIUM/VIP to the two packages that replace them;
+  their seeded prices were left as they were, since each test seeds its own `MembershipFee` rows.

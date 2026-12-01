@@ -7,7 +7,7 @@ const jwt = require("jsonwebtoken");
 const prisma = require("../lib/prisma");
 const { requireAuth, requireRole } = require("../middleware/auth");
 const { selfView, membershipView, money } = require("../lib/clientFields");
-const { summarize, TIERS, DURATIONS } = require("../lib/membership");
+const { summarize, TIERS, DURATIONS, MONTHLY_USD, isRetiredTier, successorOf } = require("../lib/membership");
 const svc = require("../lib/membershipService");
 const { getAdapter } = require("../lib/membershipPayment");
 const { completeMembershipPayment } = require("../lib/membershipPay");
@@ -261,17 +261,27 @@ router.get("/membership/plans", ...asClient, async (req, res) => {
     prisma.membershipTier.findMany(),
     prisma.membership.findMany({ where: { memberId: req.user.sub } }),
   ]);
+  const privilegesOf = (tier) => (tiers.find((t) => t.tier === tier) || {}).privileges || "";
   const plans = TIERS.map((tier) => ({
     tier,
-    privileges: (tiers.find((t) => t.tier === tier) || {}).privileges || "",
+    onSale: true,
+    monthlyUsd: MONTHLY_USD[tier] ? Number(MONTHLY_USD[tier]) : null,
+    privileges: privilegesOf(tier),
     prices: DURATIONS.map((months) => {
       const f = fees.find((x) => x.tier === tier && x.months === months);
       return { months, priceUsd: f ? money(f.priceUsd) : null };
     }),
   }));
+  const sum = summarize(memberships);
+  // A client still on a retired package gets it listed too, with no prices, so the page can
+  // show what they were promised. It cannot be bought: there are no buttons without prices,
+  // and createPurchase refuses a tier that is not on sale.
+  if (isRetiredTier(sum.tier)) {
+    plans.push({ tier: sum.tier, onSale: false, monthlyUsd: null, privileges: privilegesOf(sum.tier), prices: [] });
+  }
   res.json({
     plans,
-    membership: membershipView(summarize(memberships)),
+    membership: membershipView(sum),
     paymentMode: getAdapter().name, // MANUAL | PAYPAL
   });
 });
@@ -283,7 +293,14 @@ router.post("/membership/purchase", ...asClient, async (req, res) => {
   if (r.error === "BAD_PACKAGE") return res.status(400).json({ error: "Please choose a package and a length of membership." });
   if (r.error === "NO_PRICE") return res.status(400).json({ error: "That package is not available right now. Please contact us." });
   if (r.error === "TIER_CHANGE_WHILE_ACTIVE") {
-    return res.status(409).json({ error: `You are a ${r.activeTier} member until ${new Date(r.activeUntil).toISOString().slice(0, 10)}. You can renew your current package now, or choose another one when it ends.` });
+    const until = new Date(r.activeUntil).toISOString().slice(0, 10);
+    if (isRetiredTier(r.activeTier)) {
+      const next = successorOf(r.activeTier);
+      return res.status(409).json({
+        error: `You are a ${r.activeTier} member until ${until}. That package is no longer sold, so your membership runs to the end of its term. You can choose one of our packages${next ? `, such as ${next},` : ""} once it ends.`,
+      });
+    }
+    return res.status(409).json({ error: `You are a ${r.activeTier} member until ${until}. You can renew your current package now, or choose another one when it ends.` });
   }
   const m = r.membership;
   const adapter = getAdapter();

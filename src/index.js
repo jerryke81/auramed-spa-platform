@@ -9,6 +9,14 @@ const app = express();
 app.use(cors({ origin: process.env.CLIENT_ORIGIN, credentials: true }));
 app.use(express.json());
 app.use(cookieParser());
+// Pages that have been renamed keep their old addresses working, so links already shared
+// (or indexed) do not break. Registered BEFORE express.static so the redirect wins even if
+// an old file is still on disk. "Our Results" became "Before and After" on 2026-12-01.
+const RENAMED_PAGES = { "/results.html": "/before-and-after.html", "/results": "/before-and-after.html" };
+for (const [from, to] of Object.entries(RENAMED_PAGES)) {
+  app.get(from, (req, res) => res.redirect(301, to));
+}
+
 app.use(express.static("public"));   // serves index.html, treatments.html, etc. + /images, /js
 app.use("/uploads", express.static("uploads"));
 

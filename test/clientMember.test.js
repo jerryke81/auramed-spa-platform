@@ -64,10 +64,10 @@ function reset() {
   db.treatment.push({ id: "t1", name: "Hydrafacial", durationValue: 60, durationUnit: "MINUTES", costUsd: 120 });
   db.specialist.push({ id: "s1", name: "Dr Thorne", photoUrl: "/x.png", email: "specialist-secret@example.test" });
   db.product.push({ id: "p1", name: "Serum", priceUsd: 30, images: "[]" });
-  for (const [tier, prices] of Object.entries({ PREMIUM: [25, 40, 105, 180], VIP: [35, 60, 150, 240] })) {
+  for (const [tier, prices] of Object.entries({ "BOTANICAL BALANCE": [25, 40, 105, 180], "GLOW RITUAL": [35, 60, 150, 240] })) {
     [1, 3, 6, 12].forEach((months, i) => db.membershipFee.push({ id: `f${tier}${months}`, tier, months, priceUsd: prices[i] }));
   }
-  db.membershipTier.push({ tier: "PREMIUM", privileges: "" }, { tier: "VIP", privileges: "Priority booking" });
+  db.membershipTier.push({ tier: "BOTANICAL BALANCE", privileges: "" }, { tier: "GLOW RITUAL", privileges: "Priority booking" });
   db.adminUser.push({ id: "a1", name: "Admin", email: "admin@example.test", role: "SUPER_ADMIN" });
 }
 
@@ -179,7 +179,7 @@ test("registration logs the client in, rejects duplicates, and never stores a me
 
 test("buying without PayPal creates a PENDING order, tells the client the team will activate it, and audits it", async () => {
   reset();
-  const r = await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "VIP", months: 6 } });
+  const r = await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "GLOW RITUAL", months: 6 } });
   assert.equal(r.status, 201);
   assert.equal(r.json.mode, "MANUAL");
   assert.match(r.json.message, /team will activate/);
@@ -192,20 +192,20 @@ test("buying without PayPal creates a PENDING order, tells the client the team w
   assert.equal(me.json.membership.state, "PENDING");
   assert.equal(me.json.membership.isMember, false);
   assert.equal((await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "GOLD", months: 1 } })).status, 400);
-  assert.equal((await call("POST", "/api/account/membership/purchase", { body: { tier: "VIP", months: 1 } })).status, 401);
+  assert.equal((await call("POST", "/api/account/membership/purchase", { body: { tier: "GLOW RITUAL", months: 1 } })).status, 401);
 });
 
 test("a second request supersedes the first pending one", async () => {
   reset();
-  await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "VIP", months: 1 } });
-  await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "PREMIUM", months: 3 } });
+  await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "GLOW RITUAL", months: 1 } });
+  await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "BOTANICAL BALANCE", months: 3 } });
   assert.deepEqual(db.membership.map((m) => m.status), ["CANCELLED", "PENDING"]);
   assert.ok(db.membershipAudit.some((a) => a.action === "SUPERSEDED"));
 });
 
 test("Mark paid and activate: super admin, starts now, audited with who", async () => {
   reset();
-  await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "PREMIUM", months: 3 } });
+  await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "BOTANICAL BALANCE", months: 3 } });
   const id = db.membership[0].id;
   assert.equal((await call("POST", `/api/memberships/${id}/activate`, { token: CLIENT() })).status, 403);
   const before = Date.now();
@@ -223,17 +223,17 @@ test("Mark paid and activate: super admin, starts now, audited with who", async 
   assert.equal((await call("POST", `/api/memberships/${id}/activate`, { token: SUPER() })).status, 409);
   const me = await call("GET", "/api/account/me", { token: CLIENT() });
   assert.equal(me.json.membership.isMember, true);
-  assert.equal(me.json.membership.tier, "PREMIUM");
+  assert.equal(me.json.membership.tier, "BOTANICAL BALANCE");
 });
 
 test("renewal while active extends from the current expiry; tier change while active is refused", async () => {
   reset();
   const end = new Date(Date.now() + 10 * 864e5);
-  db.membership.push({ id: "m1", memberId: "c1", tier: "PREMIUM", months: 1, priceUsd: 25, status: "ACTIVE", startsAt: new Date(Date.now() - 20 * 864e5), expiresAt: end, createdAt: new Date() });
-  const clash = await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "VIP", months: 1 } });
+  db.membership.push({ id: "m1", memberId: "c1", tier: "BOTANICAL BALANCE", months: 1, priceUsd: 25, status: "ACTIVE", startsAt: new Date(Date.now() - 20 * 864e5), expiresAt: end, createdAt: new Date() });
+  const clash = await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "GLOW RITUAL", months: 1 } });
   assert.equal(clash.status, 409);
   assert.equal(db.membership.length, 1);
-  await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "PREMIUM", months: 1 } });
+  await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "BOTANICAL BALANCE", months: 1 } });
   const p = db.membership.find((m) => m.status === "PENDING");
   await call("POST", `/api/memberships/${p.id}/activate`, { token: SUPER() });
   const renewed = db.membership.find((m) => m.id === p.id);
@@ -245,13 +245,13 @@ test("renewal while active extends from the current expiry; tier change while ac
 
 test("an expired membership makes the person a client again with no job, and they can rejoin on another tier from now", async () => {
   reset();
-  db.membership.push({ id: "m1", memberId: "c1", tier: "PREMIUM", months: 1, priceUsd: 25, status: "ACTIVE", startsAt: new Date(Date.now() - 40 * 864e5), expiresAt: new Date(Date.now() - 10 * 864e5), createdAt: new Date() });
+  db.membership.push({ id: "m1", memberId: "c1", tier: "BOTANICAL BALANCE", months: 1, priceUsd: 25, status: "ACTIVE", startsAt: new Date(Date.now() - 40 * 864e5), expiresAt: new Date(Date.now() - 10 * 864e5), createdAt: new Date() });
   const me = await call("GET", "/api/account/me", { token: CLIENT() });
   assert.equal(me.json.membership.state, "EXPIRED");
   assert.equal(me.json.membership.isMember, false);
   const plans = await call("GET", "/api/account/membership/plans", { token: CLIENT() });
   assert.equal(plans.json.membership.state, "EXPIRED");
-  const buy = await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "VIP", months: 1 } });
+  const buy = await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "GLOW RITUAL", months: 1 } });
   assert.equal(buy.status, 201);
   const p = db.membership.find((m) => m.status === "PENDING");
   const t0 = Date.now();
@@ -262,7 +262,7 @@ test("an expired membership makes the person a client again with no job, and the
 test("extend and cancel are audited with a note; both need a reason", async () => {
   reset();
   const end = new Date(Date.now() + 10 * 864e5);
-  db.membership.push({ id: "m1", memberId: "c1", tier: "VIP", months: 1, priceUsd: 35, status: "ACTIVE", startsAt: new Date(Date.now() - 20 * 864e5), expiresAt: end, createdAt: new Date() });
+  db.membership.push({ id: "m1", memberId: "c1", tier: "GLOW RITUAL", months: 1, priceUsd: 35, status: "ACTIVE", startsAt: new Date(Date.now() - 20 * 864e5), expiresAt: end, createdAt: new Date() });
   assert.equal((await call("POST", "/api/memberships/m1/extend", { token: SUPER(), body: { days: 7 } })).status, 400);
   const ex = await call("POST", "/api/memberships/m1/extend", { token: SUPER(), body: { days: 7, note: "Spa closed for a week" } });
   assert.equal(ex.status, 200);
@@ -286,10 +286,10 @@ test("Members panel: staff see limited fields, super admin sees contact details 
   reset();
   const now = Date.now();
   db.membership.push(
-    { id: "a", memberId: "c1", tier: "VIP", months: 3, priceUsd: 60, status: "ACTIVE", startsAt: new Date(now - 5 * 864e5), expiresAt: new Date(now + 20 * 864e5), createdAt: new Date() },
-    { id: "b", memberId: "c2", tier: "PREMIUM", months: 1, priceUsd: 25, status: "ACTIVE", startsAt: new Date(now - 40 * 864e5), expiresAt: new Date(now - 3 * 864e5), createdAt: new Date() },
-    { id: "old", memberId: "c2", tier: "PREMIUM", months: 1, priceUsd: 25, status: "ACTIVE", startsAt: new Date(now - 200 * 864e5), expiresAt: new Date(now - 170 * 864e5), createdAt: new Date() },
-    { id: "pend", memberId: "c2", tier: "VIP", months: 1, priceUsd: 35, status: "PENDING", createdAt: new Date() },
+    { id: "a", memberId: "c1", tier: "GLOW RITUAL", months: 3, priceUsd: 60, status: "ACTIVE", startsAt: new Date(now - 5 * 864e5), expiresAt: new Date(now + 20 * 864e5), createdAt: new Date() },
+    { id: "b", memberId: "c2", tier: "BOTANICAL BALANCE", months: 1, priceUsd: 25, status: "ACTIVE", startsAt: new Date(now - 40 * 864e5), expiresAt: new Date(now - 3 * 864e5), createdAt: new Date() },
+    { id: "old", memberId: "c2", tier: "BOTANICAL BALANCE", months: 1, priceUsd: 25, status: "ACTIVE", startsAt: new Date(now - 200 * 864e5), expiresAt: new Date(now - 170 * 864e5), createdAt: new Date() },
+    { id: "pend", memberId: "c2", tier: "GLOW RITUAL", months: 1, priceUsd: 35, status: "PENDING", createdAt: new Date() },
   );
   const staff = await call("GET", "/api/memberships/members", { token: STAFF() });
   assert.equal(staff.status, 200);
@@ -329,17 +329,17 @@ test("Membership Fees: super admin edits prices and privileges; bad prices rejec
   assert.equal((await call("GET", "/api/memberships/fees", { token: STAFF() })).status, 403);
   const g = await call("GET", "/api/memberships/fees", { token: SUPER() });
   assert.equal(g.json.fees.length, 8);
-  assert.equal(g.json.fees.find((f) => f.tier === "VIP" && f.months === 12).priceUsd, "240.00");
-  const bad = await call("PUT", "/api/memberships/fees", { token: SUPER(), body: { fees: [{ tier: "VIP", months: 1, priceUsd: "-3" }] } });
+  assert.equal(g.json.fees.find((f) => f.tier === "GLOW RITUAL" && f.months === 12).priceUsd, "240.00");
+  const bad = await call("PUT", "/api/memberships/fees", { token: SUPER(), body: { fees: [{ tier: "GLOW RITUAL", months: 1, priceUsd: "-3" }] } });
   assert.equal(bad.status, 400);
-  const ok = await call("PUT", "/api/memberships/fees", { token: SUPER(), body: { fees: [{ tier: "VIP", months: 1, priceUsd: "39.50" }], privileges: { PREMIUM: "Free consultation" } } });
+  const ok = await call("PUT", "/api/memberships/fees", { token: SUPER(), body: { fees: [{ tier: "GLOW RITUAL", months: 1, priceUsd: "39.50" }], privileges: { "BOTANICAL BALANCE": "Free consultation" } } });
   assert.equal(ok.status, 200);
-  assert.equal(db.membershipFee.find((f) => f.tier === "VIP" && f.months === 1).priceUsd, "39.50");
-  assert.equal(db.membershipTier.find((t) => t.tier === "PREMIUM").privileges, "Free consultation");
+  assert.equal(db.membershipFee.find((f) => f.tier === "GLOW RITUAL" && f.months === 1).priceUsd, "39.50");
+  assert.equal(db.membershipTier.find((t) => t.tier === "BOTANICAL BALANCE").privileges, "Free consultation");
   assert.equal((await call("GET", "/api/account/membership/plans")).status, 401);
   const plans = await call("GET", "/api/account/membership/plans", { token: CLIENT() });
-  assert.equal(plans.json.plans.find((p) => p.tier === "PREMIUM").privileges, "Free consultation");
-  assert.equal(plans.json.plans.find((p) => p.tier === "VIP").prices[0].priceUsd, 39.5);
+  assert.equal(plans.json.plans.find((p) => p.tier === "BOTANICAL BALANCE").privileges, "Free consultation");
+  assert.equal(plans.json.plans.find((p) => p.tier === "GLOW RITUAL").prices[0].priceUsd, 39.5);
   assert.equal(plans.json.paymentMode, "MANUAL");
 });
 
@@ -365,7 +365,7 @@ test("with PayPal configured the purchase returns an approval link, and capture 
     throw new Error("unexpected fetch " + u);
   };
   try {
-    const buy = await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "VIP", months: 3 } });
+    const buy = await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "GLOW RITUAL", months: 3 } });
     assert.equal(buy.json.mode, "PAYPAL");
     assert.equal(buy.json.approvalUrl, "https://paypal.test/approve/PP-1");
     assert.equal(db.membership[0].paymentRef, "PP-1");
@@ -411,7 +411,7 @@ test("post-login redirect only accepts same-site paths and keeps the chosen trea
 
 test("Staff may Mark paid and activate, but not extend, cancel or open the history", async () => {
   reset();
-  await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "PREMIUM", months: 1 } });
+  await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "BOTANICAL BALANCE", months: 1 } });
   const id = db.membership[0].id;
   assert.equal((await call("POST", `/api/memberships/${id}/activate`, { token: CLIENT() })).status, 403);
   assert.equal((await call("POST", `/api/memberships/${id}/activate`, { token: STAFF() })).status, 200);
@@ -420,4 +420,73 @@ test("Staff may Mark paid and activate, but not extend, cancel or open the histo
   assert.equal(db.membershipAudit.find((x) => x.action === "ACTIVATED").actorId, "a2");
   assert.equal((await call("POST", `/api/memberships/${id}/extend`, { token: STAFF(), body: { days: 3, note: "x" } })).status, 403);
   assert.equal((await call("POST", `/api/memberships/${id}/cancel`, { token: STAFF(), body: { note: "x" } })).status, 403);
+});
+
+// ---------- existing members after the rename (2026-12-01) ----------
+
+test("a member on a retired package keeps their membership: it is active, flagged retired, and cannot be renewed", async () => {
+  reset();
+  const end = new Date(Date.now() + 45 * 864e5);
+  // The row is exactly as it was before the rename: nothing migrated it.
+  db.membership.push({ id: "old1", memberId: "c1", tier: "PREMIUM", months: 3, priceUsd: 40, status: "ACTIVE", startsAt: new Date(Date.now() - 45 * 864e5), expiresAt: end, createdAt: new Date() });
+  db.membershipTier.push({ tier: "PREMIUM", privileges: "The old list" });
+
+  const me = await call("GET", "/api/account/me", { token: CLIENT() });
+  assert.equal(me.json.membership.isMember, true, "still a member");
+  assert.equal(me.json.membership.tier, "PREMIUM", "keeps the package they paid for");
+  assert.equal(me.json.membership.tierRetired, true);
+  assert.equal(me.json.membership.tierSuccessor, "BOTANICAL BALANCE");
+  assert.equal(new Date(me.json.membership.expiresAt).getTime(), end.getTime(), "same end date");
+
+  // The plans page lists the three packages on sale, plus their own retired one with no prices.
+  const plans = await call("GET", "/api/account/membership/plans", { token: CLIENT() });
+  const onSale = plans.json.plans.filter((p) => p.onSale !== false).map((p) => p.tier);
+  assert.deepEqual(onSale, ["BOTANICAL BALANCE", "GLOW RITUAL", "RADIANCE LUXURY"]);
+  const mine = plans.json.plans.find((p) => p.tier === "PREMIUM");
+  assert.equal(mine.onSale, false);
+  assert.deepEqual(mine.prices, [], "nothing to buy");
+  assert.equal(mine.privileges, "The old list", "still sees what they were promised");
+  assert.equal(plans.json.plans.find((p) => p.tier === "BOTANICAL BALANCE").monthlyUsd, 59);
+
+  // The retired package cannot be bought or renewed, and no new package can start while it runs.
+  const renew = await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "PREMIUM", months: 3 } });
+  assert.equal(renew.status, 400);
+  const swap = await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "GLOW RITUAL", months: 1 } });
+  assert.equal(swap.status, 409);
+  assert.match(swap.json.error, /no longer sold/);
+  assert.match(swap.json.error, /BOTANICAL BALANCE/, "names what they can move to");
+  assert.equal(db.membership.length, 1, "nothing was created");
+
+  // Staff and Super Admin still see them in the Members panel, under their own package name.
+  const members = await call("GET", "/api/memberships/members", { token: SUPER() });
+  const row = members.json.active.find((r) => r.membershipId === "old1");
+  assert.equal(row.tier, "PREMIUM");
+  assert.equal(row.months, 3);
+
+  // Once it has ended, they can buy a package that is on sale (this fixture prices two of the three).
+  db.membership[0].expiresAt = new Date(Date.now() - 864e5);
+  const after = await call("POST", "/api/account/membership/purchase", { token: CLIENT(), body: { tier: "GLOW RITUAL", months: 1 } });
+  assert.equal(after.status, 201);
+  assert.equal(db.membership.filter((m) => m.status === "PENDING").length, 1);
+});
+
+test("Membership Fees lists the three packages with their monthly charge, and a retired package only while someone is on it", async () => {
+  reset();
+  const noneHeld = await call("GET", "/api/memberships/fees", { token: SUPER() });
+  assert.deepEqual(noneHeld.json.tiers, ["BOTANICAL BALANCE", "GLOW RITUAL", "RADIANCE LUXURY"]);
+  assert.deepEqual(noneHeld.json.retiredTiers, [], "nothing retired to show");
+  assert.equal(noneHeld.json.monthlyUsd["RADIANCE LUXURY"], "259.00");
+
+  db.membership.push({ id: "old1", memberId: "c1", tier: "VIP", months: 1, priceUsd: 35, status: "ACTIVE", startsAt: new Date(Date.now() - 864e5), expiresAt: new Date(Date.now() + 864e5), createdAt: new Date() });
+  const held = await call("GET", "/api/memberships/fees", { token: SUPER() });
+  assert.deepEqual(held.json.retiredTiers, ["VIP"]);
+  assert.ok("VIP" in held.json.privileges, "its privileges can still be read and edited");
+
+  // A retired package has no price list, so a price cannot be set for it.
+  const priced = await call("PUT", "/api/memberships/fees", { token: SUPER(), body: { fees: [{ tier: "VIP", months: 1, priceUsd: "35.00" }] } });
+  assert.equal(priced.status, 400);
+  // Its privileges text can still be corrected.
+  const saved = await call("PUT", "/api/memberships/fees", { token: SUPER(), body: { privileges: { VIP: "Kept for existing members" } } });
+  assert.equal(saved.status, 200);
+  assert.equal(db.membershipTier.find((t) => t.tier === "VIP").privileges, "Kept for existing members");
 });

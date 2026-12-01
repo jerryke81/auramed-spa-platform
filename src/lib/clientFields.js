@@ -1,7 +1,7 @@
 // Explicit whitelists for everything that leaves the server about a client.
 // Never return a raw Member, Membership or Booking row: Member holds the
 // password hash, date of birth, address and health data.
-const { summarize, stateOf, daysLeft } = require("./membership");
+const { summarize, stateOf, daysLeft, isRetiredTier, successorOf } = require("./membership");
 
 const money = (d) => (d == null ? null : Number(Number(d).toFixed(2)));
 
@@ -16,6 +16,10 @@ function membershipView(sum) {
     state: sum.state, // ACTIVE | PENDING | EXPIRED | NONE
     isMember: sum.state === "ACTIVE",
     tier: sum.tier,
+    // True for a package that is no longer sold (PREMIUM, VIP). The membership itself still
+    // runs to its end date: tierSuccessor is what we offer the client once it does.
+    tierRetired: isRetiredTier(sum.tier),
+    tierSuccessor: successorOf(sum.tier),
     startsAt: sum.startsAt,
     expiresAt: sum.expiresAt,
     daysLeft: sum.daysLeft,

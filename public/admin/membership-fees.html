@@ -16,7 +16,7 @@
       <div class="admin-header">
         <div>
           <h1>Membership Fees</h1>
-          <p>Prices in USD for each package and length. A change applies to new purchases only: requests already waiting keep the price they were made at.</p>
+          <p>Prices in USD for each package and length. Each package has a monthly charge, and the seeded longer lengths are that charge times the number of months. A change applies to new purchases only: requests already waiting keep the price they were made at.</p>
         </div>
         <button class="btn" id="save">Save changes</button>
       </div>
@@ -33,6 +33,7 @@
       <h2 style="font-family:'Playfair Display',serif; font-weight:500; font-size:1.1rem; margin:2rem 0 0.25rem;">Privileges</h2>
       <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:1rem;">Shown to logged-in clients on the membership page. Leave empty until the list is agreed.</p>
       <div id="priv"></div>
+      <p id="retiredNote" style="display:none; color:var(--text-muted); font-size:0.85rem; margin-top:0.5rem;"></p>
     </main>
   </div>
 
@@ -51,14 +52,18 @@
     async function load() {
       cfg = await AdminAuth.authFetch("/api/memberships/fees");
       document.getElementById("head").innerHTML = "<tr><th>Package</th>" + cfg.durations.map((m) => `<th>${m} month${m === 1 ? "" : "s"}</th>`).join("") + "</tr>";
-      document.getElementById("grid").innerHTML = cfg.tiers.map((t) => `<tr><td><strong>${t}</strong></td>` +
+      document.getElementById("grid").innerHTML = cfg.tiers.map((t) => `<tr><td><strong>${t}</strong>${(cfg.monthlyUsd || {})[t] ? `<br><small style="color:var(--text-muted)">$${(cfg.monthlyUsd || {})[t]} a month</small>` : ""}</td>` +
         cfg.durations.map((m) => {
           const f = cfg.fees.find((x) => x.tier === t && x.months === m);
           return `<td><input data-tier="${t}" data-months="${m}" inputmode="decimal" value="${f ? f.priceUsd : ""}" style="width:7rem; padding:0.5rem; border:1px solid var(--border); border-radius:6px;"></td>`;
         }).join("") + "</tr>").join("");
-      document.getElementById("priv").innerHTML = cfg.tiers.map((t) => `
-        <div class="form-group"><label>${t} privileges</label>
-        <textarea data-priv="${t}" rows="4" maxlength="5000">${cfg.privileges[t].replace(/&/g, "&amp;").replace(/</g, "&lt;")}</textarea></div>`).join("");
+      const retired = cfg.retiredTiers || [];
+      document.getElementById("priv").innerHTML = cfg.tiers.concat(retired).map((t) => `
+        <div class="form-group"><label>${t} privileges${retired.includes(t) ? " (retired package, members still on it)" : ""}</label>
+        <textarea data-priv="${t}" rows="4" maxlength="5000">${(cfg.privileges[t] || "").replace(/&/g, "&amp;").replace(/</g, "&lt;")}</textarea></div>`).join("");
+      document.getElementById("retiredNote").style.display = retired.length ? "block" : "none";
+      document.getElementById("retiredNote").textContent =
+        "Retired packages (" + retired.join(", ") + ") are no longer sold and have no price list. Members already on one keep it until it ends.";
     }
 
     document.getElementById("save").addEventListener("click", async () => {

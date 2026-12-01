@@ -201,9 +201,12 @@ test("product edits are validated and only the fields sent change; bad input is 
   const put = (b) => call("PUT", `/api/products/${id}`, { token: S, body: b });
   // the cases that used to be a bare 500 (or silently corrupted the row)
   for (const bad of [
-    { weightValue: null }, { weightValue: "abc" }, { weightValue: "" }, { weightValue: -1 }, { priceUsd: NaN }, { priceUsd: "x" },
-    { weightUnit: "OUNCES" }, { weightUnit: "" }, { name: "" }, { name: "x".repeat(192) }, { category: " " }, { description: "" },
+    { weightValue: "abc" }, { weightValue: -1 }, { priceUsd: NaN }, { priceUsd: "x" },
+    { weightUnit: "OUNCES" }, { name: "" }, { name: "x".repeat(192) }, { category: " " }, { description: "" },
     { images: "not a list" }, { images: [5] }, { images: ["/uploads/" + "a".repeat(200) + ".jpg"] },
+    // the optional measurement: a bad unit, a size that is not a number, and one of the pair on its own
+    { unit: "OUNCES" }, { sizeValue: "abc", unit: "ml" }, { sizeValue: 0, unit: "ml" }, { sizeValue: -5, unit: "ml" },
+    { sizeValue: 50, unit: "" }, { sizeValue: "", unit: "ml" },
   ]) {
     const r = await put(bad);
     assert.equal(r.status, 400, JSON.stringify(bad).slice(0, 60));
@@ -295,4 +298,70 @@ test("uploads: Staff may upload blog photos; the stored extension follows the re
   bad.append("image", new Blob(["<html>"], { type: "text/html" }), "x.png");
   const rb = await call("POST", "/api/uploads", { token: SUPER(), form: bad });
   assert.equal(rb.status, 400);
+});
+
+// ---------- product measurement and the 25-word shop card description (added 2026-12-01) ----------
+
+const ProductFormat = require("../public/js/product-format.js");
+
+test("product measurement: optional size and unit are saved, cleared together, and shown as '50 ml'", async () => {
+  reset();
+  const S = SUPER();
+  // No measurement at all: both fields stay empty and the product still saves.
+  const bare = await call("POST", "/api/products", { token: S, body: { name: "Mask", category: "Skincare", priceUsd: 20, description: "A mask.", images: [] } });
+  assert.equal(bare.status, 201);
+  assert.equal(bare.json.unit, null);
+  assert.equal(bare.json.sizeValue, null);
+  assert.equal(ProductFormat.measurement(bare.json), "");
+
+  // With a measurement. The unit is stored lower case whatever case it arrives in.
+  const made = await call("POST", "/api/products", { token: S, body: { name: "Serum", category: "Skincare", priceUsd: 45, description: "A serum.", images: [], sizeValue: "50", unit: "ML" } });
+  assert.equal(made.status, 201);
+  assert.equal(made.json.unit, "ml");
+  assert.equal(made.json.sizeValue, 50);
+  assert.equal(ProductFormat.measurement(made.json), "50 ml");
+
+  // Clearing the measurement is a valid edit; both go back to empty together.
+  const cleared = await call("PUT", `/api/products/${made.json.id}`, { token: S, body: { sizeValue: "", unit: "" } });
+  assert.equal(cleared.status, 200);
+  assert.equal(cleared.json.unit, null);
+  assert.equal(cleared.json.sizeValue, null);
+
+  // Every unit on the admin dropdown is accepted, and nothing else is.
+  for (const u of ProductFormat.UNITS) {
+    const r = await call("PUT", `/api/products/${made.json.id}`, { token: S, body: { sizeValue: 1, unit: u.code } });
+    assert.equal(r.status, 200, u.code);
+    assert.equal(r.json.unit, u.code);
+  }
+  for (const u of ["oz", "pint", "ML/L", "1"]) {
+    assert.equal((await call("PUT", `/api/products/${made.json.id}`, { token: S, body: { sizeValue: 1, unit: u } })).status, 400, u);
+  }
+  // Only a Super Admin can set it.
+  assert.equal((await call("PUT", `/api/products/${made.json.id}`, { token: STAFF(), body: { sizeValue: 2, unit: "l" } })).status, 403);
+});
+
+test("product measurement falls back to the retired weight pair, so products saved before it still read", () => {
+  assert.equal(ProductFormat.measurement({ weightValue: 30, weightUnit: "GRAMS" }), "30 g");
+  assert.equal(ProductFormat.measurement({ weightValue: 2, weightUnit: "KG" }), "2 kg");
+  assert.equal(ProductFormat.measurement({ weightValue: 1.5, weightUnit: "LITER" }), "1.5 l");
+  // The new fields win when both are present.
+  assert.equal(ProductFormat.measurement({ sizeValue: 50, unit: "ml", weightValue: 30, weightUnit: "GRAMS" }), "50 ml");
+  // Nothing usable gives nothing at all, never "null undefined".
+  assert.equal(ProductFormat.measurement({ weightValue: null, weightUnit: null }), "");
+  assert.equal(ProductFormat.measurement({}), "");
+  assert.equal(ProductFormat.measurement(null), "");
+});
+
+test("shop card descriptions are cut to 25 words with an ellipsis; the full text is untouched", () => {
+  const words = (n) => Array.from({ length: n }, (_, i) => `word${i + 1}`).join(" ");
+  const short = words(25);
+  assert.equal(ProductFormat.shortDescription(short), short, "exactly 25 words is left alone");
+  assert.equal(ProductFormat.shortDescription(words(24)), words(24));
+  const cut = ProductFormat.shortDescription(words(26));
+  assert.equal(cut, words(25) + "...");
+  assert.equal(cut.replace("...", "").trim().split(/\s+/).length, 25);
+  // Line breaks and runs of spaces do not count as words.
+  assert.equal(ProductFormat.shortDescription("one\n\ntwo   three"), "one two three");
+  assert.equal(ProductFormat.shortDescription(""), "");
+  assert.equal(ProductFormat.shortDescription(null), "");
 });
