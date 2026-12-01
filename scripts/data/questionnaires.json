@@ -1,0 +1,231 @@
+[
+  {
+    "key": "CUSTOMIZED_FACIAL",
+    "name": "Customized facial",
+    "pdfTitle": "Customized facials",
+    "questions": [
+      "Do you have sensitive skin, eczema, rosacea or psoriasis?",
+      "Do you have active acne, cold sores, rashes or open wounds?",
+      "Have you reacted to skincare products, fragrances or essential oils?",
+      "Do you use retinol, prescription acne products or exfoliating acids?",
+      "Have you had waxing, laser, injections or a peel recently?",
+      "Are you taking isotretinoin or medications that affect your skin?",
+      "Are you pregnant or breastfeeding?",
+      "Do you develop dark marks or raised scars after irritation?"
+    ],
+    "texts": [
+      "Main concern / desired results:",
+      "Current medications, supplements and allergies (or none):",
+      "Details of any Yes or Unsure answers (include dates if relevant):"
+    ]
+  },
+  {
+    "key": "ONCOLOGY_SENSITIVE_FACIAL",
+    "name": "Oncology & sensitive skin facial",
+    "pdfTitle": "Oncology & sensitive skin facial",
+    "questions": [
+      "Are you currently receiving cancer treatment or have you recently completed it?",
+      "Have you received chemotherapy, radiation, immunotherapy or targeted therapy?",
+      "Do you have low blood counts, immune suppression or frequent infections?",
+      "Do you have a port, recent surgery, radiation burns or fragile skin?",
+      "Do you have lymphedema or lymph nodes removed?",
+      "Do you have fever, active infection, open wounds or a new rash?",
+      "Do you have eczema, autoimmune disease or severe skin sensitivity?",
+      "Has your oncology team advised any restrictions on skin treatments or massage?",
+      "Have you received clearance for a facial, if required by your care team?"
+    ],
+    "texts": [
+      "Main concern / desired results:",
+      "Current medications, supplements and allergies (or none):",
+      "Details of any Yes or Unsure answers (include dates if relevant):"
+    ]
+  },
+  {
+    "key": "MICRONEEDLING_PRP",
+    "name": "Microneedling with PRP",
+    "pdfTitle": "Microneedling with PRP",
+    "questions": [
+      "Do you have active acne, infection, cold sores or open wounds?",
+      "Do you have a bleeding disorder, low platelets or anemia?",
+      "Do you take blood thinners, aspirin or medications affecting healing?",
+      "Do you have diabetes, immune suppression or poor wound healing?",
+      "Do you have a history of keloids or dark marks after skin injury?",
+      "Do you use isotretinoin, retinoids or exfoliating acids?",
+      "Have you had recent laser, peels, injections or microneedling?",
+      "Are you pregnant or breastfeeding?",
+      "Do you have active cancer or are you receiving cancer treatment?"
+    ],
+    "texts": [
+      "Main concern / desired results:",
+      "Current medications, supplements and allergies (or none):",
+      "Details of any Yes or Unsure answers (include dates if relevant):"
+    ]
+  },
+  {
+    "key": "BOTOX_NEUROMODULATORS",
+    "name": "Botox & neuromodulators",
+    "pdfTitle": "Botox & neuromodulators",
+    "questions": [
+      "Have you received Botox or another neuromodulator before?",
+      "Have you had a reaction or complication from an injection?",
+      "Do you have myasthenia gravis, ALS or another neuromuscular disorder?",
+      "Do you have difficulty swallowing or breathing, or facial weakness?",
+      "Do you have infection or irritation at the planned injection site?",
+      "Do you take muscle relaxants, injectable antibiotics or blood thinners?",
+      "Have you had recent facial surgery or other cosmetic injections?",
+      "Are you pregnant or breastfeeding?"
+    ],
+    "texts": [
+      "Main concern / desired results:",
+      "Current medications, supplements and allergies (or none):",
+      "Details of any Yes or Unsure answers (include dates if relevant):"
+    ]
+  },
+  {
+    "key": "DERMAL_FILLERS",
+    "name": "Dermal fillers",
+    "pdfTitle": "Dermal fillers",
+    "questions": [
+      "Have you had fillers before, including permanent fillers?",
+      "Have you had filler complications, nodules or filler dissolved?",
+      "Do you have severe allergies, anaphylaxis or allergy to lidocaine?",
+      "Do you have active cold sores, dental infection or skin infection?",
+      "Have you had recent dental work or is dental work planned soon?",
+      "Do you have autoimmune disease, immune suppression or poor healing?",
+      "Do you take blood thinners or have a bleeding disorder?",
+      "Have you had recent facial surgery, laser or other injections?",
+      "Are you pregnant or breastfeeding?"
+    ],
+    "texts": [
+      "Main concern / desired results:",
+      "Current medications, supplements and allergies (or none):",
+      "Details of any Yes or Unsure answers (include dates if relevant):"
+    ]
+  },
+  {
+    "key": "SCULPTRA",
+    "name": "Sculptra",
+    "pdfTitle": "Sculptra",
+    "questions": [
+      "Have you had Sculptra, other fillers or permanent implants?",
+      "Have you had injection reactions, persistent lumps or granulomas?",
+      "Do you have a history of keloids or hypertrophic scars?",
+      "Do you have severe allergies or allergy to injectable ingredients?",
+      "Do you have active skin infection, cold sores or dental infection?",
+      "Do you have autoimmune disease or immune suppression?",
+      "Do you take blood thinners or have a bleeding disorder?",
+      "Have you had recent facial procedures or dental work?",
+      "Are you pregnant or breastfeeding?"
+    ],
+    "texts": [
+      "Main concern / desired results:",
+      "Current medications, supplements and allergies (or none):",
+      "Details of any Yes or Unsure answers (include dates if relevant):"
+    ]
+  },
+  {
+    "key": "O_SHOT_PRP",
+    "name": "O-Shot | PRP screening",
+    "pdfTitle": "O-Shot | PRP screening",
+    "questions": [
+      "Are you experiencing vaginal dryness, discomfort, urinary leakage or sexual function concerns?",
+      "Do you have pelvic pain, unexplained bleeding or unusual discharge?",
+      "Do you have an active urinary, vaginal or sexually transmitted infection?",
+      "Have you had pelvic surgery, childbirth injury or pelvic radiation?",
+      "Are you pregnant, breastfeeding or recently postpartum?",
+      "Do you have a bleeding disorder, low platelets or anemia?",
+      "Do you take blood thinners or medications affecting platelet function?",
+      "Do you have active cancer, immune suppression or uncontrolled diabetes?",
+      "Have you received prior pelvic or intimate wellness treatments?"
+    ],
+    "texts": [
+      "Main concern / desired results:",
+      "Current medications, supplements and allergies (or none):",
+      "Details of any Yes or Unsure answers (include dates if relevant):"
+    ]
+  },
+  {
+    "key": "P_SHOT_PRP",
+    "name": "P-Shot | PRP screening",
+    "pdfTitle": "P-Shot | PRP screening",
+    "questions": [
+      "Are you experiencing erectile difficulties or changes in sexual function?",
+      "Do you have penile pain, curvature, lumps or recent injury?",
+      "Do you have urinary symptoms, genital sores or active infection?",
+      "Have you had prostate or penile surgery, radiation or injections?",
+      "Do you have heart disease, diabetes or uncontrolled blood pressure?",
+      "Do you have a bleeding disorder, low platelets or anemia?",
+      "Do you take blood thinners or medications affecting platelet function?",
+      "Do you have active cancer or immune suppression?",
+      "Have you used erectile dysfunction medication or other treatments?"
+    ],
+    "texts": [
+      "Main concern / desired results:",
+      "Current medications, supplements and allergies (or none):",
+      "Details of any Yes or Unsure answers (include dates if relevant):"
+    ]
+  },
+  {
+    "key": "CHEMICAL_PEELS",
+    "name": "Chemical peels",
+    "pdfTitle": "Chemical peels",
+    "questions": [
+      "Do you have sensitive skin, eczema, rosacea or active irritation?",
+      "Do you have cold sores, infection, sunburn or open wounds?",
+      "Do you develop dark marks or raised scars after irritation?",
+      "Do you use retinoids, hydroquinone, acne products or exfoliating acids?",
+      "Are you taking or have you recently taken isotretinoin?",
+      "Have you had recent waxing, laser, microneedling or chemical peels?",
+      "Have you had recent tanning or significant sun exposure?",
+      "Have you reacted to a peel, aspirin or skincare ingredients?",
+      "Are you pregnant or breastfeeding?"
+    ],
+    "texts": [
+      "Main concern / desired results:",
+      "Current medications, supplements and allergies (or none):",
+      "Details of any Yes or Unsure answers (include dates if relevant):"
+    ]
+  },
+  {
+    "key": "MEDICAL_WEIGHT_LOSS",
+    "name": "Medical weight loss",
+    "pdfTitle": "Medical weight loss",
+    "questions": [
+      "Are you pregnant, breastfeeding or planning pregnancy?",
+      "Do you or a family member have medullary thyroid cancer or MEN2?",
+      "Have you had pancreatitis, gallstones or gallbladder disease?",
+      "Do you have severe digestive problems, gastroparesis or persistent vomiting?",
+      "Do you have diabetes, low blood sugar or take insulin or sulfonylureas?",
+      "Do you have kidney, liver or heart disease or uncontrolled blood pressure?",
+      "Have you had an eating disorder or bariatric surgery?",
+      "Are you using or have you used weight-loss medication or GLP-1 injections?",
+      "Have you had an allergic reaction to weight-loss medication?",
+      "Do you have surgery or a procedure requiring anesthesia planned?"
+    ],
+    "texts": [
+      "Main concern / desired results:",
+      "Current medications, supplements and allergies (or none):",
+      "Details of any Yes or Unsure answers (include dates if relevant):"
+    ]
+  },
+  {
+    "key": "DERMAPLANING",
+    "name": "Dermaplaning",
+    "pdfTitle": "Dermaplaning",
+    "questions": [
+      "Do you have active inflamed acne, cold sores or skin infection?",
+      "Do you have cuts, sunburn, eczema, rosacea or irritated skin?",
+      "Do you take blood thinners or have a bleeding disorder?",
+      "Do you use retinoids, exfoliating acids or isotretinoin?",
+      "Have you had recent waxing, laser, peels or microneedling?",
+      "Do you have a history of poor healing, keloids or dark marks?",
+      "Have you reacted to skincare products or previous dermaplaning?",
+      "Are you pregnant or breastfeeding?"
+    ],
+    "texts": [
+      "Main concern / desired results:",
+      "Current medications, supplements and allergies (or none):",
+      "Details of any Yes or Unsure answers (include dates if relevant):"
+    ]
+  }
+]

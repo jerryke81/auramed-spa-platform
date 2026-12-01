@@ -33,6 +33,7 @@
 
   <script src="/admin/admin.js"></script>
   <script src="/admin/questionnaire-view.js"></script>
+  <script src="/admin/treatment-form.js"></script>
   <script>
     if (AdminAuth.requireAuth(["SPECIALIST"])) {
       AdminAuth.renderSidebar("my-schedule.html");
@@ -69,6 +70,11 @@
             <h2>Pre-treatment form</h2>
             <div id="preTreatmentFormBody"><div class="placeholder">Loading...</div></div>
           </div>
+          <div class="panel">
+            <h2>Treatment form</h2>
+            <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:0.3rem;">Your clinical record for this session. One of each form can be saved per booking, and you can come back to edit your own.</p>
+            <div id="treatmentFormBtn"></div>
+          </div>
           ${done ? `<div class="panel"><h2>Session notes</h2><p style="white-space:pre-wrap; font-size:0.9rem;">${b.completionNotes ? esc(b.completionNotes) : '<span style="color:var(--text-muted)">No notes were added.</span>'}</p></div>` : ""}
           ${b.canComplete ? `<div class="panel"><h2>Mark as Complete</h2>
             <textarea id="notes" maxlength="5000" placeholder="Session notes (kept in the Sessions archive)"></textarea>
@@ -79,6 +85,7 @@
             : (b.rescheduleCount >= 1 && ["PENDING", "CONFIRMED"].includes(b.status) ? `<div class="panel"><h2>Reschedule</h2><p style="font-size:0.9rem;">${RESCHEDULED_ONCE}</p></div>` : "")}`;
 
         QuestionnaireView.load($("preTreatmentFormBody"), id, b.formStatus);
+        TreatmentForm.mount($("treatmentFormBtn"), id);
         if ($("completeBtn")) $("completeBtn").addEventListener("click", async () => {
           if (!confirm("Mark this session as complete? This cannot be undone.")) return;
           try {

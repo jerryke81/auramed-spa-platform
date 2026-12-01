@@ -63,6 +63,7 @@
 
   <script src="/admin/admin.js"></script>
   <script src="/admin/questionnaire-view.js"></script>
+  <script src="/admin/treatment-form.js"></script>
   <script>
     if (AdminAuth.requireAuth(["SUPER_ADMIN", "STAFF", "SPECIALIST"])) {
       AdminAuth.renderSidebar("sessions.html");
@@ -118,10 +119,13 @@
           <h3 style="margin:1rem 0 0.4rem; font-size:0.95rem;">Pre-treatment form</h3>
           <div class="box" id="sessForm" style="white-space:normal;">Loading...</div>
           <h3 style="margin:1rem 0 0.4rem; font-size:0.95rem;">Specialist notes</h3>
-          <div class="box">${s.completionNotes ? esc(s.completionNotes) : '<span style="color:var(--text-muted)">No notes.</span>'}</div>`;
+          <div class="box">${s.completionNotes ? esc(s.completionNotes) : '<span style="color:var(--text-muted)">No notes.</span>'}</div>
+          <h3 style="margin:1rem 0 0.4rem; font-size:0.95rem;">Treatment form</h3>
+          <div id="sessTreatmentForm"></div>`;
         $("overlay").classList.add("open");
         // Super Admin and the assigned specialist can read the answers (each open is logged); Staff see a status only.
         QuestionnaireView.load($("sessForm"), s.id, s.formStatus);
+        TreatmentForm.mount($("sessTreatmentForm"), s.id);
       });
       $("closeBtn").addEventListener("click", () => $("overlay").classList.remove("open"));
       load();

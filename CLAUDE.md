@@ -1094,3 +1094,48 @@ before: gift cards cannot be bought online, the cart has no checkout and keeps i
   you accept our Terms" on the gift card form.
 - **No sitemap exists** in this repo, so there was nothing to add the two pages to.
 - No migration. No payment or checkout logic was touched. Tests: 320, unchanged.
+
+## Provider treatment forms and the real questionnaires (added 2026-12-01, branch `treatment-forms-questionnaires`)
+- **Source PDFs are git-ignored** (`client-assets/`, which also holds client data). Both documents are parsed
+  by `scripts/parse-clinical-pdfs.js` into committed JSON, so the wording in the app is the documents' own:
+  `pdftotext -layout "<pdf>" out.txt` then `node scripts/parse-clinical-pdfs.js forms.txt quest.txt`.
+  It refuses to write unless it finds 11 forms with 4 record sections each and 11 questionnaires.
+- **The 11 provider forms** (`src/lib/treatmentForms.js` + `treatmentForms.data.json`). Every form shares one
+  skeleton, exactly as the PDF prints it: client and session header, the photo checkboxes, **four form-specific
+  free-text sections**, the mapping box, the response checkboxes, aftercare and the sign-off. Only the four
+  section labels differ per form, which is why the data file holds just those.
+  **The body diagram is a text box**, as asked: `treatmentMapping` is a TEXTAREA and keeps the PDF's hint
+  ("Mark sites, dose or depth; identify side"). There is no canvas anywhere.
+  The PDF titles five pages differently from the agreed names (Sculptra / PLLA, Chemical peel, O-Shot / PRP,
+  P-Shot / PRP, Medical weight management); `pdfTitle` keeps the original and `name` is the agreed one.
+- **TreatmentForm table** (migration `20261211090000_treatment_forms`, additive, one table). Attaches to the
+  booking, the patient (`memberId`) and the specialist. **`@@unique([bookingId, formType])` is what makes
+  "once per booking per form type" real**: a repeat save hits P2002 and is reported as already saved, so two
+  saves sent together cannot both land. `createdById` records who typed it, which may be Staff.
+- **Access rules live in two pure functions** (`canSee` / `canEdit` in `src/lib/treatmentFormService.js`) so
+  they are tested without a database: Super Admin and Staff see everything; **a specialist sees only their own**
+  and is the **only one who may edit** their own record. Staff and the Super Admin can read and print but never
+  rewrite a clinical record. The scoping is a database filter (`scopeFor`), so another specialist's rows are
+  never fetched in the first place, and a record the caller may not see answers 404, not 403.
+- **CLINICAL DATA, so the same rule as the questionnaires: the list carries no values.** A row is name, date,
+  treatment, specialist and which form. Values come from `GET /api/treatment-forms/:id` alone.
+- **Where it appears.** `public/admin/treatment-form.js` is one shared widget mounted on the specialist portal
+  booking view (`my-booking.html`) and the staff and admin booking view (`sessions.html`): a Treatment Form
+  button, a picker of the 11, then the form. Admin page `treatment-forms.html` (Super Admin, Staff and
+  Specialists) lists them with **exactly five columns and only the word "Form" as a link**, filtered by name,
+  treatment and date. `treatment-form-view.html` is the print-ready page: logo, patient and details, the
+  specialist, date and time, the filled values in the PDF's order, and a Print button.
+  **A date of birth is printed as a calendar date, never through `AdminAuth.formatDate`**, which converts to
+  clinic time and would shift 1990-01-01 to 31/12/1989.
+- **The questionnaire system was NOT redesigned, because it already holds this content.** Each screening
+  question becomes a CHOICE question with Yes/No/Unsure, each of the three boxes a long TEXT question, and the
+  instruction line becomes `Treatment.formIntro`. `scripts/seed-questionnaires.js` loads them, matched to
+  treatments by name; it is a **dry run unless `--apply` is passed**, and a treatment not in its MAPPING is
+  never touched, so bespoke questionnaires already in place (the NAD+ one) survive. Answers already given are
+  safe either way: `BookingQuestionnaire.formSnapshot` keeps the questions as they were when answered.
+- **One treatment covers both the O-Shot and the P-Shot** ("O & P Shot With PRP"), but the PDF has two
+  different screenings (one asks about pregnancy and postpartum, the other about prostate and erectile
+  function). Only one can be attached, so the O-Shot screening is used and `P_SHOT_PRP` is mapped to nothing.
+  **This needs the client's decision: see the report.** Both provider forms exist and are unaffected.
+- Tests: `test/treatmentForms.test.js` (10 cases, logic only: the 11 forms, validation, who sees what, who may
+  edit, the list filters, no values in a list, and that the unique index is in the migration). 330 passing.
